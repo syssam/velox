@@ -188,6 +188,9 @@ func (db *DB) checkRewritten(st *Statement, s rewriteSnapshot) error {
 	if err := CheckColumns(st); err != nil {
 		return err
 	}
+	if err := noColumns(st); err != nil {
+		return err
+	}
 	if err := checkBidiRewrite(st, s.bidi); err != nil {
 		return err
 	}

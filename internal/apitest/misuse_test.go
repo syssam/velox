@@ -77,6 +77,23 @@ func TestZeroPredicateIsRefused(t *testing.T) {
 	}
 }
 
+// TestQuerySelectingNoColumnsIsRefused: a Rewrite hook that leaves a read
+// of entities no columns is refused before anything is sent; before, the
+// check ran before the hooks, and velox sent "SELECT  FROM". (Columns and
+// Omit always keep the key, so only a hook, or an entity without a key,
+// reaches it.)
+func TestQuerySelectingNoColumnsIsRefused(t *testing.T) {
+	e := &fakeconn.Exec{}
+	db := openFake(velox.Postgres, e, velox.WithRewrite(func(_ context.Context, st *velox.Statement) error {
+		st.Columns = []int{}
+		return nil
+	}))
+	_, err := db.Query[testmodel.Invoice]().Limit(1).All(ctx)
+	if err == nil || !strings.Contains(err.Error(), "selects no columns") || e.Calls != 0 {
+		t.Errorf("%v, calls %d, sent %q", err, e.Calls, e.SQL)
+	}
+}
+
 // TestOmittingEveryColumnReadsTheKey: Omit of every column still reads the
 // primary key, which an entity always carries; before, it selected nothing
 // and was refused.

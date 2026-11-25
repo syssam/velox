@@ -2061,6 +2061,8 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ### Fixed
 
+- A Rewrite hook that emptied a read's columns sent `SELECT  FROM`; it
+  is refused, before anything is sent, as selecting no columns.
 - Keyset paging over an expression that gives bytes read them as text: on
   PostgreSQL the next page bound them as text and failed, and on MySQL it
   silently stopped early (2 of 13 rows). An order value of a binary column

@@ -94,8 +94,8 @@ func (db *DB) guard(st *Statement) error {
 	if st.Distinct && slices.ContainsFunc(st.OrderBy, func(o OrderTerm) bool { return !distinctOrdered(st, o) }) {
 		return fmt.Errorf("velox: %s: a Distinct read orders only by what it reads: an ordering term is not among its result columns (PostgreSQL and MySQL refuse it too; SQLite would order by an arbitrary row of each group)", st.Entity.Name)
 	}
-	if st.Op == OpSelect && !st.Count && !st.Exists && st.Aggregate == 0 && st.Columns != nil && len(st.Columns) == 0 {
-		return fmt.Errorf("velox: %s: the query selects no columns", st.Entity.Name)
+	if err := noColumns(st); err != nil {
+		return err
 	}
 	if st.Op == OpSelect && (st.Lock != 0 || st.LockWait != 0) {
 		if err := db.guardLock(st); err != nil {
@@ -181,6 +181,16 @@ func (db *DB) guardLock(st *Statement) error {
 		return txRefusalError{"velox: " + name + ": a locking read (ForUpdate or ForShare) runs only inside Tx", ErrNoTx}
 	case st.Count || st.Aggregate != 0:
 		return fmt.Errorf("velox: %s: Count, Sum, Avg, Min and Max cannot lock rows; lock them with All, One, First, Iter or Exists", name)
+	}
+	return nil
+}
+
+// noColumns refuses a read of entities that selects no columns: guard's,
+// and checkRewritten's for a Rewrite hook that emptied st.Columns, which
+// would otherwise send "SELECT  FROM".
+func noColumns(st *Statement) error {
+	if st.Op == OpSelect && !st.Count && !st.Exists && st.Aggregate == 0 && st.Columns != nil && len(st.Columns) == 0 {
+		return fmt.Errorf("velox: %s: the query selects no columns", st.Entity.Name)
 	}
 	return nil
 }
