@@ -2844,6 +2844,11 @@ keeps a request reading its own writes from the primary for a short while.
 for them ([ADR 0055](decisions/0055-lazy-unsafe-scope.md)). See the
 [routing example](../examples/routing).
 
+An entity does not remember its shard. Its edge reads (`x.QueryLines()`)
+run on the shard their context names, like any statement, so read them
+under the context the row was read under. Under a context that names no
+shard they fail with `ErrNoShard`.
+
 ## Observability
 
 `contrib/veloxotel` is an OpenTelemetry adapter in its own module, so velox

@@ -568,3 +568,27 @@ func TestShardForCallsPerWrite(t *testing.T) {
 	}
 	check("Tx with one insert", 2, 1)
 }
+
+// TestShardedEntityEdgesFollowTheContext: an entity does not remember its
+// shard. Its edge read runs on the shard its own context names: read under
+// eu's org, an invoice's items are read on us under us's org, and fail with
+// ErrNoShard under a context that names none (docs/guide.md).
+func TestShardedEntityEdgesFollowTheContext(t *testing.T) {
+	s := openShards(false)
+	s.euR.Results = [][][]any{{{"n1", int64(7)}}}
+	bg := context.Background()
+	inv, err := s.db.Query[testmodel.Invoice]().Columns(I.Number).Limit(1).One(testmodel.Org.With(bg, int64(1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := s.calls()
+	if _, err := inv.QueryItems().Limit(1).All(testmodel.Org.With(bg, int64(2))); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.calls(); got[2] != before[2]+1 || got[0] != before[0] || got[1] != before[1] {
+		t.Errorf("calls %v after %v: want the items read on us alone", got, before)
+	}
+	if _, err := inv.QueryItems().Limit(1).All(bg); !errors.Is(err, velox.ErrNoShard) {
+		t.Errorf("no shard in the context: %v, want ErrNoShard", err)
+	}
+}
