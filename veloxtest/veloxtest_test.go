@@ -3,6 +3,7 @@ package veloxtest_test
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -323,5 +324,23 @@ func TestNoNPlusOne(t *testing.T) {
 	r.end()
 	if len(r.errs) != 1 || !strings.Contains(r.errs[0], "2 statements ran, of 1 allowed") {
 		t.Errorf("over the count: %q", r.errs)
+	}
+}
+
+// TestOpenFailsAHeldWait: a statement under a context derived from a Tx's,
+// on Open's SQLite DB, waits for the connection the Tx holds and fails with
+// ErrConnHeld after the limit, where it would hang.
+func TestOpenFailsAHeldWait(t *testing.T) {
+	db := veloxtest.Open(t, "sqlite", "", schemas, veloxtest.WithOptions(velox.WithHeldWaitLimit(50*time.Millisecond)))
+	type key struct{}
+	err := db.Tx(t.Context(), func(context.Context, *velox.DB) error {
+		_, err := db.Exec(context.WithValue(t.Context(), key{}, 1), "test", "SELECT 1")
+		if !errors.Is(err, velox.ErrConnHeld) {
+			t.Errorf("a held wait: %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

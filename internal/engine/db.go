@@ -36,7 +36,10 @@ type config struct {
 	// connHold in the export data of every package that uses a DB
 	// (TestGenericTypesCompileSmall).
 	connHold atomic.Value
-	Replicas []Conn // WithReplicas
+	// HeldWaitLimit is WithHeldWaitLimit's; 0: a wait for a held
+	// connection only warns (heldWatch).
+	HeldWaitLimit time.Duration
+	Replicas      []Conn // WithReplicas
 	// pinWindow is WithPinWindow's: how long a write pins its session.
 	PinWindow time.Duration
 	// backoff is WithReplicaBackoff's: how long a failed replica is skipped.

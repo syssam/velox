@@ -222,3 +222,43 @@ func (s *syncBuffer) Len() int {
 	defer s.mu.Unlock()
 	return s.b.Len()
 }
+
+// TestHeldWaitLimitFails: on a DB with WithHeldWaitLimit, a statement and a
+// BEGIN that wait the limit for the connection the Tx holds fail with
+// ErrConnHeld, naming the Tx, and log no warning; the Tx itself commits.
+// A statement that waits for nothing is not touched by the limit.
+func TestHeldWaitLimitFails(t *testing.T) {
+	var buf syncBuffer
+	oldLog := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(oldLog) })
+
+	db, err := Connect("sqlite", "file:heldlimit?mode=memory", []Option{WithHeldWaitLimit(30 * time.Millisecond)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := t.Context()
+	type key struct{}
+	derived := context.WithValue(ctx, key{}, 1)
+	err = db.Tx(ctx, func(txCtx context.Context, tx *DB) error {
+		_, err := db.RawExec(derived, "test", "SELECT 1", nil)
+		if !errors.Is(err, ErrConnHeld) || !strings.Contains(err.Error(), "a Tx of the DB holds") {
+			t.Errorf("the statement that waited: %v", err)
+		}
+		if err := db.Tx(derived, func(context.Context, *DB) error { return nil }); !errors.Is(err, ErrConnHeld) {
+			t.Errorf("the BEGIN that waited: %v", err)
+		}
+		_, err = tx.RawExec(txCtx, "test", "SELECT 1", nil)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("the Tx: %v", err)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("logged under a limit: %s", buf.String())
+	}
+	if _, err := db.RawExec(derived, "test", "SELECT 1", nil); err != nil {
+		t.Errorf("after the Tx: %v", err)
+	}
+}

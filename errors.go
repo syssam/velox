@@ -110,6 +110,12 @@ var (
 	// cancels once its transaction or savepoint has ended; the context's own
 	// error is context.Canceled.
 	ErrTxEnded = engine.ErrTxEnded
+	// ErrConnHeld is returned, on a DB with WithHeldWaitLimit, by a statement
+	// or Tx that waited the limit for its pool's one connection while a Tx or
+	// a loop over Iter of the DB held it, under a context the holder was not
+	// given (one derived from it, say). The error names the holder. Without
+	// the limit such a wait logs a warning after 5 seconds, and goes on.
+	ErrConnHeld = engine.ErrConnHeld
 	// ErrCommitUnknown is returned, matched by errors.Is beside the driver's
 	// error, by a Tx whose COMMIT failed when the error does not say the
 	// transaction rolled back: a lost connection,

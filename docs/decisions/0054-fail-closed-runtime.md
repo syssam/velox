@@ -50,7 +50,11 @@ A statement or BEGIN that has waited 5 seconds for a connection its DB's
 Iter or Tx holds logs one slog warning, which names the holder, so a wait
 without a deadline does not hang silently. It is a warning, not a refusal:
 another goroutine's wait under a derived context is legitimate, and
-velox cannot tell the two apart (amended 2026-11-25).
+velox cannot tell the two apart (amended 2026-11-25). In a test such a
+wait is always a bug, so `velox.WithHeldWaitLimit(d)` turns the warning
+into `ErrConnHeld` after d, the context of the wait cancelled, and
+`veloxtest.Open` sets 5 seconds. A BEGIN's context lives as long as its
+transaction, so the watch cancels it only after the transaction ends.
 
 ## Consequences
 

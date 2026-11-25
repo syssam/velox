@@ -156,6 +156,9 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ### Added
 
+- `velox.WithHeldWaitLimit(d)` makes such a wait fail with `ErrConnHeld`,
+  which names the holder, after d. `veloxtest.Open` sets 5 seconds, so a
+  test that reads around its own Tx fails where it hung.
 - A statement or BEGIN that waits 5 seconds for a pool's one connection,
   held by its DB's Tx or Iter loop, logs a slog warning naming the holder.
   Before, one under a context derived from the Tx's hung with nothing said.

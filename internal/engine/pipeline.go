@@ -310,7 +310,8 @@ func (db *DB) Plain(ctx context.Context, st *Statement, read func(Rows) error, r
 	if err := db.held(ctx, st); err != nil {
 		return err
 	}
-	defer watchStatement(db, st)()
+	ctx, w := watchStatement(ctx, db, st)
+	defer w.stop()
 	if err := ResolveStatement(st); err != nil {
 		return err
 	}
@@ -340,7 +341,7 @@ func (db *DB) Plain(ctx context.Context, st *Statement, read func(Rows) error, r
 		return err
 	}
 	if !db.timed() {
-		return endedErr(ctx, st.Entity.Name, db.exec(ctx, st, t, read, res))
+		return w.wrap(endedErr(ctx, st.Entity.Name, db.exec(ctx, st, t, read, res)))
 	}
 	// tctx is ctx itself when ctx's deadline comes first: then it is velox's
 	// only on a context velox bounded, such as a transaction's fn's ctx.
@@ -348,7 +349,7 @@ func (db *DB) Plain(ctx context.Context, st *Statement, read func(Rows) error, r
 	if cancel != nil {
 		defer cancel()
 	}
-	return endedErr(tctx, st.Entity.Name, db.exec(tctx, st, t, read, res))
+	return w.wrap(endedErr(tctx, st.Entity.Name, db.exec(tctx, st, t, read, res)))
 }
 
 // held refuses a statement that would wait for the pool's one connection
@@ -390,7 +391,8 @@ func (db *DB) Run(ctx context.Context, st *Statement, read func(Rows) error, res
 	if err := db.held(ctx, st); err != nil {
 		return err
 	}
-	defer watchStatement(db, st)()
+	ctx, w := watchStatement(ctx, db, st)
+	defer w.stop()
 	t, err := db.route(ctx, st)
 	if err != nil {
 		return err
@@ -406,9 +408,9 @@ func (db *DB) Run(ctx context.Context, st *Statement, read func(Rows) error, res
 		if cancel != nil {
 			defer cancel()
 		}
-		return endedErr(tctx, st.Entity.Name, db.execute(tctx, st, t, read, res))
+		return w.wrap(endedErr(tctx, st.Entity.Name, db.execute(tctx, st, t, read, res)))
 	}
-	return endedErr(ctx, st.Entity.Name, db.execute(ctx, st, t, read, res))
+	return w.wrap(endedErr(ctx, st.Entity.Name, db.execute(ctx, st, t, read, res)))
 }
 
 // prepare takes a statement through every stage before execution, for run

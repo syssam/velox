@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"sync/atomic"
 	"time"
 )
 
@@ -50,38 +51,75 @@ var heldWarnAfter = 5 * time.Second
 const heldWarning = "velox: a statement has waited for the pool's one connection, which a Tx or a loop over Iter of its DB holds; " +
 	"inside that Tx's fn or that loop it waits forever: run it on fn's tx, under fn's ctx, or after the loop"
 
-// watchHeld watches a statement or BEGIN on db, of the entity named what,
-// that may wait for the pool's one connection, which an Iter or a Tx of db
-// holds under a context the statement's is not (waitsForConn refuses one
-// under that context). When the connection is still held, after
-// heldWarnAfter, and not by the statement's own loop (own reports that of
-// a holder; nil for a statement with no loop), it logs heldWarning with
-// slog.Warn: the statement may wait forever, and nothing else would say so.
-// The returned stop ends the watch. It costs one atomic load while nothing
-// holds the connection.
-func watchHeld(db *DB, what string, own func(*connHold) bool) (stop func()) {
-	if db.InTx || holder(db) == nil || !onePool(db) {
-		return noStop
+// WithHeldWaitLimit makes a statement or Tx that has waited d for its pool's
+// one connection, while a Tx or a loop over Iter of the DB holds it, fail
+// with ErrConnHeld, in place of the warning. A d of 0 keeps the warning. A
+// negative d panics.
+func WithHeldWaitLimit(d time.Duration) Option {
+	if d < 0 {
+		panic(fmt.Sprintf("velox: WithHeldWaitLimit(%v): the limit must not be negative", d))
 	}
-	t := time.AfterFunc(heldWarnAfter, func() {
+	return Option{func(c *config) { c.HeldWaitLimit = d }}
+}
+
+// heldWatch watches a statement or BEGIN that may wait for the pool's one
+// connection, which an Iter or a Tx of its DB holds under a context the
+// statement's is not (waitsForConn refuses one under that context). When
+// the connection is still held, and not by the statement's own loop, after
+// heldWarnAfter it logs heldWarning with slog.Warn; on a DB with
+// WithHeldWaitLimit's limit it instead ends the statement's wait at the
+// limit, and wrap makes the error ErrConnHeld. A nil *heldWatch watches
+// nothing: that of a statement while nothing holds the connection, which
+// costs one atomic load.
+type heldWatch struct {
+	t      *time.Timer
+	failed atomic.Pointer[string] // the holder, once the limit ended the wait
+	limit  time.Duration
+	cancel context.CancelFunc // of the context watchHeld returned; nil without a limit
+}
+
+// watchHeld returns ctx, or on a DB with a hold limit a context the watch
+// cancels, and the watch of a statement or BEGIN on db of the entity named
+// what. own reports whether a holder is the statement's own loop; nil for a
+// statement with no loop.
+func watchHeld(ctx context.Context, db *DB, what string, own func(*connHold) bool) (context.Context, *heldWatch) {
+	if db.InTx || holder(db) == nil || !onePool(db) {
+		return ctx, nil
+	}
+	w := &heldWatch{limit: db.Cfg.HeldWaitLimit}
+	held := func() (string, bool) {
 		h := holder(db)
 		if h == nil || (own != nil && own(h)) {
-			return
+			return "", false
 		}
-		holder := "loop over Iter"
 		if h.tx != nil {
-			holder = "Tx"
+			return "Tx", true
 		}
-		slog.Warn(heldWarning, "entity", what, "waited", heldWarnAfter, "holder", holder)
+		return "loop over Iter", true
+	}
+	if w.limit <= 0 {
+		w.t = time.AfterFunc(heldWarnAfter, func() {
+			if by, ok := held(); ok {
+				slog.Warn(heldWarning, "entity", what, "waited", heldWarnAfter, "holder", by)
+			}
+		})
+		return ctx, w
+	}
+	ctx, w.cancel = context.WithCancel(ctx)
+	w.t = time.AfterFunc(w.limit, func() {
+		if by, ok := held(); ok {
+			w.failed.Store(&by)
+			w.cancel()
+		}
 	})
-	return func() { t.Stop() }
+	return ctx, w
 }
 
 // watchStatement is watchHeld of st. It keeps no pointer to st, which Plain
 // keeps on the stack.
-func watchStatement(db *DB, st *Statement) (stop func()) {
+func watchStatement(ctx context.Context, db *DB, st *Statement) (context.Context, *heldWatch) {
 	if db.InTx || holder(db) == nil {
-		return noStop
+		return ctx, nil
 	}
 	what := ""
 	if st.Entity != nil {
@@ -89,13 +127,44 @@ func watchStatement(db *DB, st *Statement) (stop func()) {
 	}
 	iter := st.iterCtx
 	if iter == nil {
-		return watchHeld(db, what, nil)
+		return watchHeld(ctx, db, what, nil)
 	}
-	return watchHeld(db, what, func(h *connHold) bool { return sameCtx(h.caller, iter) })
+	return watchHeld(ctx, db, what, func(h *connHold) bool { return sameCtx(h.caller, iter) })
 }
 
-// noStop is watchHeld's stop when there is nothing to watch.
-func noStop() {}
+// stop ends the watch of a statement, and its context; nil-safe.
+func (w *heldWatch) stop() {
+	w.stopTimer()
+	w.release()
+}
+
+// stopTimer ends the watch, leaving its context live: a BEGIN's, which the
+// transaction it began runs under; nil-safe.
+func (w *heldWatch) stopTimer() {
+	if w != nil {
+		w.t.Stop()
+	}
+}
+
+// release cancels the watch's context, once nothing runs under it; nil-safe.
+func (w *heldWatch) release() {
+	if w != nil && w.cancel != nil {
+		w.cancel()
+	}
+}
+
+// wrap returns err, or, when the hold limit ended the wait, ErrConnHeld
+// naming the holder, with err.
+func (w *heldWatch) wrap(err error) error {
+	if w == nil || err == nil {
+		return err
+	}
+	if by := w.failed.Load(); by != nil {
+		return fmt.Errorf("%w: waited %v for the pool's one connection, which a %s of the DB holds; "+
+			"inside that Tx's fn or that loop it waits forever: run it on fn's tx, under fn's ctx, or after the loop: %w", ErrConnHeld, w.limit, *by, err)
+	}
+	return err
+}
 
 // connHold is the holder of a pool's one connection: the context its Iter or
 // Tx was given and, for a Tx, its frame.

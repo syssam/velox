@@ -2,6 +2,7 @@ package velox
 
 import (
 	"context"
+	"time"
 	"unsafe"
 
 	"github.com/syssam/velox/internal/engine"
@@ -264,6 +265,17 @@ type Deadlines = veloxtype.Deadlines
 // The error matches ErrTimeout only when velox's deadline was the one that
 // passed; the caller's matches context.DeadlineExceeded alone.
 func WithDeadlines(d Deadlines) Option { return engine.WithDeadlines(d) }
+
+// WithHeldWaitLimit makes a statement or Tx that has waited d for its pool's
+// one connection fail with ErrConnHeld, which names the holder, when a Tx
+// or a loop over Iter of the DB holds that connection: one under a context
+// the holder was not given, a derived one say, inside the holder's fn or
+// loop would otherwise wait forever. Without it such a wait logs a slog
+// warning after 5 seconds and goes on, as another goroutine's legitimate
+// wait does too. veloxtest.Open sets 5 seconds. A d of 0 keeps the warning.
+// A negative d panics. Only a pool of one connection (SQLite's under
+// Connect) is held this way.
+func WithHeldWaitLimit(d time.Duration) Option { return engine.WithHeldWaitLimit(d) }
 
 // Rewrite is a hook that may change a statement before it is rendered, or
 // refuse it by returning an error. Rewrite hooks run in the order given to

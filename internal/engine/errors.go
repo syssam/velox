@@ -92,6 +92,11 @@ var (
 	// cancels once its transaction or savepoint has ended; the context's own
 	// error is context.Canceled.
 	ErrTxEnded = errors.New("the transaction ended")
+	// ErrConnHeld is returned, on a DB with WithHeldWaitLimit, by a statement
+	// or Tx that waited the limit for its pool's one connection while a Tx or
+	// a loop over Iter of the DB held it, under a context the holder was not
+	// given. The error names the holder.
+	ErrConnHeld = errors.New("waited too long for a held connection")
 	// ErrCommitUnknown is returned, matched by errors.Is beside the driver's
 	// error, by a Tx whose COMMIT failed when the error does not say the
 	// transaction rolled back: a lost connection,

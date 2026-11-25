@@ -543,13 +543,16 @@ func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) err
 			txShard = c.sh
 		}
 	}
-	stop := watchHeld(db, "transaction", nil)
-	ex, ctl, err := primary.Begin(ctx, sql.TxOptions{Isolation: c.o.Isolation, ReadOnly: c.o.ReadOnly})
-	stop()
+	bctx, w := watchHeld(ctx, db, "transaction", nil)
+	ex, ctl, err := primary.Begin(bctx, sql.TxOptions{Isolation: c.o.Isolation, ReadOnly: c.o.ReadOnly})
+	w.stopTimer()
+	// database/sql rolls the transaction back when bctx ends: it ends after
+	// the transaction, deferred first so that it runs last.
+	defer w.release()
 	if err != nil {
 		endTx(c.info, TxError)
 		markLost(lost, err) // before any statement: nothing to roll back
-		return false, endedErr(ctx, "transaction", fmt.Errorf("velox: begin: %w", err))
+		return false, w.wrap(endedErr(ctx, "transaction", fmt.Errorf("velox: begin: %w", err)))
 	}
 	fctx := ctx // the context fn gets is built on it
 	if c.o.CancelOnEnd {

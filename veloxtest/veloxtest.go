@@ -27,6 +27,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/syssam/velox"
 	"github.com/syssam/velox/internal/codegen"
@@ -142,7 +143,11 @@ func WithoutForeignKeys() Option {
 // without foreign keys under WithoutForeignKeys, and closes it when t ends.
 // It fails t on an error. The application imports the driver, as for
 // Connect. The DB counts statements (velox.WithStatementCounting) for
-// NoNPlusOne and Budget, before the options' Around hooks.
+// NoNPlusOne and Budget, before the options' Around hooks. A statement or Tx
+// that waits 5 seconds for SQLite's one connection, while a Tx or a loop
+// over Iter of the DB holds it, fails with velox.ErrConnHeld
+// (velox.WithHeldWaitLimit), where it would hang; WithOptions with
+// velox.WithHeldWaitLimit(0) turns that off.
 //
 // On SQLite ("sqlite" or "sqlite3") an empty dsn, or one of a database in
 // memory, as enttest's "file:ent?mode=memory&cache=shared&_fk=1", is a
@@ -170,7 +175,7 @@ func Open(t testing.TB, driver, dsn string, schemas []schema.Interface, opts ...
 // they are kept by.
 func open(t testing.TB, driver, dsn string, tables func(velox.Dialect) (*migrate.Schema, string, error), opts []velox.Option) *velox.DB {
 	t.Helper()
-	opts = append([]velox.Option{velox.WithStatementCounting()}, opts...)
+	opts = append([]velox.Option{velox.WithStatementCounting(), velox.WithHeldWaitLimit(heldWaitLimit)}, opts...)
 	if isSQLite(driver) && (dsn == "" || inMemory(dsn)) {
 		s, key, err := tables(velox.SQLite)
 		if err != nil {
@@ -192,6 +197,10 @@ func open(t testing.TB, driver, dsn string, tables func(velox.Dialect) (*migrate
 	}
 	return db
 }
+
+// heldWaitLimit is Open's velox.WithHeldWaitLimit: in a test, a wait for a
+// connection the test's own Tx or loop holds is a bug, which would hang.
+const heldWaitLimit = 5 * time.Second
 
 // isSQLite reports whether driver is a SQLite driver's usual name.
 func isSQLite(driver string) bool { return driver == "sqlite" || driver == "sqlite3" }

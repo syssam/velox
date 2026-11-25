@@ -866,6 +866,7 @@ func WithCallerSkip(pkgPath ...string) Option
 func WithCallers() Option
 func WithDeadlines(d Deadlines) Option
 func WithFilter(f Filter) Option
+func WithHeldWaitLimit(d time.Duration) Option
 func WithHooksAll(hs ...Hook) Option
 func WithHooks[E any, PE Entity[E]](hs ...Hook) Option
 func WithLog(l *slog.Logger, opts ...LogOption) Option
@@ -1018,6 +1019,7 @@ type UpdateQuery[E any] struct { }
 type ValidationError = veloxtype.ValidationError
 var ErrAdoptedTx
 var ErrCommitUnknown
+var ErrConnHeld
 var ErrDenied
 var ErrDryRun
 var ErrImmutable
