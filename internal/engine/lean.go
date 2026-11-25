@@ -448,7 +448,7 @@ func readFilled(ctx context.Context, db *DB, st *Statement, rows []unsafe.Pointe
 			v, _ := plain(in.kit.Value(p, k))
 			keys[i], at[v] = v, p
 		}
-		q := QueryTable(rdb, t).Where(t.Pred(k, PredIn, keys)).Columns(append([]int{k}, st.fill...)...).AllowUnbounded()
+		q := QueryTable(rdb, t).Where(t.Pred(k, PredIn, keys)).columns(append([]int{k}, st.fill...)...).AllowUnbounded()
 		q.st.unscoped = true
 		got, err := q.All(ctx)
 		if err != nil {
@@ -469,7 +469,7 @@ func readFilled(ctx context.Context, db *DB, st *Statement, rows []unsafe.Pointe
 			v, _ := plain(in.kit.Value(p, k))
 			key[i] = t.Pred(k, PredEQ, v)
 		}
-		q := QueryTable(rdb, t).Where(key...).Columns(st.fill...)
+		q := QueryTable(rdb, t).Where(key...).columns(st.fill...)
 		q.st.unscoped = true
 		src, err := q.one(ctx)
 		if errors.Is(err, ErrNotFound) {
@@ -512,7 +512,7 @@ func readUpserted(ctx context.Context, db *DB, st *Statement, p unsafe.Pointer, 
 		key[i] = t.Pred(c, PredEQ, v)
 	}
 	rdb := db.WithoutPolicy("velox: the key and defaults of the row an upsert wrote")
-	q := QueryTable(rdb, t).Where(key...).Columns(cols...)
+	q := QueryTable(rdb, t).Where(key...).columns(cols...)
 	q.st.unscoped = true
 	src, err := q.one(ctx)
 	if errors.Is(err, ErrNotFound) {

@@ -98,11 +98,10 @@ func TestTableQueryRefusals(t *testing.T) {
 	runAll("Join of the zero Table", q.Join(int(It.Invoice.I), untyped.Table{}))
 	runAll("Join of no relation", q.Join(9, invTable))
 	runAll("Join of another target", q.Join(int(It.Invoice.I), tkTable))
-	// A locking read loads no relations, and a relation load needs the
-	// owner's key selected: the reads of rows refuse them.
+	// A locking read loads no relations: the reads of rows refuse it. (A
+	// load always has the owner's key, which Columns reads.)
 	for name, q := range map[string]untyped.TableQuery{
 		"a locking read with a load": untyped.FromQuery(db.Query[testmodel.Invoice]().With(I.Items).ForUpdate().Limit(1)),
-		"a load without the key":     untyped.FromQuery(db.Query[testmodel.Invoice]().With(I.Items).Columns(I.Number).Limit(1)),
 	} {
 		for run, f := range map[string]func() error{
 			"All":   func() error { _, err := q.All(ctx); return err },

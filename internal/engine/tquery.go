@@ -152,9 +152,19 @@ func (q TableQuery) ForShare() TableQuery {
 }
 
 // Columns returns the query selecting only the columns cs, indexes into the
-// entity's columns, as Query.Columns; none selects every column. An index out
-// of range fails the query.
+// entity's columns, and the primary key, as Query.Columns; none selects every
+// column. An index out of range fails the query.
 func (q TableQuery) Columns(cs ...int) TableQuery {
+	q = q.columns(cs...)
+	if q.st.Columns != nil && q.t.info != nil {
+		q.st.Columns = WithKey(q.t.info, q.st.Columns)
+	}
+	return q
+}
+
+// columns is Columns without the primary key: the engine's own reads, which
+// scan exactly the columns they name.
+func (q TableQuery) columns(cs ...int) TableQuery {
 	if len(cs) == 0 {
 		q.st.Columns = nil
 		return q

@@ -249,7 +249,7 @@ func (tw *tracker) run(ctx context.Context, tx *DB, affected *int64, st *Stateme
 	for i, k := range tw.in.PrimaryKey {
 		order[i] = OrderTerm{Column: k}
 	}
-	q := QueryTable(tx, tw.t).Where(st.Where...).Columns(tw.read...).OrderBy(order...).Writable().AllowUnbounded()
+	q := QueryTable(tx, tw.t).Where(st.Where...).columns(tw.read...).OrderBy(order...).Writable().AllowUnbounded()
 	if tx.D != SQLite {
 		q = q.ForUpdate()
 	}
@@ -526,7 +526,7 @@ func (tw *tracker) reread(ctx context.Context, tx *DB, at [][]any, news []unsafe
 // each new key in at.
 func (tw *tracker) rereadChunks(ctx context.Context, tx *DB, at [][]any, place map[string]int, news []unsafe.Pointer) error {
 	return byChunks(len(at), max(1, keysPer(tx, tw.in, nil)/len(tw.in.PrimaryKey)), func(lo, hi int) error {
-		q := QueryTable(tx, tw.t).Where(keysIn(tw.t, at[lo:hi])).Columns(tw.read...).AllowUnbounded()
+		q := QueryTable(tx, tw.t).Where(keysIn(tw.t, at[lo:hi])).columns(tw.read...).AllowUnbounded()
 		q.st.unscoped = true
 		rows, err := q.All(ctx)
 		if err != nil {

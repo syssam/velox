@@ -184,8 +184,11 @@ func (q Query[E]) MaxRows[_ Lazy[E]](n int) Query[E] {
 	return q
 }
 
-// Columns returns the query selecting only the given columns; the other
-// fields keep their zero values. With no columns it selects every column.
+// Columns returns the query selecting only the given columns and the
+// primary key, which it always reads, as ent's Select reads the ID: the
+// entity's edge reads, Save and UpdateOne find its row by its key. The other
+// fields keep their zero values. With no columns it selects every column. A
+// read of values without the key is Select's (Rows, Scan).
 func (q Query[E]) Columns[_ Lazy[E]](cs ...Column[E]) Query[E] {
 	if len(cs) == 0 {
 		q.s.St.Columns = nil
@@ -196,6 +199,7 @@ func (q Query[E]) Columns[_ Lazy[E]](cs ...Column[E]) Query[E] {
 	for i, c := range cs {
 		q.s.St.Columns[i] = int(c.column(nil))
 	}
+	q.s.St.Columns = engine.WithKey(q.meta.Info, q.s.St.Columns)
 	return q
 }
 
@@ -213,7 +217,8 @@ func (q Query[E]) Reads[_ Lazy[E]](cs ...Column[E]) bool {
 	return true
 }
 
-// Omit returns the query selecting every column except the given ones.
+// Omit returns the query selecting every column except the given ones. The
+// primary key is read even when omitted, as with Columns.
 func (q Query[E]) Omit[_ Lazy[E]](cs ...Column[E]) Query[E] {
 	if q.meta.Err != nil {
 		return q
@@ -228,6 +233,7 @@ func (q Query[E]) Omit[_ Lazy[E]](cs ...Column[E]) Query[E] {
 			q.s.St.Columns = append(q.s.St.Columns, i)
 		}
 	}
+	q.s.St.Columns = engine.WithKey(q.meta.Info, q.s.St.Columns)
 	return q
 }
 

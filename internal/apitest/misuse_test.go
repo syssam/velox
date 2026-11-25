@@ -77,13 +77,18 @@ func TestZeroPredicateIsRefused(t *testing.T) {
 	}
 }
 
-func TestQuerySelectingNoColumnsIsRefused(t *testing.T) {
+// TestOmittingEveryColumnReadsTheKey: Omit of every column still reads the
+// primary key, which an entity always carries; before, it selected nothing
+// and was refused.
+func TestOmittingEveryColumnReadsTheKey(t *testing.T) {
 	e := &fakeconn.Exec{}
 	db := openFake(velox.Postgres, e)
 	all := []velox.Column[testmodel.Invoice]{I.CreatedAt, I.UpdatedAt, I.ID, I.OrgID, I.Number, I.Total, I.Paid, I.PaidAt, I.Note, I.Data}
-	_, err := db.Query[testmodel.Invoice]().Omit(all...).Limit(1).All(ctx)
-	if err == nil || !strings.Contains(err.Error(), "selects no columns") || e.Calls != 0 {
-		t.Errorf("%v, calls %d", err, e.Calls)
+	if _, err := db.Query[testmodel.Invoice]().Omit(all...).Limit(1).All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(e.SQL, `SELECT "id" FROM`) {
+		t.Errorf("sent %q", e.SQL)
 	}
 }
 

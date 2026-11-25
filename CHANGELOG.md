@@ -1089,6 +1089,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ### Changed
 
+- `Query.Columns`, `Query.Omit` and untyped `TableQuery.Columns` always
+  read the primary key, as ent's `Select` reads the ID. An entity read with
+  them carried the key 0, so its edge reads, `Save` and `UpdateOne` acted
+  on row 0 with no error (decision 0191).
+
 - `migrate` lints a numeric that gains precision, or loses its bounds, as
   `widen-type`, not `alter-type`: safe on PostgreSQL when the scale is kept
   (no rewrite), review when the scale grows and the integer digits are

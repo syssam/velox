@@ -34,7 +34,6 @@ func TestPaginateBase(t *testing.T) {
 		order []gqlgraph.Order
 		want  string
 	}{
-		{"no key", q.Columns(int(people.Name.I)), nil, "veloxgql: Paginate of Person: q does not select the key, which the cursors hold"},
 		{"no order column", q.Columns(int(people.ID.I), int(people.Name.I)), age, "veloxgql: Paginate of Person: q does not select the column of AGE, which orderBy names and the cursors hold"},
 	} {
 		_, err := gqlgraph.Paginate(ctx, gqlgraph.Query(c.q), &personConn, gqlgraph.Args{Order: c.order})

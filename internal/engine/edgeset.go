@@ -414,7 +414,7 @@ func UpdateEdges(ctx context.Context, db *DB, st *Statement, p EdgePlan) (int64,
 		if err := p.check(ctx, tx); err != nil {
 			return err
 		}
-		q := QueryTable(tx, InfoTable(st.Entity)).Where(st.Where...).Columns(p.OwnerCols()...).AllowUnbounded().Writable()
+		q := QueryTable(tx, InfoTable(st.Entity)).Where(st.Where...).columns(p.OwnerCols()...).AllowUnbounded().Writable()
 		if tx.D != SQLite {
 			q = q.ForUpdate()
 		}
@@ -502,7 +502,7 @@ func (w *edgeWrite) readable(ctx context.Context, db *DB, ks []any, more ...Pred
 		return nil, nil
 	}
 	t := w.target
-	rows, err := QueryTable(db, t).Where(in(t, w.key, ks)).Where(more...).Columns(w.key).Limit(len(ks)).MaxRows(len(ks)).All(ctx)
+	rows, err := QueryTable(db, t).Where(in(t, w.key, ks)).Where(more...).columns(w.key).Limit(len(ks)).MaxRows(len(ks)).All(ctx)
 	if err != nil {
 		return nil, err
 	}

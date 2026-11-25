@@ -647,11 +647,11 @@ func TestLoadEachAddsKeyColumns(t *testing.T) {
 		t.Errorf("got %v, want %v", skuLists(got), want)
 	}
 	for _, it := range got[0] {
-		if it.ID != 0 || it.InvoiceID != 1 {
-			t.Errorf("item %+v: want only its SKU and invoice read", it)
+		if it.ID == 0 || it.InvoiceID != 1 || it.Qty != 0 {
+			t.Errorf("item %+v: want only its SKU, key and invoice read", it)
 		}
 	}
-	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.HasPrefix(q[0], `SELECT "sku", "invoice_id" FROM`) {
+	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.HasPrefix(q[0], `SELECT "sku", "id", "invoice_id" FROM`) {
 		t.Errorf("the items' statements: %q", q)
 	}
 	// Through a join, the owner's key is read from the join table.

@@ -481,12 +481,12 @@ func TestLoadEachOnRealDatabases(t *testing.T) {
 		}
 		wantIDLists(t, notes(acme, tg.pdb.Query[note]().OrderBy(Notes.Pos.Asc(), Notes.ID.Asc()).After(x), Shelves.Notes.LimitEach(2), 1, 2),
 			[][]int64{{3, 5}, {6, 7}})
-		// Only the position asked: the owner's key is read too.
+		// Only the position asked: the key and the owner's key are read too.
 		ns, err := velox.LoadEach(acme, byPos.Columns(Notes.Pos), Shelves.Notes.LimitEach(1), shelves(1, 2))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(ns) != 2 || len(ns[0]) != 1 || ns[0][0].ShelfID != 1 || ns[0][0].Pos != 1 || ns[0][0].ID != 0 || len(ns[1]) != 1 || ns[1][0].Pos != 5 {
+		if len(ns) != 2 || len(ns[0]) != 1 || ns[0][0].ShelfID != 1 || ns[0][0].Pos != 1 || ns[0][0].ID != 2 || len(ns[1]) != 1 || ns[1][0].Pos != 5 {
 			t.Errorf("only Pos: %+v", ns)
 		}
 

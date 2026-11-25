@@ -595,11 +595,7 @@ func newConnFunc(c *Type) string { return "Paginate of " + c.Name }
 // needs. An order field c does not know is left to newConnection.
 func connectionBase(ctx context.Context, q untyped.TableQuery, c *Type, order []Order) (untyped.TableQuery, error) {
 	fn := newConnFunc(c)
-	for _, k := range c.Key {
-		if !q.Selects(k.Index) {
-			return q, fmt.Errorf("veloxgql: %s: q does not select the key, which the cursors hold", fn)
-		}
-	}
+	// q selects the key, which the cursors hold: Columns always reads it.
 	for _, o := range order {
 		// The join reads the target's columns, and no column of the entity's.
 		if col := c.find(o.Field); col != nil && col.Edge == 0 && !q.Selects(col.Index) {

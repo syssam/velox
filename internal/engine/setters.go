@@ -444,7 +444,7 @@ func updateOne(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (un
 		if err := p.check(ctx, tx); err != nil {
 			return err
 		}
-		q := QueryTable(tx, t).Where(st.Where...).Columns(cols...).Writable()
+		q := QueryTable(tx, t).Where(st.Where...).columns(cols...).Writable()
 		if tx.D != SQLite {
 			q = q.ForUpdate()
 		}

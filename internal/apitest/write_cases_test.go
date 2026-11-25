@@ -261,10 +261,10 @@ func TestFakeScanErrors(t *testing.T) {
 		row  any
 		want string
 	}{
-		{"string into int64", I.ID, "x", "fake: cannot scan string into *int64"},
-		{"nil into float64", I.Total, nil, "fake: cannot scan <nil> into *float64"},
+		{"string into int64", I.ID, []any{"x"}, "fake: cannot scan string into *int64"},
+		{"nil into float64", I.Total, []any{nil, int64(1)}, "fake: cannot scan <nil> into *float64"}, // the key, read too, follows
 	} {
-		db := openFake(velox.Postgres, &fakeconn.Exec{Results: [][][]any{{{c.row}}}})
+		db := openFake(velox.Postgres, &fakeconn.Exec{Results: [][][]any{{c.row.([]any)}}})
 		_, err := db.Query[testmodel.Invoice]().Columns(c.col).Limit(1).All(ctx)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want an error containing %q", c.name, err, c.want)

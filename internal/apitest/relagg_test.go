@@ -196,9 +196,9 @@ func TestRelAggregateAfter(t *testing.T) {
 	if _, err := db.Query[fixture.IOwner]().OrderBy(x.Asc(), O.ID.Asc()).After(&fixture.IOwner{ID: 1}).Limit(1).All(ctx); err == nil || !strings.Contains(err.Error(), "expression") {
 		t.Errorf("After an expression of a count: %v", err)
 	}
-	// With Columns, the relation's key must be read.
-	if _, err := db.Query[fixture.IOwner]().Columns(O.Name).OrderBy(O.Notes.Count().Asc(), O.ID.Asc()).After(&fixture.IOwner{ID: 1}).Limit(1).All(ctx); err == nil {
-		t.Error("After without the relation's key selected: no error")
+	// With Columns, the relation's key is read, as Columns reads the key.
+	if _, err := db.Query[fixture.IOwner]().Columns(O.Name).OrderBy(O.Notes.Count().Asc(), O.ID.Asc()).After(&fixture.IOwner{ID: 1}).Limit(1).All(ctx); err != nil {
+		t.Errorf("After with Columns: %v", err)
 	}
 }
 

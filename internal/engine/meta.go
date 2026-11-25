@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"unsafe"
 )
@@ -40,6 +41,25 @@ type EntityInfo struct {
 
 	// The entity's policy, bound once from its Policy method.
 	policy *EntityPolicy // nil when none
+}
+
+// WithKey returns cs, column indexes of in, with each column of in's
+// primary key that cs lacks appended, so that an entity read with them
+// carries its key: its edge reads, Save and UpdateOne find its row by it, as
+// ent's Select reads the ID. cs is not changed. A nil in (a query that has
+// failed) returns cs.
+//
+//go:noinline
+func WithKey(in *EntityInfo, cs []int) []int {
+	if in == nil {
+		return cs
+	}
+	for _, k := range in.PrimaryKey {
+		if !slices.Contains(cs, k) {
+			cs = append(slices.Clip(cs), k)
+		}
+	}
+	return cs
 }
 
 // EntityPolicy is an entity's Policy, with E erased.

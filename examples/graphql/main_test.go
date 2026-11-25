@@ -201,7 +201,7 @@ const (
 	// viewerCheck is the resolvers' check that the viewer is a user, and
 	// authorCheck their read of a post's author (graph.Author, graph.OwnPost).
 	viewerCheck = `SELECT 1 FROM "users" WHERE "id" = ? LIMIT 1`
-	authorCheck = `SELECT "author_id" FROM "posts" WHERE "id" = ? AND "org_id" = ? LIMIT 2`
+	authorCheck = `SELECT "author_id", "id" FROM "posts" WHERE "id" = ? AND "org_id" = ? LIMIT 2`
 	tags        = `SELECT "id", "name" FROM "tags"`
 )
 

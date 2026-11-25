@@ -262,7 +262,7 @@ func readStored(ctx context.Context, tx *DB, in *EntityInfo, rows []unsafe.Point
 	}
 	t := InfoTable(in)
 	rdb := tx.WithoutPolicy("velox: the rows a recorded insert wrote")
-	q := QueryTable(rdb, t).Where(keysIn(t, keys)).Columns(everyColumn(in)...).AllowUnbounded()
+	q := QueryTable(rdb, t).Where(keysIn(t, keys)).columns(everyColumn(in)...).AllowUnbounded()
 	q.st.unscoped = true
 	got, err := q.All(ctx)
 	if err != nil {
@@ -478,7 +478,7 @@ func (cr *conflictRead) read(ctx context.Context, tx *DB, keys [][]any, lock boo
 		return nil, nil
 	}
 	rdb := tx.WithoutPolicy("velox: the rows a recorded upsert meets")
-	q := QueryTable(rdb, cr.t).Where(conflictIn(cr.t, tx.D, cr.cols, keys)).Columns(everyColumn(cr.in)...).AllowUnbounded()
+	q := QueryTable(rdb, cr.t).Where(conflictIn(cr.t, tx.D, cr.cols, keys)).columns(everyColumn(cr.in)...).AllowUnbounded()
 	q.st.unscoped = true
 	if lock && tx.D != SQLite {
 		q = q.ForUpdate()
