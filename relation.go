@@ -212,14 +212,9 @@ func (r Rel[E, T]) Has[_ Lazy[T]]() Pred[E] { return r.HasWith() }
 // Policy and Hooks bodies included. A relation that cannot be resolved fails
 // the statement that holds the condition, not HasWith.
 func (r Rel[E, T]) HasWith[_ Lazy[T]](ps ...Pred[T]) Pred[E] {
-	for _, p := range ps {
-		if err := engine.PredErr(engine.PredNode(Predicate(p))); err != nil {
-			return Pred[E](engine.NewPredicate(engine.Node{Op: engine.OpInvalid, V: err}))
-		}
-	}
 	// The relation resolves when a statement holding the condition runs, not
 	// here: see RelRef.
-	return Pred[E](engine.NewPredicate(engine.Node{Op: engine.OpExists, Col: r.I, V: engine.RelRef{Owner: ownerOf[E], Target: targetOf[T](), I: r.I}, Kids: nodes(ps)}))
+	return Pred[E](engine.NewPredicate(engine.ExistsNode(engine.RelRef{Owner: ownerOf[E], Target: targetOf[T](), I: r.I}, nodes(ps))))
 }
 
 // Count is the number of entities each row's relation holds, as a Term:

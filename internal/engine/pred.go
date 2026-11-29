@@ -113,6 +113,47 @@ func named(n Node) bool {
 	return n.ByName || n.Op == opNamed || n.Op == opNamedEdge || n.Op == opNamedSub
 }
 
+// Named reports whether a condition by name is among kids, at any depth: an
+// OpExists holding them sets ByName with it, so the statement resolves them.
+func Named(kids []Node) bool {
+	return slices.ContainsFunc(kids, named)
+}
+
+// invalidKid is the OpInvalid node of the first invalid condition among
+// kids, if any.
+func invalidKid(kids []Node) (Node, bool) {
+	for _, k := range kids {
+		if err := PredErr(k); err != nil {
+			return Node{Op: OpInvalid, V: err}, true
+		}
+	}
+	return Node{}, false
+}
+
+// ExistsNode is Rel.HasWith's EXISTS on relation r with the conditions kids,
+// or the first invalid one's error. A condition by name among kids resolves
+// against r's target when the statement runs, as in Table.Has.
+func ExistsNode(r RelRef, kids []Node) Node {
+	if bad, ok := invalidKid(kids); ok {
+		return bad
+	}
+	return Node{Op: OpExists, ByName: Named(kids), Col: r.I, V: r, Kids: kids}
+}
+
+// JoinedRelNode is Rel.Is's JoinedNode on relation r, or the first invalid
+// condition's error. With a condition by name among kids, V holds r, so the
+// statement resolves them against r's target.
+func JoinedRelNode(r RelRef, kids []Node) Node {
+	if bad, ok := invalidKid(kids); ok {
+		return bad
+	}
+	n := JoinedNode(r.I, kids)
+	if n.ByName {
+		n.V = r
+	}
+	return n
+}
+
 // AnyEntity is the entity of a Predicate: none, since an untyped condition
 // names no entity's type.
 type AnyEntity struct{}

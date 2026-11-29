@@ -211,9 +211,10 @@ func resolveNamed(in *EntityInfo, n Node) (Node, error) {
 	if !n.ByName {
 		return n, nil
 	}
-	if n.Op == OpExists {
-		// Table.Has with conditions by name: they name the target's
-		// columns.
+	switch n.Op {
+	case OpExists:
+		// Has, HasWith or InSelect with conditions by name: they name the
+		// target's columns.
 		l, err := existsLink(n)
 		if err != nil {
 			return n, err
@@ -223,6 +224,24 @@ func resolveNamed(in *EntityInfo, n Node) (Node, error) {
 			return n, err
 		}
 		n.V, n.Kids, n.ByName = l, kids, false
+		return n, nil
+	case OpJoined:
+		// Rel.Is with conditions by name: V is the relation's linkRef, and
+		// they name its target's columns. The resolved node holds no V, as
+		// a typed one does.
+		r, ok := n.V.(linkRef)
+		if !ok {
+			return n, fmt.Errorf("a joined condition by name with no relation")
+		}
+		l, err := r.Link()
+		if err != nil {
+			return n, err
+		}
+		kids, deep, err := resolveKids(l.Target, n.Kids)
+		if err != nil {
+			return n, err
+		}
+		n.V, n.Kids, n.Deep, n.ByName = nil, kids, deep, false
 		return n, nil
 	}
 	kids, deep, err := resolveKids(in, n.Kids)

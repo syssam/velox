@@ -173,3 +173,51 @@ func TestFieldInSelectRawRenderCache(t *testing.T) {
 		t.Errorf("the reason is in the SQL: %s", a)
 	}
 }
+
+// TestHasWithByName: a typed relation's HasWith and Is, and a column's
+// InSelect, resolve conditions by name among their own, a FieldInSelectRaw's
+// included, against the target, as Table.Has and HasEdgeWith do. Before,
+// HasWith and InSelect failed with "a condition of unknown kind", and Is
+// resolved them against the owner.
+func TestHasWithByName(t *testing.T) {
+	db := interceptorDB(t)
+	O, N := fixture.IOwners, fixture.INotes
+	if _, err := db.Update[fixture.IOwner]().Set(O.Name.Set("4")).Where(O.ID.EQ(2)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	owners := func(p velox.Pred[fixture.IOwner]) []int64 {
+		t.Helper()
+		os, err := db.Query[fixture.IOwner]().Where(p).OrderBy(O.ID.Asc()).AllowUnbounded().All(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ownerIDs(os)
+	}
+	notes := func(p velox.Pred[fixture.INote]) []int64 {
+		t.Helper()
+		ns, err := db.Query[fixture.INote]().Where(p).OrderBy(N.ID.Asc()).AllowUnbounded().All(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return noteIDs(ns)
+	}
+	if got := owners(O.Notes.HasWith(velox.Pred[fixture.INote](velox.FieldEQ("body", "c")))); !slices.Equal(got, []int64{2}) {
+		t.Errorf("FieldEQ: %v, want [2]", got)
+	}
+	// Owner 2's name is note 4's id.
+	raw := velox.Pred[fixture.IOwner](velox.FieldInSelectRaw("r", "name", "INote", "id"))
+	if got := notes(N.Owner.HasWith(raw)); !slices.Equal(got, []int64{4}) {
+		t.Errorf("FieldInSelectRaw: %v, want [4]", got)
+	}
+	if got := notes(N.Owner.HasWith(velox.Or(raw, O.Name.EQ("o1")))); !slices.Equal(got, []int64{1, 4}) {
+		t.Errorf("Or: %v, want [1 4]", got)
+	}
+	o2 := velox.Pred[fixture.IOwner](velox.FieldEQ("id", 2))
+	ns, err := db.Query[fixture.INote]().Join(N.Owner).Where(N.Owner.Is(o2)).AllowUnbounded().All(ctx)
+	if err != nil || !slices.Equal(noteIDs(ns), []int64{4}) {
+		t.Errorf("Is: %v %v, want [4]", noteIDs(ns), err)
+	}
+	if got := notes(N.OwnerID.InSelect(O.ID.Select(o2))); !slices.Equal(got, []int64{4}) {
+		t.Errorf("InSelect: %v, want [4]", got)
+	}
+}

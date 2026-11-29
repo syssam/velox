@@ -46,5 +46,5 @@ func inSelect[E, V any](col int32, s Subquery[V]) Pred[E] {
 		return Pred[E](engine.NewPredicate(engine.Node{Op: engine.OpInvalid, V: errZeroSubquery}))
 	}
 	ref := engine.ColRef{Owner: ownerOf[E], Target: s.target, OwnerCol: col, TargetCol: s.col}
-	return Pred[E](engine.NewPredicate(engine.Node{Op: engine.OpExists, Col: -1, V: ref, Kids: s.kids}))
+	return Pred[E](engine.NewPredicate(engine.Node{Op: engine.OpExists, ByName: engine.Named(s.kids), Col: -1, V: ref, Kids: s.kids}))
 }

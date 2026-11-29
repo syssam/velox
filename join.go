@@ -126,12 +126,7 @@ func (q Query[E]) join[T any](r Rel[E, T], left bool) Query[E] {
 // fails. It is the condition on the joined row, not an EXISTS: use HasWith
 // for a relation that is not joined.
 func (r Rel[E, T]) Is[_ Lazy[T]](ps ...Pred[T]) Pred[E] {
-	for _, p := range ps {
-		if err := engine.PredErr(engine.PredNode(Predicate(p))); err != nil {
-			return Pred[E](engine.NewPredicate(engine.Node{Op: engine.OpInvalid, V: err}))
-		}
-	}
-	return Pred[E](engine.NewPredicate(engine.JoinedNode(r.I, nodes(ps))))
+	return Pred[E](engine.NewPredicate(engine.JoinedRelNode(engine.RelRef{Owner: ownerOf[E], Target: targetOf[T](), I: r.I}, nodes(ps))))
 }
 
 // By is the ordering o of the joined relation's entity, as an ordering of the
