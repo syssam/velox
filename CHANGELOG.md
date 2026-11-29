@@ -17,6 +17,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- `Rel.HasWith` (and `Has`) and a column's `InSelect` resolve a condition by
+  name among their conditions (`velox.FieldEQ`, `FieldInSelectRaw`…) against
+  the target. Before, the statement failed with "a condition of unknown kind".
+  `Rel.Is` resolves one against the joined target, not the query's entity.
 - velox-graphql: a connection takes `after` with `before`, `first` with
   `before` and `last` with `after`, as entgql and veloxe do and the Relay
   spec's algorithm says: the page is the first or the last rows of the
