@@ -456,8 +456,8 @@ func TestFallbackCounterShard(t *testing.T) {
 	db := openShardsLifted(velox.Postgres, map[string]velox.Shard{
 		"a": {Primary: velox.SQLConn(pa.open()), Replicas: []velox.Conn{velox.SQLConn(rep.open())}},
 		"b": {Primary: velox.SQLConn(pb.open())},
-	}, append(veloxotel.Options(veloxotel.Config{MeterProvider: mp}),
-		velox.WithShardFor(shardOf))...)
+	}, veloxotel.Option(veloxotel.Config{MeterProvider: mp}),
+		velox.WithShardFor(shardOf))
 	for _, n := range []int64{1, 2} {
 		if _, err := db.Query[testmodel.Invoice]().Limit(1).All(inOrg(n)); err != nil {
 			t.Fatal(err)
@@ -551,8 +551,9 @@ func TestRawMetrics(t *testing.T) {
 
 // TestIterDurationExcludesLoopBody pins that an Iter's duration point is the
 // database's time, without the loop body's, also when the loop breaks after its
-// first row, while its span covers the loop. A loop that panics, or an Iter
-// never ranged over, records no point.
+// first row, while its span covers the loop. A loop that panics records its
+// point, as a failure of type _OTHER, and an Iter never ranged over records
+// none.
 func TestIterDurationExcludesLoopBody(t *testing.T) {
 	const body = 100 * time.Millisecond
 	run := func(t *testing.T, n int, panics bool) (*sdkmetric.ManualReader, []time.Duration) {
@@ -619,11 +620,13 @@ func TestIterDurationExcludesLoopBody(t *testing.T) {
 	})
 	t.Run("a panicking loop body", func(t *testing.T) {
 		r, spans := run(t, -1, true)
-		if _, ok := collect(t, r)["db.client.operation.duration"]; ok {
-			t.Error("a panicking loop recorded a duration")
-		}
 		if len(spans) != 1 || spans[0] < body {
-			t.Errorf("spans %v, want one of >= %v", spans, body)
+			t.Fatalf("spans %v, want one of >= %v", spans, body)
+		}
+		check(t, r, spans[0], 1)
+		dps := points(t, r, "db.client.operation.duration", "s", wantDurationBounds)
+		if et, _ := dps[0].Attributes.Value("error.type"); et.AsString() != "_OTHER" {
+			t.Errorf("error.type %q, want _OTHER", et.AsString())
 		}
 	})
 }

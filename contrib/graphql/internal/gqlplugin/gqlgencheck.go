@@ -8,8 +8,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
 
 // gqlgenxPath is the import path of gqlgen's adapter, whose package
@@ -25,24 +26,21 @@ var gqlgenConfigs = []string{".gqlgen.yml", "gqlgen.yml", "gqlgen.yaml"}
 // reader: there generated code would read every column and batch nothing
 // (decision 0173). The configuration is the first file of gqlgenConfigs in
 // the generated package's directory or a directory above it, up to its
-// module's root: the module is the one that holds dir, the directory
-// velox-graphql runs in, and the package's directory is outPath below it.
-// With no module above dir, an outPath outside its module, or no
-// configuration found, it checks nothing.
+// module's root. The package's module is the one whose path is the longest
+// prefix of outPath among the module that holds dir, the directory
+// velox-graphql runs in, and the modules of its workspace (go.work, as the
+// go command finds it). It refuses too when no module holds outPath or no
+// configuration is found: then it cannot see that a server links gqlgenx,
+// and an edge would read a row at a time with nothing but a log line to say
+// so. gqlgenx=linked, which says the server links gqlgenx itself, skips the
+// check.
 func checkGQLGenConfig(dir, outPath string) error {
-	root, modPath, ok := moduleOf(dir)
+	root, rel, ok := packageModule(dir, outPath)
 	if !ok {
-		return nil
+		return fmt.Errorf("velox-graphql: %s is in no module of %s or its workspace, so velox-graphql cannot find the gqlgen configuration that would show a server links %s, whose reader batches generated code's edges; without it every edge reads one row at a time: run velox-graphql in the generated package's module, or link %q in the server's package (a blank import, or a call such as gqlgenx.Harden) and give velox-graphql the option gqlgenx=linked", outPath, dir, gqlgenxPath, gqlgenxPath)
 	}
-	var rel string
-	switch {
-	case outPath == modPath:
-	case strings.HasPrefix(outPath, modPath+"/"):
-		rel = strings.TrimPrefix(outPath, modPath+"/")
-	default:
-		return nil
-	}
-	for d := filepath.Join(root, filepath.FromSlash(rel)); ; d = filepath.Dir(d) {
+	pkgDir := filepath.Join(root, filepath.FromSlash(rel))
+	for d := pkgDir; ; d = filepath.Dir(d) {
 		for _, name := range gqlgenConfigs {
 			path := filepath.Join(d, name)
 			src, err := os.ReadFile(path)
@@ -55,25 +53,106 @@ func checkGQLGenConfig(dir, outPath string) error {
 			if bindsGQLGenx(src) {
 				return nil
 			}
-			return fmt.Errorf("velox-graphql: %s binds nothing from %s, so a server built from it does not link the reader that gives generated code its fields and batches its edges, and every edge would read one row at a time: bind ID to %s.Int64ID (or Time to %s.Time), or import %q blank in the server's package and give velox-graphql the option gqlgenx=blank", path, gqlgenxPath, gqlgenxPath, gqlgenxPath, gqlgenxPath)
+			return fmt.Errorf("velox-graphql: %s binds nothing from %s, so a server built from it does not link the reader that gives generated code its fields and batches its edges, and every edge would read one row at a time: bind ID to %s.Int64ID (or Time to %s.Time), or link %q in the server's package (a blank import, or a call such as gqlgenx.Harden) and give velox-graphql the option gqlgenx=linked", path, gqlgenxPath, gqlgenxPath, gqlgenxPath, gqlgenxPath)
 		}
 		if d == root || filepath.Dir(d) == d {
-			return nil
+			return fmt.Errorf("velox-graphql: no gqlgen configuration (%s) in %s or a directory above it up to %s, so velox-graphql cannot see that a server links %s, whose reader batches generated code's edges; without it every edge reads one row at a time: write the configuration there, binding ID to %s.Int64ID, or, when the server's configuration is elsewhere or the server links %q itself (a blank import, or a call such as gqlgenx.Harden), give velox-graphql the option gqlgenx=linked", strings.Join(gqlgenConfigs, ", "), pkgDir, root, gqlgenxPath, gqlgenxPath, gqlgenxPath)
 		}
 	}
 }
 
-// moduleOf is the root and the module path of the module that holds dir.
-func moduleOf(dir string) (root, path string, ok bool) {
-	for d := dir; ; d = filepath.Dir(d) {
-		if src, err := os.ReadFile(filepath.Join(d, "go.mod")); err == nil {
-			p := modulePath(src)
-			return d, p, p != ""
+// packageModule is the root of the module that holds the package outPath
+// and the package's path below it: of the module that holds dir and the
+// modules of dir's workspace, the one whose path is the longest prefix of
+// outPath.
+func packageModule(dir, outPath string) (root, rel string, ok bool) {
+	var roots []string
+	if r, ok := moduleRoot(dir); ok {
+		roots = append(roots, r)
+	}
+	roots = append(roots, workspaceModules(dir)...)
+	best := -1
+	for _, r := range roots {
+		src, err := os.ReadFile(filepath.Join(r, "go.mod"))
+		if err != nil {
+			continue
 		}
-		if filepath.Dir(d) == d {
-			return "", "", false
+		p := modulePath(src)
+		var under string
+		switch {
+		case p == "":
+			continue
+		case outPath == p:
+		case strings.HasPrefix(outPath, p+"/"):
+			under = strings.TrimPrefix(outPath, p+"/")
+		default:
+			continue
+		}
+		if len(p) > best {
+			best, root, rel = len(p), r, under
 		}
 	}
+	return root, rel, best >= 0
+}
+
+// moduleRoot is the root of the module that holds dir: the nearest
+// directory at or above it with a go.mod.
+func moduleRoot(dir string) (string, bool) {
+	for d := dir; ; d = filepath.Dir(d) {
+		if _, err := os.Stat(filepath.Join(d, "go.mod")); err == nil {
+			return d, true
+		}
+		if filepath.Dir(d) == d {
+			return "", false
+		}
+	}
+}
+
+// workspaceModules are the roots of the modules dir's workspace uses: the
+// go.work that GOWORK names, or else the nearest at or above dir, as the go
+// command finds it; none under GOWORK=off.
+func workspaceModules(dir string) []string {
+	work := os.Getenv("GOWORK")
+	switch work {
+	case "off":
+		return nil
+	case "":
+		for d := dir; ; d = filepath.Dir(d) {
+			if _, err := os.Stat(filepath.Join(d, "go.work")); err == nil {
+				work = filepath.Join(d, "go.work")
+				break
+			}
+			if filepath.Dir(d) == d {
+				return nil
+			}
+		}
+	}
+	src, err := os.ReadFile(work)
+	if err != nil {
+		return nil
+	}
+	var roots []string
+	for _, u := range workUses(src) {
+		if !filepath.IsAbs(u) {
+			u = filepath.Join(filepath.Dir(work), filepath.FromSlash(u))
+		}
+		roots = append(roots, u)
+	}
+	return roots
+}
+
+// workUses are the directories a go.work's use directives name, as
+// written, or none when it does not parse.
+func workUses(src []byte) []string {
+	f, err := modfile.ParseWork("go.work", src, nil)
+	if err != nil {
+		return nil
+	}
+	uses := make([]string, 0, len(f.Use))
+	for _, u := range f.Use {
+		uses = append(uses, u.Path)
+	}
+	return uses
 }
 
 // bindsGQLGenx reports whether a gqlgen configuration names gqlgenx's
@@ -107,16 +186,4 @@ func isIdent(c byte) bool {
 }
 
 // modulePath is the path a go.mod's module directive names, or "".
-func modulePath(src []byte) string {
-	for line := range strings.Lines(string(src)) {
-		f := strings.Fields(line)
-		if len(f) < 2 || f[0] != "module" {
-			continue
-		}
-		if p, err := strconv.Unquote(f[1]); err == nil {
-			return p
-		}
-		return f[1]
-	}
-	return ""
-}
+func modulePath(src []byte) string { return modfile.ModulePath(src) }

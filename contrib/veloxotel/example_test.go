@@ -7,13 +7,13 @@ import (
 	"github.com/syssam/velox/contrib/veloxotel"
 )
 
-// Options returns the velox options that trace a DB and record its metrics,
+// Option returns the velox option that traces a DB and records its metrics,
 // through the global providers unless Config names others.
-func ExampleOptions() {
+func ExampleOption() {
 	var pool *sql.DB // opened by the application
-	db := velox.Open(velox.Postgres, pool, veloxotel.Options(veloxotel.Config{
+	db := velox.Open(velox.Postgres, pool, veloxotel.Option(veloxotel.Config{
 		App:         "shop",
 		RecordScope: true,
-	})...)
+	}))
 	_ = db
 }

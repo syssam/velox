@@ -354,9 +354,13 @@ func (w *writer) jsonHasFieldKey(col int32, keys []string, field string) {
 		var b strings.Builder
 		b.WriteString("strict $ ? (exists(@")
 		for _, k := range keys {
-			b.WriteString(`."` + k + `"`)
+			b.WriteString(`."`)
+			b.WriteString(k)
+			b.WriteByte('"')
 		}
-		b.WriteString(`[*] ? (@."` + field + `" != null)))`)
+		b.WriteString(`[*] ? (@."`)
+		b.WriteString(field)
+		b.WriteString(`" != null)))`)
 		w.str("jsonb_path_exists(")
 		w.colRef(col)
 		w.str(", ")

@@ -8,7 +8,7 @@ scalar Time
 """An opaque cursor for paging through a connection."""
 scalar Cursor
 
-directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
+directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int, batched: Boolean) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
 
 directive @goModel(model: String, models: [String!], forceGenerate: Boolean) on OBJECT | INPUT_OBJECT | SCALAR | ENUM | INTERFACE | UNION
 
@@ -63,8 +63,8 @@ type Follow implements Node {
   note: String!
   userId: ID!
   followerId: ID!
-  user: User!
-  follower: User!
+  user: User! @goField(batched: true)
+  follower: User! @goField(batched: true)
 }
 
 """A connection to a list of Follow."""
@@ -114,8 +114,8 @@ input CreateFollowInput {
 type Group implements Node {
   id: ID!
   name: String!
-  users: [User!]!
-  memberships: [Membership!]!
+  users: [User!]! @goField(batched: true)
+  memberships: [Membership!]! @goField(batched: true)
 }
 
 """The input that creates a Group."""
@@ -144,8 +144,8 @@ type Membership implements Node {
   joinedAt: Time!
   userId: ID!
   groupId: ID!
-  user: User!
-  group: Group!
+  user: User! @goField(batched: true)
+  group: Group! @goField(batched: true)
 }
 
 enum MembershipRole {
@@ -177,11 +177,11 @@ input UpdateMembershipInput {
 type User implements Node {
   id: ID!
   name: String!
-  groups: [Group!]!
-  following: [User!]!
-  followers: [User!]!
-  memberships: [Membership!]!
-  follows(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: FollowOrder): FollowConnection!
+  groups: [Group!]! @goField(batched: true)
+  following: [User!]! @goField(batched: true)
+  followers: [User!]! @goField(batched: true)
+  memberships: [Membership!]! @goField(batched: true)
+  follows(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: FollowOrder): FollowConnection! @goField(batched: true)
 }
 
 """The input that creates a User."""

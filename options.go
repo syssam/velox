@@ -60,6 +60,16 @@ func WithSQLComment(app string, tags ...string) Option { return engine.WithSQLCo
 // Option is not valid, and Connect, Open, OpenConn and OpenShards panic on it.
 type Option = engine.Option
 
+// Options returns one Option that applies opts in order, so a package can
+// hand back several as one: db := velox.Open(d, sqlDB, pkg.Option(cfg), other).
+// A zero Option in opts panics here, where it is made, and not later in Open.
+func Options(opts ...Option) Option {
+	if engine.HasZeroOption(opts...) {
+		panic("velox: Options: the zero Option")
+	}
+	return engine.CombineOptions(opts...)
+}
+
 // WithRewrite adds a rewrite hook. Rewrite hooks run in the order given. A
 // nil hook panics.
 func WithRewrite(r Rewrite) Option { return engine.WithRewrite(engine.Rewrite(r)) }

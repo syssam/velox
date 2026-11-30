@@ -32,13 +32,22 @@ import (
 //     l.MaxIntrospectionCost stops, saturated, so it does no more work than the
 //     limit.
 //
-// The statements part is what the request sends, and takes no multiplier, as
-// the rows of a batch share one statement however many parents they have:
+// The statements part is what the request sends. A batch reads a generated
+// edge for every row of its level, so its statements take no multiplier; an
+// application's resolver runs for each row, so its statements do:
 //   - a field that runs a statement adds 100: a root field, a connection, its
 //     totalCount (a COUNT of its own) and any other field of an object or a list
 //     of objects. first: 0 still counts: a COUNT or a filter still runs. A
 //     root query's field of Node, node(id:) or nodes(ids:), adds 100 for each
 //     type of Node, as it reads each with a statement of its own;
+//   - a field of an object type below the root without @goField(batched:
+//     true), which velox-graphql gives each edge it generates, is the
+//     application's: its 100 and its input objects count once for each value
+//     of its parent, the parent's multipliers applied, and so does every
+//     statement below it, once for each value it returns, as no batch holds
+//     them. Two such resolvers nested under pages of 100 cost 10000
+//     statements. A field of a scalar or an enum is read with its row: an
+//     application's that sends a statement is not counted;
 //   - an input object argument (a where, an orderBy, a mutation's input) adds
 //     its size at each use: one for each value in it, nested inputs and lists
 //     included, read from the variables; a string one more for each 128 of its

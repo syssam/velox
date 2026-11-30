@@ -383,8 +383,8 @@ func UpdateSQL(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (st
 // writes no edge, as Exec.
 //
 // When st's conditions pin every primary-key column to a value, so they
-// match one row at most, and it assigns something and writes no edge, it
-// sends st as it is (updateByKey). Otherwise it first reads the row's key
+// match one row at most, and it writes no edge, it sends st as it is
+// (updateByKey). Otherwise it first reads the row's key
 // under st's conditions and the Read and Write policies, locked where the
 // dialect can, failing with ErrNotFound when no row matches and
 // ErrNotSingular when more than one does; it then sends st with that key

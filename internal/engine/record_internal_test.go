@@ -96,6 +96,46 @@ func TestBatchTruncatedBySavepoint(t *testing.T) {
 	}
 }
 
+// TestBatchTruncatedBySavepointPanic: a savepoint whose fn panics rolls
+// back, and its Changes are dropped, though the panic is recovered and the
+// transaction commits: the sink gets only the rows outside it.
+func TestBatchTruncatedBySavepointPanic(t *testing.T) {
+	ctx := context.Background()
+	marks := make([]int, 3)
+	row := func(i int) ChangeRow { return ChangeRow{Op: OpDelete, Old: unsafe.Pointer(&marks[i])} }
+	var got []int
+	e := &fakeconn.Exec{}
+	rec := &Recording{Sink: func(_ context.Context, _ *DB, rows []ChangeRow) error {
+		for _, r := range rows {
+			got = append(got, int((uintptr(r.Old)-uintptr(unsafe.Pointer(&marks[0])))/unsafe.Sizeof(marks[0])))
+		}
+		return nil
+	}}
+	db := (&DB{D: Postgres, Ex: e, Cfg: newConfig(nil)}).Record(rec)
+	err := ownTx(ctx, db, func(ctx context.Context, tx *DB) error {
+		if err := emit(tx, []ChangeRow{row(0)}); err != nil {
+			return err
+		}
+		func() {
+			defer func() { _ = recover() }()
+			_ = tx.Tx(ctx, func(ctx context.Context, sp *DB) error {
+				_ = emit(sp, []ChangeRow{row(1)})
+				panic("boom")
+			})
+		}()
+		return emit(tx, []ChangeRow{row(2)})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []int{0, 2}) {
+		t.Errorf("the sink got rows %v; want 0 and 2, not the panicked savepoint's 1", got)
+	}
+	if !slices.Contains(e.Log, "ROLLBACK TO SAVEPOINT velox_1") {
+		t.Errorf("the savepoint was not rolled back: %q", e.Log)
+	}
+}
+
 // TestEmitOutsideBatch: a recorded write's emit outside the frame of its
 // write is an internal error, not a lost Change.
 func TestEmitOutsideBatch(t *testing.T) {

@@ -11,9 +11,9 @@ velox differs from ent.
 
 ## Modules
 
-Five Go modules, each checked on its own: the root, `examples`, `contrib/graphql`,
-`contrib/veloxotel`, `bench/compare` (`bench/compare/veloxe` only pins a tool and is
-never tidied). Run `go` commands from the module that owns the file. A change that
+Six Go modules, each checked on its own: the root, `examples`, `contrib/graphql`,
+`contrib/veloxotel`, `veloxvet`, `bench/compare` (`bench/compare/veloxe` only pins a
+tool and is never tidied). Run `go` commands from the module that owns the file. A change that
 touches several is checked in each.
 
 `.claude/worktrees/` holds agent worktrees with their own copies of every module. Exclude

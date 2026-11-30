@@ -44,6 +44,7 @@ func TestOldVeloxGolden(t *testing.T) {
 				opts[k] = v
 			}
 			opts["apptypes"] = c.apptypes
+			opts["gqlgenx"] = "linked" // no gqlgen configuration here; the output is the same
 			files, warnings, err := Generate(&plugin.Request{OutPath: "example.com/app/gen", OutPackage: "gen", Options: opts, Model: c.m})
 			if err != nil {
 				t.Fatal(err)

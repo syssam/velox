@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"math/rand/v2"
 	"slices"
 	"sync"
 )
@@ -28,6 +29,19 @@ const MaxCachedRows = 32
 // fingerprint.
 type cached struct{ Text, Fp string }
 
+// shapeEntry is a held shape: what is cached, and its index in
+// RenderCache.order.
+type shapeEntry struct {
+	cached
+	at int
+}
+
+// shapeRef names a held shape: its entity and its key.
+type shapeRef struct {
+	in  *EntityInfo
+	key string
+}
+
 // Fingerprint names a statement's shape: the first 8 bytes, as 16 lowercase hex
 // characters, of the SHA-256 of its SQL text without any comment. velox sends
 // every value as a parameter but LIMIT and a bool column's constant
@@ -48,15 +62,17 @@ func Fingerprint(text string) string {
 // rewrite hook replaced, so a hook's per-statement EntityInfo never fills it.
 //
 // A full cache evicts at random: a miss on a full cache replaces shapes
-// chosen by map iteration, which Go randomizes, until the new one fits. So
-// a program with more shapes than the bounds keeps most of its hot ones,
-// where a cache that stopped adding would render every later shape each
-// time. Eviction runs on a miss only, which renders anyway.
+// drawn uniformly from all it holds, whatever their entity, until the new
+// one fits. So one entity that adds shapes without end (a LIMIT the client
+// picks, In lists of many lengths) evicts mostly its own, and other
+// entities' hot shapes, read again soon after any eviction, mostly stay.
+// A cache that stopped adding would render every later shape each time.
+// Eviction runs on a miss only, which renders anyway.
 type RenderCache struct {
 	mu    sync.RWMutex
-	M     map[*EntityInfo]map[string]cached // entity, then shape
-	n     int                               // shapes held, across entities
-	Bytes int                               // key, text and fingerprint bytes held
+	M     map[*EntityInfo]map[string]shapeEntry // entity, then shape
+	order []shapeRef                            // every shape held, for eviction
+	Bytes int                                   // key, text and fingerprint bytes held
 	// MaxShapes and MaxBytes bound the cache; 0 is DefaultMaxShapes and
 	// DefaultMaxCacheBytes, and below 0 caches nothing. Set before first use.
 	MaxShapes, MaxBytes int
@@ -80,7 +96,7 @@ func (c *RenderCache) Get(d Dialect, st *Statement) (cached, []any, error) {
 	var buf [256]byte
 	key := ShapeKey(buf[:0], d, st)
 	c.mu.RLock()
-	e, ok := c.M[st.Entity][string(key)]
+	held, ok := c.M[st.Entity][string(key)]
 	c.mu.RUnlock()
 	if ok {
 		w := writer{d: d, in: st.Entity, argsOnly: true, args: make([]any, 0, 8)}
@@ -88,13 +104,13 @@ func (c *RenderCache) Get(d Dialect, st *Statement) (cached, []any, error) {
 		if w.err != nil {
 			return cached{}, nil, w.err
 		}
-		return e, w.args, nil
+		return held.cached, w.args, nil
 	}
 	text, args, err := RenderStmt(d, st)
 	if err != nil {
 		return cached{}, nil, err
 	}
-	e = cached{text, Fingerprint(text)}
+	e := cached{text, Fingerprint(text)}
 	c.mu.Lock()
 	c.add(st.Entity, string(key), e)
 	c.mu.Unlock()
@@ -113,38 +129,46 @@ func (c *RenderCache) add(in *EntityInfo, key string, e cached) {
 	if _, dup := c.M[in][key]; dup { // another goroutine may have added it
 		return
 	}
-	for c.n >= maxN || c.Bytes+size > maxB {
+	for len(c.order) >= maxN || c.Bytes+size > maxB {
 		c.evict()
 	}
 	if c.M == nil {
-		c.M = make(map[*EntityInfo]map[string]cached)
+		c.M = make(map[*EntityInfo]map[string]shapeEntry)
 	}
 	shapes := c.M[in]
 	if shapes == nil {
-		shapes = make(map[string]cached)
+		shapes = make(map[string]shapeEntry)
 		c.M[in] = shapes
 	}
-	shapes[key] = e
-	c.n++
+	shapes[key] = shapeEntry{e, len(c.order)}
+	c.order = append(c.order, shapeRef{in, key})
 	c.Bytes += size
 }
 
-// evict drops one shape, of the entity and with the key Go's randomized map
-// iteration gives first, and the entity's map once it is empty. The cache is
-// not empty. c.mu is held.
+// evict drops one shape, drawn uniformly from all held, and its entity's
+// map once it is empty. The last shape of order takes the dropped one's
+// place there, so both steps are O(1). The cache is not empty. c.mu is
+// held.
 func (c *RenderCache) evict() {
-	for in, shapes := range c.M {
-		for k, e := range shapes {
-			delete(shapes, k)
-			c.n--
-			c.Bytes -= len(k) + len(e.Text) + len(e.Fp)
-			break
-		}
-		if len(shapes) == 0 {
-			delete(c.M, in)
-		}
-		return
+	i := rand.IntN(len(c.order))
+	r := c.order[i]
+	shapes := c.M[r.in]
+	e := shapes[r.key]
+	delete(shapes, r.key)
+	if len(shapes) == 0 {
+		delete(c.M, r.in)
 	}
+	c.Bytes -= len(r.key) + len(e.Text) + len(e.Fp)
+	last := len(c.order) - 1
+	if i != last {
+		moved := c.order[last]
+		c.order[i] = moved
+		m := c.M[moved.in][moved.key]
+		m.at = i
+		c.M[moved.in][moved.key] = m
+	}
+	c.order[last] = shapeRef{} // let the key and entity go
+	c.order = c.order[:last]
 }
 
 // maxShapes is the most shapes c holds.
@@ -167,7 +191,7 @@ func (c *RenderCache) maxBytes() int {
 func (c *RenderCache) Size() int {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.n
+	return len(c.order)
 }
 
 func bit(b bool) byte {

@@ -5,7 +5,7 @@ type Group {
   name: String!
   """Who can see the group; a String, as its enum is skipped."""
   visibility: String!
-  users(after: Cursor, first: Int, before: Cursor, last: Int, where: AccountWhereInput): AccountConnection!
+  users(after: Cursor, first: Int, before: Cursor, last: Int, where: AccountWhereInput): AccountConnection! @goField(batched: true)
 }
 
 """A connection to a list of Group."""

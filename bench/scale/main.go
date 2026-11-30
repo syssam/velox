@@ -186,7 +186,7 @@ func run(c config) (report, error) {
 	velox := func() (cpu float64, err error) {
 		args := []string{"-out", "gen"}
 		if c.graphql {
-			args = append(args, "-plugin", "velox-graphql")
+			args = append(args, "-plugin", "velox-graphql:gqlgenx=linked")
 		}
 		cmd := exec.CommandContext(ctx, gen, append(args, "./schema")...)
 		cmd.Dir = app

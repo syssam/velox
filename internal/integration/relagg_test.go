@@ -186,7 +186,7 @@ func TestRelAggregateEdgeSchemaOnRealDatabases(t *testing.T) {
 	each(t, func(t *testing.T, tg target) {
 		rosterSetup(t, tg)
 		var want []int64
-		for i, teams := range [][]any{{1, 2}, {}, {3}, {1, 2, 3}} {
+		for i, teams := range [][]int64{{1, 2}, {}, {3}, {1, 2, 3}} {
 			p := testmodel.Player{Name: fmt.Sprintf("p%d", i)}
 			q := tg.db.Insert(&p)
 			if len(teams) > 0 {

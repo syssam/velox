@@ -56,7 +56,8 @@ func Total(schema *ast.Schema, op *ast.OperationDefinition, vars map[string]any,
 // list, the first list of objects the operation selects, or "".
 func Of(schema *ast.Schema, op *ast.OperationDefinition, vars map[string]any, l Limits) (data, meta int64, list string) {
 	c, list := costOf(schema, op, vars, l)
-	return add(c.rows, c.statements), c.meta, list
+	// The operation's root is one value, so its perRow runs once.
+	return add(c.rows, add(c.statements, c.perRow)), c.meta, list
 }
 
 // costOf is Total, by its parts, and the first list of objects the operation selects.
@@ -77,12 +78,14 @@ func costOf(schema *ast.Schema, op *ast.OperationDefinition, vars map[string]any
 	return c.set(op.SelectionSet, root, 0), c.list
 }
 
-// cost is a selection's cost, by its parts: a multiplier applies to rows alone,
-// and meta, introspection's, has its own limit.
-type cost struct{ rows, statements, meta int64 }
+// cost is a selection's cost, by its parts. rows and perRow are for one value
+// of the selection's parent type, and a multiplier applies to them. statements
+// run once for all the parent's values: a batch reads a generated edge for
+// every row of its level. meta, introspection's, has its own limit.
+type cost struct{ rows, statements, perRow, meta int64 }
 
 func (a cost) plus(b cost) cost {
-	return cost{add(a.rows, b.rows), add(a.statements, b.statements), add(a.meta, b.meta)}
+	return cost{add(a.rows, b.rows), add(a.statements, b.statements), add(a.perRow, b.perRow), add(a.meta, b.meta)}
 }
 
 // fragKey is a named fragment under a page size: one on a connection's type
@@ -220,13 +223,24 @@ func (c *coster) field(f *ast.Field, parent *ast.Definition, page int64) cost {
 		// was on is read all the same.
 		children.rows = max(children.rows, 1)
 	}
+	m := c.multiplier(f, def, parent, child, page)
 	n := cost{
-		rows:       add(1, mul(children.rows, c.multiplier(f, def, parent, child, page))),
+		rows:       add(1, mul(children.rows, m)),
 		statements: add(children.statements, c.inputs(f, def)),
+		perRow:     mul(children.perRow, m),
 		meta:       children.meta,
 	}
 	if c.runsStatement(f, parent, child) {
-		n.statements = add(n.statements, mul(max(c.nodeTypes(parent, child), 1), statementCost))
+		own := mul(max(c.nodeTypes(parent, child), 1), statementCost)
+		if c.perParent(def, parent) {
+			// The application resolves f once for each value of parent, with
+			// its inputs, and the values f returns are in no batch: each
+			// statement below f runs for each of them.
+			n.perRow = add(n.perRow, add(add(own, c.inputs(f, def)), mul(children.statements, m)))
+			n.statements = 0
+		} else {
+			n.statements = add(n.statements, own)
+		}
 	}
 	if parent != nil && parent == c.schema.Mutation {
 		n.statements = add(n.statements, add(c.writes(f, def), c.deletes(f)))
@@ -343,9 +357,12 @@ func (c *coster) listRows(def *ast.FieldDefinition) int64 {
 }
 
 // runsStatement reports whether f sends a statement of its own: a root field,
-// a connection, its totalCount, or an edge. The edges, pageInfo and an edge
-// type's node are read with their connection's page. A field the application
-// resolves without one counts too: the cost is an upper bound.
+// a connection, its totalCount, or a field of an object type. The edges,
+// pageInfo and an edge type's node are read with their connection's page. A
+// field of an object type the application resolves without one counts too, so
+// that the cost is an upper bound of the statements. A field of a scalar or an
+// enum is read with its row: an application's that sends a statement is not
+// counted.
 func (c *coster) runsStatement(f *ast.Field, parent, child *ast.Definition) bool {
 	switch {
 	case parent == nil:
@@ -358,6 +375,34 @@ func (c *coster) runsStatement(f *ast.Field, parent, child *ast.Definition) bool
 		return false
 	}
 	return isObjectKind(child)
+}
+
+// batchedArg is the argument of @goField that velox-graphql gives each edge
+// it generates: a batch reads the edge for every row of its level, with one
+// statement.
+const batchedArg = "batched"
+
+// perParent reports whether def, a field of parent that sends a statement,
+// sends it once for each value of parent: a field of an object type that is
+// not a root's and has no @goField(batched: true), as the application's own
+// resolvers are. A field of a connection type, totalCount, is its
+// connection's: perParent of the connection field counts it.
+func (c *coster) perParent(def *ast.FieldDefinition, parent *ast.Definition) bool {
+	switch {
+	case parent == nil, parent == c.schema.Query, parent == c.schema.Mutation, parent == c.schema.Subscription, isConnection(parent):
+		return false
+	}
+	return !batched(def)
+}
+
+// batched reports whether def has @goField(batched: true).
+func batched(def *ast.FieldDefinition) bool {
+	d := def.Directives.ForName("goField")
+	if d == nil {
+		return false
+	}
+	a := d.Arguments.ForName(batchedArg)
+	return a != nil && a.Value != nil && a.Value.Kind == ast.BooleanValue && a.Value.Raw == "true"
 }
 
 // isObjectKind reports whether a value of type d has fields to select.

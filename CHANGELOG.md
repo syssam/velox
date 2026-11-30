@@ -17,6 +17,40 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- A relation's `Set`, `Add` and `Remove` take keys of the target's key
+  type, inferred from its `VeloxKey` as `IDs` infers it (ADR 0188):
+  `Posts.Tags.Add(ids...)` with `ids []int64` compiles, and `Add(ids)`
+  without `...`, an entity or a key of another type does not. Untyped
+  constants, `Add(1, 2)`, still compile. A `[]any` of keys becomes the
+  typed slice. A hand-written entity used as an edge target needs
+  `VeloxKey`. `gqlgraph.IDs` returns `[]K`. Generated code does not change.
+- `velox.Options(opts...)` is one Option that applies opts in order; a zero
+  Option in opts panics at the call. `veloxotel.Options(cfg) []velox.Option`
+  is now `veloxotel.Option(cfg) velox.Option`: pass `veloxotel.Option(cfg)`,
+  not `veloxotel.Options(cfg)...`, and `append(veloxotel.Options(cfg), x)...`
+  becomes `veloxotel.Option(cfg), x`.
+- velox-graphql: the option `gqlgenx=blank` is now `gqlgenx=linked`, as it
+  says the server links `gqlgenx` itself, by a blank import or a call such
+  as `gqlgenx.Harden`, and not only by a blank import. `gqlgenx=blank` is
+  refused with a message that names `linked`.
+- velox-graphql: under gqlgen each edge it generates carries
+  `@goField(batched: true)` in the SDL, and `@goField` declares `batched`.
+  `gqlgenx.Cost` counts such an edge's statement once for its level, as a
+  batch reads it, and a field of an object type without it, an application's
+  resolver, once for each row of its parent, with every statement below it.
+  Before, `Post.preview` resolved by the application under two pages of 100
+  cost 100 statements where it sends 10000. Regenerate the SDL: an edge of an
+  older SDL is counted as the application's. The Go is unchanged, so
+  `veloxgql.GeneratedCodeIsVersion31` stays.
+- velox-graphql, for gqlgen, refuses to generate when it finds no gqlgen
+  configuration for the generated package, or no module that holds the
+  package, as it refuses one that binds nothing from `gqlgenx`: a server
+  that does not link `gqlgenx` reads every edge a row at a time. It finds the
+  package's module among the go.work's modules too. `gqlgenx=linked` says the
+  server links `gqlgenx` itself and skips the check.
+- veloxgql: `node(id:)` and `nodes(ids:)` find their cached lookup plan by
+  the list's types, so a list built for each request hits the cache.
+
 - `Rel.HasWith` (and `Has`) and a column's `InSelect` resolve a condition by
   name among their conditions (`velox.FieldEQ`, `FieldInSelectRaw`…) against
   the target. Before, the statement failed with "a condition of unknown kind".
@@ -1050,7 +1084,7 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   The adapter registers itself when linked, as `gqlgen.yml`'s models from
   gqlgenx and `graphqlgo.Scalars` link it; velox-graphql refuses a
   gqlgen configuration that binds nothing from gqlgenx, unless the server
-  imports it blank and says so with the option `gqlgenx=blank`. A connection's
+  imports it blank and says so with the option `gqlgenx=linked`. A connection's
   `Conn` field is exported: `gqlgraph.ConnectionFromRows` builds one of
   rows given for a test's fake. `veloxgql.GeneratedCodeIsVersion30` is now
   `GeneratedCodeIsVersion31`: regenerate.

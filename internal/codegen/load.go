@@ -15,9 +15,37 @@ import (
 
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/syssam/velox/internal/codegen/loadjson"
 )
+
+// TempPrefix starts the name of the directory Load makes in the module's
+// root to run the schema loader.
+const TempPrefix = ".velox-gen-"
+
+// StaleAfter is the age at which SweepStaleDirs removes a directory: one
+// younger may be a concurrent run's, still in use.
+const StaleAfter = time.Hour
+
+// SweepStaleDirs removes the directories of modDir whose names start with
+// prefix and that were last modified more than StaleAfter before now. A run
+// that was killed by SIGKILL, which no handler sees, left them behind. It
+// removes what it can and reports nothing.
+func SweepStaleDirs(modDir, prefix string, now time.Time) {
+	entries, err := os.ReadDir(modDir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), prefix) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil && now.Sub(fi.ModTime()) > StaleAfter {
+			_ = os.RemoveAll(filepath.Join(modDir, e.Name()))
+		}
+	}
+}
 
 // listed is the part of a go list package that Load reads.
 type listed struct {
@@ -148,7 +176,8 @@ func (c *Cache) Load(dir, pattern string, env []string) (*loadjson.Model, error)
 	if len(cands) == 0 {
 		return nil, NoSchemas(pkg.ImportPath)
 	}
-	tmp, err := os.MkdirTemp(pkg.Module.Dir, ".velox-gen-")
+	SweepStaleDirs(pkg.Module.Dir, TempPrefix, time.Now())
+	tmp, err := os.MkdirTemp(pkg.Module.Dir, TempPrefix)
 	if err != nil {
 		return nil, err
 	}

@@ -20,7 +20,7 @@ scalar Uint64
 """An opaque cursor for paging through a connection."""
 scalar Cursor
 
-directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
+directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int, batched: Boolean) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
 
 directive @goModel(model: String, models: [String!], forceGenerate: Boolean) on OBJECT | INPUT_OBJECT | SCALAR | ENUM | INTERFACE | UNION
 
@@ -60,8 +60,8 @@ type Follow {
   note: String!
   userID: ID!
   followerID: ID!
-  user: User
-  follower: User
+  user: User @goField(batched: true)
+  follower: User @goField(batched: true)
 }
 
 """A connection to a list of Follow."""
@@ -96,8 +96,8 @@ input CreateFollowInput {
 type Group {
   id: ID!
   name: String!
-  users(after: Cursor, first: Int, before: Cursor, last: Int): UserConnection!
-  memberships(after: Cursor, first: Int, before: Cursor, last: Int): MembershipConnection!
+  users(after: Cursor, first: Int, before: Cursor, last: Int): UserConnection! @goField(batched: true)
+  memberships(after: Cursor, first: Int, before: Cursor, last: Int): MembershipConnection! @goField(batched: true)
 }
 
 """A connection to a list of Group."""
@@ -144,8 +144,8 @@ type Membership {
   joinedAt: Time!
   userID: ID!
   groupID: ID!
-  user: User
-  group: Group
+  user: User @goField(batched: true)
+  group: Group @goField(batched: true)
 }
 
 enum MembershipRole {
@@ -195,11 +195,11 @@ input UpdateMembershipInput {
 type User {
   id: ID!
   name: String!
-  groups(after: Cursor, first: Int, before: Cursor, last: Int): GroupConnection!
-  following(after: Cursor, first: Int, before: Cursor, last: Int): UserConnection!
-  followers(after: Cursor, first: Int, before: Cursor, last: Int): UserConnection!
-  memberships(after: Cursor, first: Int, before: Cursor, last: Int): MembershipConnection!
-  follows(after: Cursor, first: Int, before: Cursor, last: Int): FollowConnection!
+  groups(after: Cursor, first: Int, before: Cursor, last: Int): GroupConnection! @goField(batched: true)
+  following(after: Cursor, first: Int, before: Cursor, last: Int): UserConnection! @goField(batched: true)
+  followers(after: Cursor, first: Int, before: Cursor, last: Int): UserConnection! @goField(batched: true)
+  memberships(after: Cursor, first: Int, before: Cursor, last: Int): MembershipConnection! @goField(batched: true)
+  follows(after: Cursor, first: Int, before: Cursor, last: Int): FollowConnection! @goField(batched: true)
 }
 
 """A connection to a list of User."""

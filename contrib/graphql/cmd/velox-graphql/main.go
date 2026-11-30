@@ -63,13 +63,15 @@
 //     (bestFriendID).
 //   - jsontypes=named names a json field's type by its Go type's name
 //     (Settings, [Assignee!]); jsontypes=json, the default, makes it JSON.
-//   - gqlgenx=blank says the gqlgen server imports veloxgql/gqlgenx blank.
-//     Without it, for gqlgen, velox-graphql refuses a gqlgen configuration
+//   - gqlgenx=linked says the gqlgen server links veloxgql/gqlgenx itself,
+//     by a blank import, a call such as gqlgenx.Harden, or a configuration
+//     velox-graphql does not find. Without it, for gqlgen, velox-graphql refuses a gqlgen configuration
 //     that binds nothing from gqlgenx: the server would not link the reader
 //     that batches generated edges (docs/decisions/0173). The configuration
 //     is the first .gqlgen.yml, gqlgen.yml or gqlgen.yaml in the generated
-//     package's directory or one above it, up to the module's root; with
-//     none, nothing is checked.
+//     package's directory or one above it, up to its module's root. The
+//     module is the one velox-graphql runs in, or one of its go.work. With
+//     no configuration, or a package in no such module, it refuses too.
 //
 // A connection's edges and node are nullable, and an order of one term
 // breaks ties by the key in its direction, as entgql's do

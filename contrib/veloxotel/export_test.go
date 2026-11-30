@@ -3,7 +3,7 @@ package veloxotel
 import "github.com/syssam/velox"
 
 // AroundOf returns the statement hook alone, for tests of it without the
-// rest of Options.
+// rest of Option.
 func AroundOf(cfg Config) velox.Around { return newAdapter(cfg).around }
 
 // TxAroundOf returns the transaction hook alone.

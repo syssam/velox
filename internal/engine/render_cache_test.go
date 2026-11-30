@@ -145,6 +145,49 @@ func TestCacheEvicts(t *testing.T) {
 	}
 }
 
+// TestCacheEvictionIsFairAcrossEntities: eviction draws from every shape
+// held, not from an entity first. One entity that adds new shapes without
+// end (a LIMIT the client picks) evicts mostly its own, and most of another
+// entity's hot shapes, read again each round, are held after the churn.
+// Drawing an entity first evicts the hot entity's shapes as often as the
+// churning one's, which held none of the 200 here.
+func TestCacheEvictionIsFairAcrossEntities(t *testing.T) {
+	const capacity, hot, churn, rounds = 2000, 200, 1000, 20
+	c := engine.RenderCache{MaxShapes: capacity}
+	other := *invInfo
+	shape := func(in *velox.EntityInfo, limit int) *velox.Statement {
+		st := stmt()
+		st.Entity, st.Limit = in, limit
+		return st
+	}
+	var buf [256]byte
+	next := 0
+	held := 0
+	for range rounds {
+		for n := 1; n <= hot; n++ {
+			cachedRender(&c, velox.Postgres, shape(invInfo, n))
+		}
+		for range churn {
+			next++
+			cachedRender(&c, velox.Postgres, shape(&other, next))
+		}
+		held = 0
+		for n := 1; n <= hot; n++ {
+			if _, ok := c.M[invInfo][string(engine.ShapeKey(buf[:0], velox.Postgres, shape(invInfo, n)))]; ok {
+				held++
+			}
+		}
+	}
+	// Each hot shape outlives a round's 1,000 evictions from 2,000 shapes
+	// with odds of about e^-0.5, 0.61: about 121 of 200, sd 7.
+	if held < hot/4 {
+		t.Errorf("%d of %d hot shapes held after another entity's churn, want at least %d", held, hot, hot/4)
+	}
+	if c.Size() != capacity {
+		t.Errorf("the cache holds %d shapes, want %d", c.Size(), capacity)
+	}
+}
+
 // TestCacheEvictsAcrossEntities: eviction may empty an entity's shapes, and
 // then its map leaves the cache.
 func TestCacheEvictsAcrossEntities(t *testing.T) {

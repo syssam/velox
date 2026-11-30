@@ -177,6 +177,11 @@ func CombineOptions(opts ...Option) Option {
 	}}
 }
 
+// HasZeroOption reports whether one of opts is the zero Option.
+func HasZeroOption(opts ...Option) bool {
+	return slices.ContainsFunc(opts, func(o Option) bool { return o.apply == nil })
+}
+
 // newConfig returns the configuration opts make.
 func newConfig(opts []Option) *config {
 	cfg := &config{PinWindow: defaultPinWindow, Backoff: defaultBackoff}

@@ -79,5 +79,7 @@
 // that map each scalar are in the documentation of package
 // github.com/syssam/velox/contrib/graphql.
 //
-// Nothing in the package runs at program start.
+// At program start the package only registers its selection reader with
+// veloxgql, so that generated code served by gqlgen finds the field it
+// resolves. It opens nothing and starts no goroutine.
 package gqlgenx

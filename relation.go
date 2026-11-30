@@ -292,14 +292,19 @@ func (r Rel[E, T]) Of[_ Lazy[T]](owners ...*E) Pred[T] {
 //
 //	db.Insert(&post).Set(veloxgen.Posts.Author.Set(id)).Exec(ctx)
 //
+// key is of the Go type of T's key, which Go infers from T's VeloxKey, as
+// Query.IDs infers it: a key of another type does not compile, and an
+// untyped constant takes the key's type. A target whose key has more than
+// one column has no VeloxKey, and no Set, Add or Remove.
+//
 // The write first checks, in its transaction, that key names a row of T the
 // caller may read, under T's Read policy; one it does not fails with an
 // *EdgeError of ErrNotFound, and nothing is written. Then it sets the
-// foreign key, as that column's handle's Set does: the column counts as
-// assigned, once. An update checks the key once, for every row it matches.
-// key is converted as Add converts its keys. Set of any other edge, or of a
-// nil key, fails the statement; the key column's SetNull clears the edge.
-func (r Rel[E, T]) Set[_ Lazy[T]](key any) Setter[E] {
+// foreign key, as that column's handle's Set does, converted to the
+// column's Go type: the column counts as assigned, once. An update checks
+// the key once, for every row it matches. Set of any other edge fails the
+// statement; the key column's SetNull clears the edge.
+func (r Rel[E, T]) Set[P keyed[T, K], K any](key K) Setter[E] {
 	return r.edgeSetter(engine.EdgeSetKey, []any{key})
 }
 
@@ -307,24 +312,24 @@ func (r Rel[E, T]) Set[_ Lazy[T]](key any) Setter[E] {
 // keys, for Insert's and Update's Set:
 //
 //	db.Update[veloxgen.Post]().Set(veloxgen.Posts.Tags.Add(1, 2)).Where(veloxgen.Posts.ID.EQ(id)).Exec(ctx)
+//	db.Insert(&post).Set(veloxgen.Posts.Tags.Add(tagIDs...)).Exec(ctx)
 //
-// A key is a value of the target's key column, converted to its Go type as
-// Table.Convert converts; repeated keys count once. r's Where, OrderBy and
-// With do not apply. Add applies to a many-to-many edge (EdgeThrough) and to
-// an edge whose foreign key the target holds; an edge whose key is on the
-// owner's row is set by Set, or that column's handle, and its Add fails the
-// statement. Through an edge schema with a column Add cannot fill, Add of
-// any key fails before any statement. InsertQuery.Set says when and how
-// the edge is written.
-func (r Rel[E, T]) Add[_ Lazy[T]](keys ...any) Setter[E] {
-	return r.edgeSetter(engine.EdgeAdd, keys)
+// A key is of the Go type of T's key, inferred as Set infers it; repeated
+// keys count once. r's Where, OrderBy and With do not apply. Add applies
+// to a many-to-many edge (EdgeThrough) and to an edge whose foreign key the
+// target holds; an edge whose key is on the owner's row is set by Set, or
+// that column's handle, and its Add fails the statement. Through an edge
+// schema with a column Add cannot fill, Add of any key fails before any
+// statement. InsertQuery.Set says when and how the edge is written.
+func (r Rel[E, T]) Add[P keyed[T, K], K any](keys ...K) Setter[E] {
+	return r.edgeSetter(engine.EdgeAdd, anys(keys))
 }
 
 // Remove is the setter that unlinks the rows of T whose keys are keys from
-// the owner, as Add links them: it applies to the same edges, and a key that
-// is not linked is left alone.
-func (r Rel[E, T]) Remove[_ Lazy[T]](keys ...any) Setter[E] {
-	return r.edgeSetter(engine.EdgeRemove, keys)
+// the owner, as Add links them: it applies to the same edges, takes keys of
+// the same type, and a key that is not linked is left alone.
+func (r Rel[E, T]) Remove[P keyed[T, K], K any](keys ...K) Setter[E] {
+	return r.edgeSetter(engine.EdgeRemove, anys(keys))
 }
 
 // Clear is the setter that unlinks every row of T from the owner that the
@@ -334,10 +339,22 @@ func (r Rel[E, T]) Clear[_ Lazy[T]]() Setter[E] {
 	return r.edgeSetter(engine.EdgeClear, nil)
 }
 
-// edgeSetter is the setter of op on r of keys, copied.
+// edgeSetter is the setter of op on r of keys, which it keeps.
 func (r Rel[E, T]) edgeSetter[_ Lazy[T]](op engine.EdgeOp, keys []any) Setter[E] {
 	ref := engine.RelRef{Owner: ownerOf[E], Target: targetOf[T](), I: r.I}
-	return Setter[E]{a: engine.EdgeAssignment(ref, op, slices.Clone(keys))}
+	return Setter[E]{a: engine.EdgeAssignment(ref, op, keys)}
+}
+
+// anys is ks as a new []any, nil for none.
+func anys[K any](ks []K) []any {
+	if len(ks) == 0 {
+		return nil
+	}
+	out := make([]any, len(ks))
+	for i, k := range ks {
+		out[i] = k
+	}
+	return out
 }
 
 // EdgePage is the most links of a many-to-many edge that a Clear setter

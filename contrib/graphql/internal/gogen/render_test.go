@@ -336,7 +336,7 @@ func checkNames(t *testing.T, m *plugin.Model, others ...string) {
 			has = append(has, methodsOf(e.Name)...)
 			for _, f := range def.Fields {
 				dir := f.Directives.ForName("goField")
-				if dir == nil {
+				if dir == nil || dir.Arguments.ForName("name") == nil {
 					continue
 				}
 				target := dir.Arguments.ForName("name").Value.Raw

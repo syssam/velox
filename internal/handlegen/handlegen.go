@@ -1,6 +1,7 @@
 // Package handlegen writes velox's handles.go: the column handle types and
-// their methods. go generate runs it in the module root, and a test in package
-// velox fails when handles.go differs from its output.
+// their methods. go generate runs it in the module root, and
+// TestHandlesFileIsCurrent in internal/repocheck fails when handles.go
+// differs from its output.
 package handlegen
 
 import (

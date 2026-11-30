@@ -42,7 +42,7 @@ func benchOneRow(b *testing.B, db *velox.DB) {
 func BenchmarkAdapter(b *testing.B) {
 	tp, mp := providers(b)
 	f := &fakeDB{rows: [][]driver.Value{invoiceRow(1)}}
-	benchOneRow(b, openLifted(velox.Postgres, f.open(), veloxotel.Options(veloxotel.Config{TracerProvider: tp, MeterProvider: mp})...))
+	benchOneRow(b, openLifted(velox.Postgres, f.open(), veloxotel.Option(veloxotel.Config{TracerProvider: tp, MeterProvider: mp})))
 }
 
 func BenchmarkBareSpan(b *testing.B) {

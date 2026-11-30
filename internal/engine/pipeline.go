@@ -750,8 +750,9 @@ func (db *DB) sendStatement(ctx context.Context, st *Statement, t Target, read f
 	return err
 }
 
-// ExecWrite runs a statement that returns no rows through the pipeline: run
-// when the DB or the statement's entity has hooks for it, else plain.
+// ExecWrite runs a statement that returns no rows through the pipeline: Run
+// when the DB has Rewrite or Around hooks, else Plain. An update gains the
+// Version bump unless it already assigns the column.
 func ExecWrite(ctx context.Context, db *DB, st *Statement) (execResult, error) {
 	var res execResult
 	var err error

@@ -122,6 +122,9 @@ var DBookMeta velox.MetaOnce[DBook]
 
 func (*DBook) VeloxMeta() *velox.Meta[DBook] { return DBookMeta.Load(DBookDescriptor) }
 
+// VeloxKey names the key's type for Query.IDs and the edge setters.
+func (*DBook) VeloxKey(int64) {}
+
 func DBookDescriptor() velox.Descriptor[DBook] {
 	return velox.Descriptor[DBook]{
 		Schema:     (*DBook)(nil),

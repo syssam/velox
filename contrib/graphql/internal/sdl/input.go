@@ -494,7 +494,7 @@ func edgeInputDesc(kind InputKind, ed *plugin.Edge, t *object) string {
 // is NULL-able, such as a self edge's. velox refuses such a key nil
 // (velox.ColumnDescriptor.RequiredEdge), and the database's ON DELETE SET NULL can
 // still clear it. velox-gen marks the same columns: a Nillable field held by
-// a Required edge that owns it (internal/codegen/lower.go, OutField.RequiredEdge),
+// a Required edge that owns it (internal/codegen/lower_field.go, OutField.RequiredEdge),
 // which the plugin model gives as Required, OwnsKey and Field
 // (internal/codegen/plugin.go), with the field Nullable.
 func requiredKey(t *plugin.Entity, fk *plugin.Field) bool {

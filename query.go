@@ -519,7 +519,8 @@ func yieldRow[E any](yield func(E, error) bool, e E, timed bool, body *time.Dura
 }
 
 // Iter runs the query and yields one row at a time; only the current row is
-// held in memory.
+// held in memory. Each row is a copy made for its iteration: take its address
+// for a *E.
 //
 // The rows are read while the around hooks run (see Around), so the body of
 // the loop over Iter runs inside them: an around hook's timing or deadline

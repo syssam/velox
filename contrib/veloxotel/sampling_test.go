@@ -28,7 +28,7 @@ func TestUnsampledKeepsMetrics(t *testing.T) {
 	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(r))
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()); _ = mp.Shutdown(context.Background()) })
 	f := &fakeDB{errs: []error{&pgconn.PgError{Code: "40P01"}}}
-	db := openLifted(velox.Postgres, f.open(), veloxotel.Options(veloxotel.Config{TracerProvider: tp, MeterProvider: mp})...)
+	db := openLifted(velox.Postgres, f.open(), veloxotel.Option(veloxotel.Config{TracerProvider: tp, MeterProvider: mp}))
 	if _, err := db.Query[testmodel.Invoice]().Limit(1).All(ctx); err == nil {
 		t.Fatal("no error")
 	}
@@ -69,9 +69,9 @@ func TestAdapterAllocs(t *testing.T) {
 	hooked := read(velox.WithAround(func(ctx context.Context, _ *velox.Statement, next func(context.Context) error) error {
 		return next(ctx)
 	}))
-	observed := read(veloxotel.Options(veloxotel.Config{
+	observed := read(veloxotel.Option(veloxotel.Config{
 		TracerProvider: tracenoop.NewTracerProvider(), MeterProvider: metricnoop.NewMeterProvider(), OmitCallers: true,
-	})...)
+	}))
 	if got := observed - hooked; got > budget {
 		t.Errorf("the adapter allocates %v times per statement, over its budget of %d", got, budget)
 	}

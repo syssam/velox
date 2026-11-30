@@ -357,13 +357,11 @@ func (*responseLimit) finish(ctx context.Context, r *response, resp *graphql.Res
 	if why == 0 || resp == nil {
 		return resp
 	}
-	out := &graphql.Response{}
-	if resp != nil {
-		*out = *resp
-		out.Data, out.Errors = nil, nil
-		if why == stopErrors {
-			out.Errors = resp.Errors[:min(len(resp.Errors), r.limits.MaxErrors)]
-		}
+	out := new(graphql.Response)
+	*out = *resp
+	out.Data, out.Errors = nil, nil
+	if why == stopErrors {
+		out.Errors = resp.Errors[:min(len(resp.Errors), r.limits.MaxErrors)]
 	}
 	var err *gqlcore.Error
 	switch why {

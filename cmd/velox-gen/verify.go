@@ -10,8 +10,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
+
+	"github.com/syssam/velox/internal/codegen"
 )
 
 // verifyPrefix starts the name of each directory runProgram makes.
@@ -109,21 +110,9 @@ func interrupted(ctx context.Context, err error) bool {
 
 // sweepVerifyDirs removes the .velox-verify-* directories of modDir last
 // modified over an hour before now: a verify that was killed left them
-// behind, and one younger may be another verify's, still running. It removes
-// what it can and reports nothing.
+// behind, and one younger may be another verify's, still running.
 func sweepVerifyDirs(modDir string, now time.Time) {
-	entries, err := os.ReadDir(modDir)
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		if !e.IsDir() || !strings.HasPrefix(e.Name(), verifyPrefix) {
-			continue
-		}
-		if fi, err := e.Info(); err == nil && now.Sub(fi.ModTime()) > time.Hour {
-			_ = os.RemoveAll(filepath.Join(modDir, e.Name()))
-		}
-	}
+	codegen.SweepStaleDirs(modDir, verifyPrefix, now)
 }
 
 // checkProgram is a main package that imports the packages ([alias, path]),

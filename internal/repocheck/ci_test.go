@@ -237,6 +237,73 @@ func normalizeCommand(text, timeout18 string) string {
 	return strings.ReplaceAll(text, "${{ matrix.test-timeout }}", timeout18)
 }
 
+const ciCompose = "scripts/docker-compose.ci.yml"
+
+// ciImage is a pinned database image, as both CI files spell it.
+var ciImage = regexp.MustCompile(`\b(postgres|mysql):[\w.]+@sha256:[0-9a-f]{64}\b`)
+
+// imageDrift reports each pinned image of the compose file that the
+// workflow does not pin too, by the service's name, and each service the
+// compose file lacks.
+func imageDrift(compose, workflow string) []string {
+	inCI := map[string]bool{}
+	for _, img := range ciImage.FindAllString(workflow, -1) {
+		inCI[img] = true
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range ciImage.FindAllStringSubmatch(compose, -1) {
+		seen[m[1]] = true
+		if !inCI[m[0]] {
+			out = append(out, fmt.Sprintf("%s: %s is not an image of the %s service in %s", ciCompose, m[0], m[1], ciWorkflow))
+		}
+	}
+	for _, svc := range []string{"postgres", "mysql"} {
+		if !seen[svc] {
+			out = append(out, fmt.Sprintf("%s: no pinned %s image", ciCompose, svc))
+		}
+	}
+	return out
+}
+
+// TestCIComposeImagesMatchCI: the images of scripts/docker-compose.ci.yml,
+// which the local gate runs against, are the ones ci.yml pins for the same
+// services, so that a digest bumped in one file is bumped in the other.
+func TestCIComposeImagesMatchCI(t *testing.T) {
+	t.Parallel()
+	read := func(name string) string {
+		data, err := os.ReadFile(filepath.Join(repoRoot(), name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	compose, workflow := read(ciCompose), read(ciWorkflow)
+	for _, d := range imageDrift(compose, workflow) {
+		t.Error(d)
+	}
+
+	// The check catches a drift: a changed digest, a changed tag, and a
+	// service that is not pinned.
+	pg := ciImage.FindString(compose)
+	last := "0"
+	if strings.HasSuffix(pg, "0") {
+		last = "1"
+	}
+	for name, mutated := range map[string]string{
+		"digest":  strings.Replace(compose, pg, pg[:len(pg)-1]+last, 1),
+		"tag":     strings.Replace(compose, "mysql:8.4@", "mysql:8.5@", 1),
+		"missing": strings.ReplaceAll(compose, "mysql:8.4@", "mysql@"),
+	} {
+		if mutated == compose {
+			t.Fatalf("%s: the test did not change the compose file", name)
+		}
+		if len(imageDrift(mutated, workflow)) == 0 {
+			t.Errorf("a %s that differs from ci.yml is not reported", name)
+		}
+	}
+}
+
 // command is a command of a script, by directory and text, with its level.
 type command struct{ dir, text, level string }
 

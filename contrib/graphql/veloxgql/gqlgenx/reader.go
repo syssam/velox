@@ -15,8 +15,9 @@ import (
 // linked (decision 0173), so that generated code served by gqlgen with
 // nothing installed finds the field it resolves and batches its edges. A server
 // links the package through what it binds, gqlgen.yml's gqlgenx models
-// such as Int64ID, or through a blank import; velox-graphql refuses a
-// gqlgen.yml that binds none (gqlgenx=blank lifts that).
+// such as Int64ID, or by importing it (a blank import, or a call such as
+// Harden); velox-graphql refuses a gqlgen.yml that binds none, or a package
+// it finds none for (gqlgenx=linked lifts that).
 func init() { gqlcore.Register(reader{}) }
 
 // reader is gqlgen's registered selection source. The field of a context is

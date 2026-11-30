@@ -64,6 +64,8 @@ func (*esGroup) VeloxMeta() *velox.Meta[esGroup] {
 	})
 }
 
+func (*esGroup) VeloxKey(int64) {}
+
 // esMember is the edge schema of esUser.Groups: its note has no default.
 type esMember struct {
 	ID              int64

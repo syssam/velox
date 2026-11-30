@@ -13,11 +13,11 @@ type Post {
   """Who last edited the post; the update default fills it."""
   editedBy: String!
   """The user who wrote the post."""
-  writer: Account @goField(name: "Author")
-  likes: [Like!]!
+  writer: Account @goField(name: "Author", batched: true)
+  likes: [Like!]! @goField(batched: true)
   """Posts this post links to; a join of Post to itself."""
-  related(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection!
-  relatedBy(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection!
+  related(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
+  relatedBy(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
 }
 
 enum PostStatus {

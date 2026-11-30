@@ -22,13 +22,14 @@ const MaxIDs = 1000
 
 // IDs returns ids, the keys a list field of an input gives (at, as
 // "CreatePostInput.tagIDs"), as a relation handle's Add and Remove take
-// them: the first of each repeated key, in their order. For generated code.
-// More than MaxIDs keys is BAD_USER_INPUT wrapping veloxgql.ErrPageTooLarge.
-func IDs[K comparable](at string, ids []K) ([]any, error) {
+// them, spread with ...: the first of each repeated key, in their order, in
+// the key's own type. For generated code. More than MaxIDs keys is
+// BAD_USER_INPUT wrapping veloxgql.ErrPageTooLarge.
+func IDs[K comparable](at string, ids []K) ([]K, error) {
 	if len(ids) > MaxIDs {
 		return nil, InputErrorf("%s: %w: %d IDs, and the most is %d", at, veloxgql.ErrPageTooLarge, len(ids), MaxIDs)
 	}
-	out := make([]any, 0, len(ids))
+	out := make([]K, 0, len(ids))
 	seen := make(map[K]struct{}, len(ids))
 	for _, k := range ids {
 		if _, ok := seen[k]; ok {

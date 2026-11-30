@@ -28,6 +28,7 @@ var saturated = int(min(int64(1)<<62, int64(math.MaxInt)))
 
 // costSDL is a schema of connections, a list and an interface.
 const costSDL = `
+directive @goField(forceResolver: Boolean, name: String, maxList: Int, batched: Boolean) on FIELD_DEFINITION
 interface Node { id: ID! }
 type PageInfo { hasNextPage: Boolean! endCursor: String }
 type Query {
@@ -39,13 +40,17 @@ type User implements Node {
 	id: ID!
 	name: String!
 	tags: [String!]!
-	friends: [User!]!
-	posts(first: Int, last: Int): PostConnection!
+	friends: [User!]! @goField(batched: true)
+	posts(first: Int, last: Int): PostConnection! @goField(batched: true)
+	profile: User
+	recent: [Post!]!
+	feed(first: Int): PostConnection!
 }
 type Post implements Node {
 	id: ID!
 	title: String!
-	author: User!
+	author: User! @goField(batched: true)
+	preview: Post @goField(forceResolver: true)
 }
 type UserConnection { edges: [UserEdge!]! pageInfo: PageInfo! totalCount: Int! }
 type UserEdge { node: User! cursor: String! }
@@ -69,6 +74,49 @@ func costOf(t *testing.T, query string, vars map[string]any, l veloxgql.Limits) 
 		}
 	}
 	return gqlgenx.Cost(schema, op, vars, l)
+}
+
+// TestCostAppResolvedPerRow: a field of an object type without
+// @goField(batched: true), which the application resolves, sends its
+// statement once for each value of its parent, and each statement below it
+// runs for each value it returns, as no batch holds them. A generated edge's
+// statement runs once for its level.
+func TestCostAppResolvedPerRow(t *testing.T) {
+	l := veloxgql.DefaultLimits()
+	l.MaxList = 4
+	for _, c := range []struct {
+		name  string
+		query string
+		want  int
+	}{
+		// users, then profile for each of 3 users. Rows: users, edges, and 3
+		// of node, profile and name.
+		{"object", `{ users(first: 3) { edges { node { profile { name } } } } }`, stmt + 3*stmt + 1 + 1 + 3*3},
+		// profile, its posts and their totalCount for each user.
+		{"below an app field", `{ users(first: 3) { edges { node { profile { posts(first: 2) { totalCount } } } } } }`,
+			stmt + 3*3*stmt + 1 + 1 + 3*(1+1+1+1)},
+		// recent for each user, and author for each of its MaxList posts.
+		{"list", `{ users(first: 3) { edges { node { recent { author { name } } } } } }`,
+			stmt + 3*(stmt+4*stmt) + 1 + 1 + 3*(1+1+4*2)},
+		// An app connection's totalCount runs for each user too.
+		{"connection", `{ users(first: 3) { edges { node { feed(first: 2) { totalCount } } } } }`,
+			stmt + 3*2*stmt + 1 + 1 + 3*(1+1+1)},
+		// A generated edge below a generated edge: one statement a level.
+		{"batched", `{ users(first: 3) { edges { node { friends { name } } } } }`,
+			2*stmt + 1 + 1 + 3*(1+1+4)},
+	} {
+		if got := costOf(t, c.query, nil, l); got != c.want {
+			t.Errorf("%s: cost %d, want %d", c.name, got, c.want)
+		}
+	}
+
+	// The review's query: 100 users, 100 posts each, and an app-resolved
+	// preview of each post, 10000 statements, over the default MaxCost.
+	l = veloxgql.DefaultLimits()
+	q := `{ users(first: 100) { edges { node { posts(first: 100) { edges { node { preview { id } } } } } } } }`
+	if got := costOf(t, q, nil, l); got < 100*100*stmt || got <= l.MaxCost {
+		t.Errorf("10000 previews cost %d, want at least %d and over MaxCost %d", got, 100*100*stmt, l.MaxCost)
+	}
 }
 
 func TestCostConnections(t *testing.T) {
@@ -356,14 +404,14 @@ func manyIDs(n int) []any {
 // costListSDL is a schema of list edges, as velox-graphql writes them: one with
 // graphql.MaxList, one without.
 const costListSDL = `
-directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
+directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int, batched: Boolean) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
 type Query { members: [Member!]! @goField(name: "M", maxList: 2) }
 type Member {
 	id: ID!
-	groups: [Group!]! @goField(name: "GroupsGQL", maxList: 10)
-	all: [Group!]! @goField(name: "AllGQL")
+	groups: [Group!]! @goField(name: "GroupsGQL", maxList: 10, batched: true)
+	all: [Group!]! @goField(name: "AllGQL", batched: true)
 }
-type Group { id: ID! members: [Member!]! @goField(name: "MembersGQL", maxList: 10) }
+type Group { id: ID! members: [Member!]! @goField(name: "MembersGQL", maxList: 10, batched: true) }
 `
 
 // TestCostListMaxList: an edge's graphql.MaxList is what it costs for each parent, so
@@ -543,8 +591,8 @@ func TestCostIntrospection(t *testing.T) {
 	}{
 		{"__schema, one field", `{ __schema { queryType { name } } }`, nil, 1 + 1 + 1},
 		{"__schema, the types", `{ __schema { types { name } } }`, nil, 1 + 1 + types},
-		// User has five fields, and id: ID! is a non-null of a name.
-		{"__type", `{ __type(name: "User") { name fields { name } } }`, nil, 1 + 1 + 1 + 5},
+		// User has eight fields, and id: ID! is a non-null of a name.
+		{"__type", `{ __type(name: "User") { name fields { name } } }`, nil, 1 + 1 + 1 + 8},
 		{"__type by variable", `query ($n: String!) { __type(name: $n) { name } }`, map[string]any{"n": "User"}, 1 + 1},
 		{"__type of no type", `{ __type(name: "Nope") { name fields { name } } }`, nil, 1},
 		{"a named type has no ofType", `{ __type(name: "User") { ofType { name } } }`, nil, 1 + 1},
@@ -733,6 +781,8 @@ func FuzzCost(f *testing.F) {
 		`{ __type(name: "Node") { possibleTypes { name ...T } } } fragment T on __Type { kind ...U ...U } fragment U on __Type { name }`,
 		`{ users(first: 2) { ...C } } fragment C on UserConnection { totalCount edges { node { name } } }`,
 		`{ a: users(first: 2) { ...C } b: users(first: 5) { ...C } } fragment C on UserConnection { edges { node { name } } }`,
+		`{ users(first: 3) { edges { node { profile { recent { preview { author { name } } } } } } } }`,
+		`{ users(first: 9) { edges { node { feed(first: 4) { totalCount edges { node { preview { id } } } } } } } }`,
 	} {
 		f.Add(q, uint8(7), uint8(20))
 		f.Add(q, uint8(0), uint8(0))

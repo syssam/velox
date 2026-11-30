@@ -2370,7 +2370,7 @@ func TestMutationsRun(t *testing.T) {
 		t.Skip("builds a module")
 	}
 	_, run := app(t, map[string]string{"schema/schema.go": e2eMutSchema, "schema/article_policy.go": e2eMutPolicy, "schema/circle_policy.go": e2eMutCirclePolicy, "schema/writer_policy.go": e2eMutWriterPolicy, "schema/profile_policy.go": e2eMutProfilePolicy, "mutation_test.go": e2eMutRun, "countless_test.go": e2eMutCountless})
-	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql", "./schema"); err != nil {
+	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql:gqlgenx=linked", "./schema"); err != nil {
 		t.Fatalf("generate: %v\n%s", err, out)
 	}
 	if out, err := run("mod", "tidy", "-e"); err != nil {

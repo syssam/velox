@@ -6,8 +6,8 @@ type Like {
   postID: ID!
   weight: Int!
   createdAt: Time!
-  user: Account
-  post: Post
+  user: Account @goField(batched: true)
+  post: Post @goField(batched: true)
 }
 
 """A connection to a list of Like."""

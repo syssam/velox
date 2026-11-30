@@ -22,9 +22,9 @@ type Account {
   active: Boolean!
   settings: JSON @goField(name: "SettingsGQL")
   """The posts the user wrote."""
-  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @cost(meta: {cached: true, ttl: null}, tags: ["list", "paged"], weight: 2.5)
-  memberships: [Group!]! @goField(name: "Groups")
-  likes(after: Cursor, first: Int, before: Cursor, last: Int): LikeConnection!
+  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true) @cost(meta: {cached: true, ttl: null}, tags: ["list", "paged"], weight: 2.5)
+  memberships: [Group!]! @goField(name: "Groups", batched: true)
+  likes(after: Cursor, first: Int, before: Cursor, last: Int): LikeConnection! @goField(batched: true)
 }
 
 enum UserRole {

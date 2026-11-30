@@ -10,7 +10,7 @@ type SalesOrder implements Node {
   customFields: Map!
   status: SalesOrderEntryStatus!
   note: String
-  customer: Customer!
+  customer: Customer! @goField(batched: true)
 }
 
 enum SalesOrderEntryStatus {

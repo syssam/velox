@@ -226,6 +226,62 @@ func values(ctx context.Context, q velox.Query[testmodel.Sample], j velox.Query[
 	}
 }
 
+// TestEdgeSettersAtCompileTime: a relation's Set, Add and Remove take keys
+// of the target's key type, inferred from its VeloxKey (ADR 0188), so a
+// slice of keys spreads with ..., an untyped constant takes the key's type,
+// and a slice, an entity, a key of another type and a target with a
+// composite key do not compile.
+func TestEdgeSettersAtCompileTime(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("type-checks the module from source; run without -short")
+	}
+	const head = `package snippet
+
+import (
+	"github.com/syssam/velox"
+	"github.com/syssam/velox/internal/testbind/bindtype"
+	"github.com/syssam/velox/internal/testmodel"
+)
+
+var _ bindtype.UUID
+
+func setters(ids []int64, topics []string, paper bindtype.UUID, inv testmodel.Invoice) {
+	I, S, P := testmodel.Invoices, testmodel.Samples, testmodel.Papers
+	_, _, _, _ = I, S, P, inv
+`
+	good := head + `
+	var (
+		_ velox.Setter[testmodel.Invoice] = I.Items.Add(1, 2)
+		_ velox.Setter[testmodel.Invoice] = I.Items.Add(ids...)
+		_ velox.Setter[testmodel.Invoice] = I.Items.Remove(ids...)
+		_ velox.Setter[testmodel.Invoice] = I.Items.Add()
+		_ velox.Setter[testmodel.Item]    = testmodel.Items.Invoice.Set(7)
+		_ velox.Setter[testmodel.Paper]   = P.Topics.Add(topics...)
+		_ velox.Setter[testmodel.Paper]   = P.Topics.Add("go")
+		_ velox.Setter[testmodel.Remark]  = testmodel.Remarks.Paper.Set(paper)
+	)
+}
+`
+	if errs := typeCheck(t, good); len(errs) != 0 {
+		t.Fatalf("the control does not compile: %q", errs)
+	}
+	for name, bad := range map[string]string{
+		"a slice without ...":    `I.Items.Add(ids)`,
+		"an entity":              `testmodel.Items.Invoice.Set(inv)`,
+		"a key of another type":  `I.Items.Remove(int32(1))`,
+		"a string for an int64":  `testmodel.Items.Invoice.Set("7")`,
+		"an int for a UUID":      `testmodel.Remarks.Paper.Set(1)`,
+		"a []any":                `I.Items.Add([]any{1}...)`,
+		"a type argument":        `I.Items.Add[int64](1)`,
+		"a composite-key target": `velox.Rel[testmodel.Paper, testmodel.PaperTopic]{}.Add(1)`,
+	} {
+		if errs := typeCheck(t, head+"\t_ = "+bad+"\n}\n"); len(errs) == 0 {
+			t.Errorf("%s compiles: %s", name, bad)
+		}
+	}
+}
+
 // TestTypedHookAccessorsAtCompileTime: a hook's typed accessors take and
 // return the column's type, so a value of another type does not compile.
 func TestTypedHookAccessorsAtCompileTime(t *testing.T) {

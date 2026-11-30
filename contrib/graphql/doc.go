@@ -651,7 +651,11 @@
 // with no multiplier, as a batch reads all its parents in one statement. Those
 // are a root field, a connection, its totalCount and any other field of an object
 // or a list of objects, so first: 0 and an alias still count, and the default
-// allows at most 1500 statements. An input object argument, as a where, adds its
+// allows at most 1500 statements. The edges velox-graphql generates carry
+// @goField(batched: true) in the SDL. A field of an object type without it, an
+// application's resolver, runs once for each row of its parent, and outside
+// any batch: its 100, and every statement below it, count once for each row.
+// A field of a scalar the application resolves with a statement is not counted. An input object argument, as a where, adds its
 // size at each use: one for each object and value in it, read from the variables,
 // so one variable reused counts each time. In a where, a predicate no index serves
 // adds 2000, 20 statements, at each use: <field>Contains, <field>HasPrefix,

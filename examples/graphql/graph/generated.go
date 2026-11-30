@@ -711,7 +711,7 @@ scalar Uint64
 """An opaque cursor for paging through a connection."""
 scalar Cursor
 
-directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
+directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int, batched: Boolean) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
 
 directive @goModel(model: String, models: [String!], forceGenerate: Boolean) on OBJECT | INPUT_OBJECT | SCALAR | ENUM | INTERFACE | UNION
 
@@ -761,9 +761,9 @@ type Post {
   """Words the post is found by."""
   keywords: [String!]
   """The user who wrote the post."""
-  author: User
+  author: User @goField(batched: true)
   """The labels on the post."""
-  tags(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: LabelOrder, where: LabelWhereInput): LabelConnection!
+  tags(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: LabelOrder, where: LabelWhereInput): LabelConnection! @goField(batched: true)
 }
 
 enum PostStatus {
@@ -901,7 +901,7 @@ type Label {
   """Where the label sorts among labels."""
   rank: Int!
   """The posts with the label."""
-  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection!
+  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
 }
 
 """A connection to a list of Label."""
@@ -1005,7 +1005,7 @@ type User {
   """When the user joined."""
   joinedAt: Time!
   """The posts the user wrote."""
-  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection!
+  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
 }
 
 enum UserRole {

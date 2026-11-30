@@ -143,15 +143,15 @@ func distinctReads(st *Statement) bool {
 		(st.Project != nil || st.columnRead)
 }
 
-// distinctOrdered reports whether o, an ordering of a SELECT DISTINCT,
-// orders by a term the statement reads: a term of its projection, or the
-// one column a read of a column (Values, IDs) reads.
 // resultTerm reports whether t is one of p's result terms, names aside.
 func resultTerm(p *Projection, t Term) bool {
 	t = unnamed(t)
 	return slices.ContainsFunc(p.Terms, func(x Term) bool { return reflect.DeepEqual(unnamed(x), t) })
 }
 
+// distinctOrdered reports whether o, an ordering of a SELECT DISTINCT,
+// orders by a term the statement reads: a term of its projection, or the
+// one column a read of a column (Values, IDs) reads.
 func distinctOrdered(st *Statement, o OrderTerm) bool {
 	t, expr := o.Expr.(Term)
 	if !expr {

@@ -170,7 +170,9 @@ not `Optional`.
 `Unique` either is many-to-many. velox-gen writes the join entity (`PostTag`
 for `post_tags`). ent's `AddTagIDs(ids...)`, `RemoveTagIDs(ids...)` and
 `ClearTags()` are the setters `P.Tags.Add(ids...)`, `P.Tags.Remove(ids...)`
-and `P.Tags.Clear()`, given to `Insert`'s or `Update`'s `Set`; the GraphQL
+and `P.Tags.Clear()`, given to `Insert`'s or `Update`'s `Set`. As in ent,
+the keys are of the target's ID type: `ids` is a `[]int64` for an int64
+key, and a key of another type does not compile (ADR 0188). The GraphQL
 update input has `add<Edge>IDs` and `remove<Edge>IDs`.
 [examples/relations](../examples/relations/README.md#many-to-many) shows how.
 With `Through`, the links are an edge schema's rows, as in ent, and

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/syssam/velox/internal/tempmod"
 )
@@ -73,6 +74,32 @@ func TestLoad(t *testing.T) {
 	}
 	if m.Package != "example.com/tmp/schema" || len(m.Schemas) != 1 || m.Schemas[0].Fields[0].Name != "name" {
 		t.Fatalf("%+v", m)
+	}
+}
+
+// TestLoadSweepsStaleTempDirs: Load removes the .velox-gen- directory a
+// SIGKILLed run left behind an hour ago or more, and leaves a younger one,
+// which may be a concurrent run's.
+func TestLoadSweepsStaleTempDirs(t *testing.T) {
+	dir := module(t, map[string]string{"schema/user.go": userSchema})
+	old, young := filepath.Join(dir, ".velox-gen-old"), filepath.Join(dir, ".velox-gen-new")
+	for _, d := range []string{old, young} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	then := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(old, then, then); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(dir, "./schema", offline()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Errorf("the old directory is still there: %v", err)
+	}
+	if _, err := os.Stat(young); err != nil {
+		t.Errorf("the young directory is gone: %v", err)
 	}
 }
 

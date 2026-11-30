@@ -41,6 +41,8 @@ func (*bnode) VeloxMeta() *velox.Meta[bnode] {
 	})
 }
 
+func (*bnode) VeloxKey(int64) {}
+
 type bnodeFriend struct {
 	NodeID   int64
 	FriendID int64
@@ -331,6 +333,8 @@ func (*bspouse) VeloxMeta() *velox.Meta[bspouse] {
 		}
 	})
 }
+
+func (*bspouse) VeloxKey(int64) {}
 
 // TestBidiOne: a write that sets the key of a bidirectional one-to-one edge
 // re-points both rows in a transaction: the caller's UPDATE, the clearing of

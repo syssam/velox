@@ -274,7 +274,7 @@ func TestTxAroundInnerHookWithoutNext(t *testing.T) {
 	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(r))
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()); _ = mp.Shutdown(context.Background()) })
 	refuse := velox.WithTxAround(func(context.Context, *velox.TxInfo, func(context.Context) error) error { return nil })
-	opts := append(veloxotel.Options(veloxotel.Config{TracerProvider: tp, MeterProvider: mp}), refuse)
+	opts := []velox.Option{veloxotel.Option(veloxotel.Config{TracerProvider: tp, MeterProvider: mp}), refuse}
 	db := openLifted(velox.Postgres, (&fakeDB{}).open(), opts...)
 	if err := db.Tx(ctx, func(context.Context, *velox.DB) error { return nil }); err == nil {
 		t.Fatal("no error")
@@ -308,7 +308,7 @@ func TestTxSpanRoute(t *testing.T) {
 		db := openShardsLifted(velox.Postgres, map[string]velox.Shard{
 			"a": {Primary: velox.SQLConn((&fakeDB{}).open())},
 			"b": {Primary: velox.SQLConn((&fakeDB{}).open())},
-		}, append(veloxotel.Options(cfg), velox.WithShardFor(shardOf))...)
+		}, veloxotel.Option(cfg), velox.WithShardFor(shardOf))
 		if err := db.Tx(velox.WithShard(ctx, "a"), none); err != nil {
 			t.Fatal(err)
 		}
@@ -375,7 +375,7 @@ func TestSavepointStatementsSeeTheTxRoute(t *testing.T) {
 	db := openShardsLifted(velox.Postgres, map[string]velox.Shard{
 		"a": {Primary: velox.SQLConn((&fakeDB{}).open())},
 		"b": {Primary: velox.SQLConn((&fakeDB{}).open())},
-	}, append(veloxotel.Options(veloxotel.Config{}), velox.WithShardFor(shardOf), seen)...)
+	}, veloxotel.Option(veloxotel.Config{}), velox.WithShardFor(shardOf), seen)
 	read := func(ctx context.Context, db *velox.DB) error {
 		_, err := db.Query[testmodel.Invoice]().Limit(1).All(ctx)
 		return err

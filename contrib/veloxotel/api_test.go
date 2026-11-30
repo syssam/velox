@@ -64,7 +64,7 @@ func TestPublicAPI(t *testing.T) {
 		got = append(got, f.Name)
 	}
 	slices.Sort(got)
-	want := []string{"Config", "Options", "Target"}
+	want := []string{"Config", "Option", "Target"}
 	if !slices.Equal(got, want) {
 		t.Errorf("exported names %v, want %v", got, want)
 	}
@@ -84,20 +84,32 @@ func TestConfigBooleans(t *testing.T) {
 	}
 }
 
-// TestOptionsCount: velox.WithAround and WithTxAround always, WithCallers
-// unless OmitCallers, WithSQLComment when App is set.
-func TestOptionsCount(t *testing.T) {
+// TestOptionEffects: Option installs the around hooks, velox.WithCallers
+// unless OmitCallers, and velox.WithSQLComment when App is set. Each of the
+// four combinations shows in a span: the call site attributes when callers
+// are on, the comment in the query text when App is set.
+func TestOptionEffects(t *testing.T) {
 	for _, c := range []struct {
-		cfg  veloxotel.Config
-		want int
+		cfg     veloxotel.Config
+		callers bool
+		comment bool
 	}{
-		{veloxotel.Config{}, 3},
-		{veloxotel.Config{App: "a"}, 4},
-		{veloxotel.Config{OmitCallers: true}, 2},
-		{veloxotel.Config{App: "a", OmitCallers: true}, 3},
+		{veloxotel.Config{}, true, false},
+		{veloxotel.Config{App: "a"}, true, true},
+		{veloxotel.Config{OmitCallers: true}, false, false},
+		{veloxotel.Config{App: "a", OmitCallers: true}, false, true},
 	} {
-		if n := len(veloxotel.Options(c.cfg)); n != c.want {
-			t.Errorf("Options(%+v) has %d options, want %d", c.cfg, n, c.want)
+		f := &fakeDB{rows: [][]driver.Value{invoiceRow(1)}}
+		db, exp, _ := traced(t, f, c.cfg)
+		if _, err := db.Query[testmodel.Invoice]().Where(I.Number.EQ("x")).Limit(1).All(ctx); err != nil {
+			t.Fatal(err)
+		}
+		at := attrs(only(t, exp))
+		if _, ok := at["code.file.path"]; ok != c.callers {
+			t.Errorf("%+v: span has code.file.path = %v, want %v", c.cfg, ok, c.callers)
+		}
+		if got := strings.Contains(at["db.query.text"].AsString(), "/*app='a'"); got != c.comment {
+			t.Errorf("%+v: db.query.text %q has the comment = %v, want %v", c.cfg, at["db.query.text"].AsString(), got, c.comment)
 		}
 	}
 }

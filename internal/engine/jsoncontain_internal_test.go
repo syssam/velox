@@ -158,8 +158,8 @@ func TestJSONContainCacheKey(t *testing.T) {
 			t.Errorf("cached %s %v %v\nwant %s %v", e.Text, args, err, want, wantArgs)
 		}
 	}
-	if c.n != 5 {
-		t.Errorf("%d shapes, want 5: contain, not, index key, not index key, not not", c.n)
+	if c.Size() != 5 {
+		t.Errorf("%d shapes, want 5: contain, not, index key, not index key, not not", c.Size())
 	}
 }
 

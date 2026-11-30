@@ -5,8 +5,8 @@ type Category {
   id: ID!
   title: String!
   """The subcategories."""
-  children(after: Cursor, first: Int, before: Cursor, last: Int, where: CategoryWhereInput): CategoryConnection!
-  parent: Category
+  children(after: Cursor, first: Int, before: Cursor, last: Int, where: CategoryWhereInput): CategoryConnection! @goField(batched: true)
+  parent: Category @goField(batched: true)
 }
 
 """A connection to a list of Category."""

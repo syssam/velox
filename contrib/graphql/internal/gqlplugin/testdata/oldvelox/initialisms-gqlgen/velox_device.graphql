@@ -11,8 +11,8 @@ type Device implements Node {
   payload: Bytes
   apiKeyId: ID!
   slaDefinitionId: ID
-  apiKey: APIKey!
-  slaDefinition: SLADefinition
+  apiKey: APIKey! @goField(batched: true)
+  slaDefinition: SLADefinition @goField(batched: true)
 }
 
 """A connection to a list of Device."""

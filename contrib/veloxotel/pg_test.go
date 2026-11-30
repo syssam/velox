@@ -51,11 +51,11 @@ func TestPgxPreparesACommentedStatementOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	db := veloxpgx.Open(pool, veloxotel.Options(veloxotel.Config{
+	db := veloxpgx.Open(pool, veloxotel.Option(veloxotel.Config{
 		TracerProvider: sdktrace.NewTracerProvider(),
 		App:            "otel-test",
 		CommentTags:    []string{"route"},
-	})...)
+	}))
 	prepared := func() (n int) {
 		t.Helper()
 		// The simple protocol, so that this query is not prepared itself.
@@ -113,11 +113,11 @@ func TestPgxOmitCallersPreparesOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	db := veloxpgx.Open(pool, veloxotel.Options(veloxotel.Config{
+	db := veloxpgx.Open(pool, veloxotel.Option(veloxotel.Config{
 		TracerProvider: sdktrace.NewTracerProvider(),
 		App:            "otel-test",
 		OmitCallers:    true,
-	})...)
+	}))
 	c := testmodel.Org.With(bg, int64(1))
 	if _, err := db.Query[testmodel.Invoice]().Where(I.ID.EQ(1)).Limit(1).All(c); err != nil { // call site one
 		t.Fatal(err)
@@ -165,9 +165,9 @@ func TestPgStatusCode(t *testing.T) {
 	}
 	defer pool.Close()
 	exp := tracetest.NewInMemoryExporter()
-	db := veloxpgx.Open(pool, veloxotel.Options(veloxotel.Config{
+	db := veloxpgx.Open(pool, veloxotel.Option(veloxotel.Config{
 		TracerProvider: sdktrace.NewTracerProvider(sdktrace.WithSyncer(exp)),
-	})...)
+	}))
 	c := testmodel.Org.With(bg, int64(1))
 	first := testmodel.Invoice{OrgID: 1, Number: "INV-1", Data: []byte("d")}
 	if err := db.Insert(&first).Exec(c); err != nil {

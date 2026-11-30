@@ -28,21 +28,22 @@ func (a *adapter) around(ctx context.Context, st *velox.Statement, next func(con
 	// next has returned: it is set then (see below).
 	sctx, span := a.tracer.Start(ctx, name,
 		a.clientKind, trace.WithAttributes(a.attributes(ctx, st, coll, sum)...))
-	// A panic in next, such as Iter's loop body's, ends the span and goes on:
-	// the adapter never recovers one. runtime.Goexit in an Iter loop body is
-	// reported the same way.
-	ended := false
-	defer func() {
-		if !ended {
-			endPanicked(span)
-		}
-	}()
-
 	// Fallback is sticky on the Statement: an outer hook that retries calls
 	// next again with it set. Only a failover in this run is marked on the
 	// span and counted.
 	wasFallback := st.Route.Fallback
 	start := time.Now()
+	// A panic in next, such as Iter's loop body's, ends the span, records
+	// the duration point and goes on: the adapter never recovers one.
+	// runtime.Goexit in an Iter loop body is reported the same way.
+	ended := false
+	defer func() {
+		if !ended {
+			endPanicked(span)
+			a.recordPanicked(sctx, st, sh, start, wasFallback)
+		}
+	}()
+
 	err := next(sctx)
 	// The span covers Iter's loop body, as the connection is held for it;
 	// the duration point is the database's time, without it.
@@ -75,6 +76,19 @@ func (a *adapter) around(ctx context.Context, st *velox.Statement, next func(con
 	span.End()
 	a.record(sctx, st, sh, tkv, seconds, f, fellOver)
 	return err
+}
+
+// recordPanicked records the metric points of a statement whose next
+// panicked, or called runtime.Goexit, as the one that failed with error.type
+// _OTHER: a panic value's Go type is not a bounded set. start is when next
+// was called and wasFallback the route's Fallback before it.
+func (a *adapter) recordPanicked(ctx context.Context, st *velox.Statement, sh *shape, start time.Time, wasFallback bool) {
+	seconds := max(0, time.Since(start)-st.Result.LoopBody).Seconds()
+	tkv := a.target
+	if a.cfg.TargetFor != nil {
+		tkv = a.cfg.TargetFor(st.Route).appendTo(make([]attribute.KeyValue, 0, 3))
+	}
+	a.record(ctx, st, sh, tkv, seconds, failure{errType: errorTypeOther}, st.Route.Fallback && !wasFallback)
 }
 
 // setFailed marks span as failed with err, whose failure is f: the status

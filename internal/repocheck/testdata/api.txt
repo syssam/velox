@@ -676,7 +676,7 @@ func (r *Recorder) All() iter.Seq[Change]
 func (r *Recorder) Len() int
 func (r *Recorder) Record(_ context.Context, _ *DB, changes []Change) error
 func (r *Recorder) Reset()
-func (r Rel[E, T]) Add[_ Lazy[T]](keys ...any) Setter[E]
+func (r Rel[E, T]) Add[P keyed[T, K], K any](keys ...K) Setter[E]
 func (r Rel[E, T]) Avg[_ Lazy[T]](s Selectable[T]) Term[E]
 func (r Rel[E, T]) By[_ Lazy[T]](o Order[T]) Order[E]
 func (r Rel[E, T]) Clear[_ Lazy[T]]() Setter[E]
@@ -692,8 +692,8 @@ func (r Rel[E, T]) Max[_ Lazy[T]](s Selectable[T]) Term[E]
 func (r Rel[E, T]) Min[_ Lazy[T]](s Selectable[T]) Term[E]
 func (r Rel[E, T]) Of[_ Lazy[T]](owners ...*E) Pred[T]
 func (r Rel[E, T]) OrderBy[_ Lazy[T]](os ...Order[T]) Rel[E, T]
-func (r Rel[E, T]) Remove[_ Lazy[T]](keys ...any) Setter[E]
-func (r Rel[E, T]) Set[_ Lazy[T]](key any) Setter[E]
+func (r Rel[E, T]) Remove[P keyed[T, K], K any](keys ...K) Setter[E]
+func (r Rel[E, T]) Set[P keyed[T, K], K any](key K) Setter[E]
 func (r Rel[E, T]) Sum[_ Lazy[T]](s Selectable[T]) Term[E]
 func (r Rel[E, T]) Where[_ Lazy[T]](ps ...Pred[T]) Rel[E, T]
 func (r Rel[E, T]) With[U any](next Rel[T, U]) Rel[E, T]
@@ -826,6 +826,7 @@ func On(h Hook, ops ...Op) Hook
 func Open(d Dialect, db *sql.DB, opts ...Option) *DB
 func OpenConn(d Dialect, c Conn, opts ...Option) *DB
 func OpenShards(d Dialect, shards map[string]Shard, opts ...Option) *DB
+func Options(opts ...Option) Option
 func Or[E any](ps ...Pred[E]) Pred[E]
 func PinUntil(ctx context.Context, t time.Time)
 func PinnedUntil(ctx context.Context) time.Time
@@ -1874,7 +1875,7 @@ func Scalars() graphql.SchemaOption
 func ScalarsOnly(names ...string) graphql.SchemaOption
 
 package contrib/veloxotel
-func Options(cfg Config) []velox.Option
+func Option(cfg Config) velox.Option
 type Config struct { TracerProvider trace.TracerProvider MeterProvider metric.MeterProvider App string CommentTags []string OmitCallers bool OmitQueryText bool RecordScope bool RecordMetricFingerprint bool RecordReturnedRows bool Target Target TargetFor func(r velox.Route) Target }
 type Target struct { Namespace string Address string Port int }
 

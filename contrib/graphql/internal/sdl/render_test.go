@@ -198,7 +198,24 @@ func goField(s *ast.Schema, typ, name string) string {
 	if d == nil {
 		return ""
 	}
-	return d.Arguments.ForName("name").Value.Raw
+	a := d.Arguments.ForName("name")
+	if a == nil {
+		return ""
+	}
+	return a.Value.Raw
+}
+
+// batchedOf is the batched argument of name's @goField, "" without one.
+func batchedOf(s *ast.Schema, typ, name string) string {
+	d := s.Types[typ].Fields.ForName(name).Directives.ForName("goField")
+	if d == nil {
+		return ""
+	}
+	a := d.Arguments.ForName("batched")
+	if a == nil {
+		return ""
+	}
+	return a.Value.Raw
 }
 
 // fieldsOf lists typ's fields, or an input's, as "name: Type", with " = v"
@@ -630,9 +647,9 @@ func TestEdgeMaxList(t *testing.T) {
 	m := model(entity("Group"), user)
 	_, got := load(t, m)
 	for _, want := range []string{
-		`friends: [Group!]! @goField(name: "Friends", maxList: 5)`,
-		"tags: [Group!]!\n",
-		`directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int) on`,
+		`friends: [Group!]! @goField(name: "Friends", maxList: 5, batched: true)`,
+		"tags: [Group!]! @goField(batched: true)\n",
+		`directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int, batched: Boolean) on`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in\n%s", want, got)
@@ -680,7 +697,7 @@ func TestEdges(t *testing.T) {
 	s, _ := load(t, model(cat, entity("Group"), post, entity("Profile"), user, folder(t), chair, desk))
 
 	// gqlgen binds each edge to the method its name matches, so no
-	// @goField names one.
+	// @goField names one; each is batched, for gqlgenx.Cost.
 	for _, c := range [][4]string{
 		{"Category", "parent", "Category", ""},
 		{"Category", "children", "CategoryConnection!", ""},
@@ -699,6 +716,9 @@ func TestEdges(t *testing.T) {
 		}
 		if got := goField(s, c[0], c[1]); got != c[3] {
 			t.Errorf("%s.%s binds to %q, want %q", c[0], c[1], got, c[3])
+		}
+		if got := batchedOf(s, c[0], c[1]); got != "true" {
+			t.Errorf("%s.%s: batched %q, want true", c[0], c[1], got)
 		}
 	}
 	args := func(typ, name string) []string {
@@ -839,7 +859,7 @@ input Opts { a: Boolean, b: String }
 	if !strings.Contains(sdl, `@auth(any: [1, 2], n: null, off: false, opts: {a: true, b: "x"}, role: "a \"b\"\n\\c")`) {
 		t.Errorf("arguments are not in name order:\n%s", sdl)
 	}
-	if f := s.Types["User"].Fields.ForName("posts"); f.Directives.ForName("auth") == nil || f.Directives.ForName("goField") != nil {
+	if f := s.Types["User"].Fields.ForName("posts"); f.Directives.ForName("auth") == nil || len(f.Directives) != 2 || f.Directives[0].Name != "goField" {
 		t.Errorf("edge directives:\n%s", sdl)
 	}
 
@@ -879,7 +899,7 @@ func TestDirectiveValidation(t *testing.T) {
 	// Valid: @deprecated where it applies, and the application's own
 	// directives, which the plugin cannot check.
 	_, sdl := load(t, build(nil, dep(map[string]any{"reason": "old"}), []graphql.Directive{{Name: "cost"}}), "directive @cost on FIELD_DEFINITION")
-	if !strings.Contains(sdl, `name: String! @deprecated(reason: "old")`) || !strings.Contains(sdl, `): UserConnection! @cost`) {
+	if !strings.Contains(sdl, `name: String! @deprecated(reason: "old")`) || !strings.Contains(sdl, `): UserConnection! @goField(batched: true) @cost`) {
 		t.Errorf("directives:\n%s", sdl)
 	}
 }
@@ -928,7 +948,7 @@ func TestVocabulary(t *testing.T) {
 	_, sdl := load(t, model(entity("User")))
 	for _, want := range []string{
 		"scalar Time\n", "scalar UUID\n", "scalar Bytes\n", "scalar JSON\n", "scalar Uint64\n", "scalar Cursor\n",
-		"directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION\n",
+		"directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int, batched: Boolean) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION\n",
 		"directive @goModel(model: String, models: [String!], forceGenerate: Boolean) on OBJECT | INPUT_OBJECT | SCALAR | ENUM | INTERFACE | UNION\n",
 		"type PageInfo {\n", "  hasNextPage: Boolean!\n", "  hasPreviousPage: Boolean!\n", "  startCursor: Cursor\n", "  endCursor: Cursor\n",
 		"enum OrderDirection {\n  ASC\n  DESC\n}\n",

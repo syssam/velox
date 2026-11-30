@@ -47,7 +47,22 @@ func TestSupportsThisVelox(t *testing.T) {
 // and keeps its GraphQL API, as the guide gives them.
 const oldVelox = "names=schema,filters=lenient,node=on,sdlfiles=entity,orderfields=all,queryfields=all,optional=nullable,requirededges=nonnull,jsontypes=named,idops=equality,inputkeys=column,apptypes=JSON+UUID+Uint64"
 
+// inApp makes the working directory a module of the path example.com/app
+// whose gqlgen.yml binds gqlgenx, as an application's is, so that
+// Generate's check of it passes for a package below example.com/app.
+func inApp(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"go.mod":     "module example.com/app\n\ngo 1.27\n",
+		"gqlgen.yml": "models:\n  ID:\n    model: " + gqlgenxPath + ".Int64ID\n",
+	})
+	t.Setenv("GOWORK", "off")
+	t.Chdir(dir)
+}
+
 func TestRun(t *testing.T) {
+	inApp(t)
 	m := &plugin.Model{Version: plugin.ModelVersion, Entities: []*plugin.Entity{{
 		Name: "User", Label: "user", Handles: "Users", PrimaryKey: []int{0},
 		Fields: []*plugin.Field{{Name: "id", GoName: "ID", Type: "int64", ElemType: "int64"}, {Name: "name", GoName: "Name", Type: "string", ElemType: "string"}},
@@ -144,6 +159,11 @@ func TestRun(t *testing.T) {
 	if resp.Error != "" || len(resp.Files) != 2 || !reflect.DeepEqual(resp.Files, respond(t, request(t, plugin.Request{Protocol: plugin.ProtocolVersion, OutPackage: "gen", OutPath: "example.com/app/gen", Model: m})).Files) {
 		t.Errorf("entities=User: %+v", resp)
 	}
+	// sdlfiles=one is the default's bytes.
+	resp = respond(t, request(t, plugin.Request{Protocol: plugin.ProtocolVersion, OutPackage: "gen", OutPath: "example.com/app/gen", Options: map[string]string{"sdlfiles": "one"}, Model: m}))
+	if resp.Error != "" || !reflect.DeepEqual(resp.Files, respond(t, request(t, plugin.Request{Protocol: plugin.ProtocolVersion, OutPackage: "gen", OutPath: "example.com/app/gen", Model: m})).Files) {
+		t.Errorf("sdlfiles=one: %+v", resp)
+	}
 
 	// engine: graphql-go's SDL binds User with @goModel and its Go is the
 	// same files; engine=gqlgen is the default's bytes; only=enums takes
@@ -183,7 +203,7 @@ func TestRun(t *testing.T) {
 		"node":               {request(t, plugin.Request{Protocol: 2, OutPackage: "gen", Options: map[string]string{"node": "true"}, Model: m}), "velox-graphql: node=true: node is off, no Node; or on, Relay's Node and node(id:)"},
 		"node empty":         {request(t, plugin.Request{Protocol: 2, OutPackage: "gen", Options: map[string]string{"node": ""}, Model: m}), "it is given node"},
 		"node and only":      {request(t, plugin.Request{Protocol: 2, Options: map[string]string{"only": "enums", "node": "on"}, Model: m}), "give one or the other"},
-		"options":            {request(t, plugin.Request{Protocol: 2, Options: map[string]string{"x": "y", "a": ""}, Model: m}), "velox-graphql takes the options only=enums, names=go or names=schema, filters=strict or filters=lenient, node=off or node=on, idops=kind or idops=equality, orderfields=annotated or orderfields=all, queryfields=annotated or queryfields=all, optional=nonnull or optional=nullable, requirededges=nullable or requirededges=nonnull, inputkeys=edge or inputkeys=column, jsontypes=json or jsontypes=named, where=whitelist, engine=gqlgen or engine=graphql-go, gqlgenx=blank, sdlfiles=one or sdlfiles=entity, entities=A+B and apptypes=A+B; it is given a, x=y"},
+		"options":            {request(t, plugin.Request{Protocol: 2, Options: map[string]string{"x": "y", "a": ""}, Model: m}), "velox-graphql takes the options only=enums, names=go or names=schema, filters=strict or filters=lenient, node=off or node=on, idops=kind or idops=equality, orderfields=annotated or orderfields=all, queryfields=annotated or queryfields=all, optional=nonnull or optional=nullable, requirededges=nullable or requirededges=nonnull, inputkeys=edge or inputkeys=column, jsontypes=json or jsontypes=named, where=whitelist, engine=gqlgen or engine=graphql-go, gqlgenx=linked, sdlfiles=one or sdlfiles=entity, entities=A+B and apptypes=A+B; it is given a, x=y"},
 		"sdlfiles":           {request(t, plugin.Request{Protocol: 2, Options: map[string]string{"sdlfiles": "type"}, Model: m}), "it is given sdlfiles=type"},
 		"sdlfiles and only":  {request(t, plugin.Request{Protocol: 2, Options: map[string]string{"only": "enums", "sdlfiles": "entity"}, Model: m}), "give one or the other"},
 		"entities and only":  {request(t, plugin.Request{Protocol: 2, Options: map[string]string{"only": "enums", "entities": "User"}, Model: m}), "give one or the other"},
@@ -227,6 +247,7 @@ func TestRun(t *testing.T) {
 // edge schema fills every column draws no warning, and neither does an edge
 // of a type with no create or update input; a create input alone is enough.
 func TestUnfilledWarning(t *testing.T) {
+	inApp(t)
 	generate := func(m *plugin.Model, opts map[string]string) []string {
 		t.Helper()
 		files, warnings, err := Generate(&plugin.Request{Protocol: 2, OutPackage: "gen", OutPath: "example.com/app/gen", Options: opts, Model: m})

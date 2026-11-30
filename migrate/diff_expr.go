@@ -13,10 +13,11 @@ import (
 // case and a quoted one compares exactly; MySQL and SQLite compare both
 // without case. The new name is unquoted when it needs no quotes.
 //
-// It reads identifiers, not the grammar: a keyword spelled like the column,
-// such as year in EXTRACT(year FROM …), is renamed too. Diff only compares
-// what it returns, so a miss makes a rename a drop and an add, never wrong
-// SQL.
+// It reads identifiers, not the grammar. It skips a word after ::, which is
+// a type, but a keyword spelled like the column, such as year in
+// EXTRACT(year FROM …), is renamed: the word before FROM may as well be a
+// column, as in substring(bio FROM 2). Diff only compares what it returns,
+// so a miss makes a rename a drop and an add, never wrong SQL.
 func renameIdent(d velox.Dialect, expr, from, to string) string {
 	if expr == "" || from == to {
 		return expr
@@ -41,7 +42,7 @@ func renameIdent(d velox.Dialect, expr, from, to string) string {
 		switch {
 		case c == '"' || c == '`' && d != velox.Postgres: // a quoted identifier
 			j, name := quotedIdent(expr, i)
-			if same(name, true) {
+			if same(name, true) && !castAt(expr, i) {
 				b.WriteString(ddl.Ident(d, to))
 			} else {
 				b.WriteString(expr[i:j])
@@ -54,7 +55,7 @@ func renameIdent(d velox.Dialect, expr, from, to string) string {
 			}
 			word := expr[i:j]
 			switch {
-			case c >= '0' && c <= '9', callAt(expr, j), !same(word, false):
+			case c >= '0' && c <= '9', callAt(expr, j), castAt(expr, i), !same(word, false):
 				b.WriteString(word)
 			case plainName(to):
 				b.WriteString(to)
@@ -116,6 +117,15 @@ func callAt(expr string, j int) bool {
 		j++
 	}
 	return j < len(expr) && expr[j] == '('
+}
+
+// castAt reports whether :: precedes expr[i], past spaces: the identifier
+// that starts at i names a type.
+func castAt(expr string, i int) bool {
+	for i > 0 && expr[i-1] == ' ' {
+		i--
+	}
+	return i >= 2 && expr[i-2:i] == "::"
 }
 
 // stringEnd is the index after the string literal that starts with the quote

@@ -29,7 +29,8 @@ func TestPluginAnswers(t *testing.T) {
 	if p.Tool != "velox-graphql" || p.Options["names"] != "schema" || p.Run == nil {
 		t.Fatalf("%+v", p)
 	}
-	req := &plugin.Request{Protocol: plugin.ProtocolVersion, OutPackage: "gen", OutPath: "example.com/app/gen", Model: m}
+	// gqlgenx=linked: no gqlgen configuration is here to check.
+	req := &plugin.Request{Protocol: plugin.ProtocolVersion, OutPackage: "gen", OutPath: "example.com/app/gen", Options: map[string]string{"gqlgenx": "linked"}, Model: m}
 	resp, err := graphqlgen.Plugin(nil).Run(context.Background(), req)
 	if err != nil || resp.Error != "" || len(resp.Files) != 2 || resp.Files[0].Path != "velox.graphql" || resp.Files[1].Path != "user_gql.go" {
 		t.Fatalf("%v %+v", err, resp)
@@ -112,9 +113,11 @@ func TestPluginMatchesTheTool(t *testing.T) {
 	}
 	var stderr bytes.Buffer
 	res, err := generate.Run(context.Background(), dir, generate.Config{
-		Schema:  "./graphql/veloxschema",
-		Out:     "./graphql/veloxgen",
-		Plugins: []generate.Plugin{graphqlgen.Plugin(nil)},
+		Schema: "./graphql/veloxschema",
+		Out:    "./graphql/veloxgen",
+		// The module holds no gqlgen.yml, and the plugin runs in this
+		// package's directory: gqlgenx=linked, which changes no file.
+		Plugins: []generate.Plugin{graphqlgen.Plugin(map[string]string{"gqlgenx": "linked"})},
 		Env:     env,
 		Stderr:  &stderr,
 	})

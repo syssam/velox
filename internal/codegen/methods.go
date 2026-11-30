@@ -31,7 +31,7 @@ func (e *FileError) Error() string {
 // that do not start with velox-gen's header. Such a file may add to the
 // package, but not what velox-gen writes or binds: a file that declares a
 // type named like an entity (its methods would clash with the generated
-// ones), is a *FileError. So is a Hooks or Policy method on
+// ones), is a *FileError. So is a Hooks, Policy or Interceptors method on
 // an entity: those are declared in the schema package (see SchemaMethods),
 // and the generated code binds them. A file no build includes is not read, and
 // one only some builds include is a *FileError (see userFiles). A missing dir

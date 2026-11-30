@@ -231,7 +231,9 @@ func (g *graph) edgeFieldOf(o *object, i int) (gqlField, edgeField, bool, error)
 	if !gqlgenMatches(f.name, ed.GoName) {
 		g.nameBound(where, renamed(f.name, a.FieldName, "method "+ed.GoName), "drop the annotation")
 	}
-	f.dirs = append(edgeBind(f.name, ed.GoName, a.MaxList), ds...)
+	// Under gqlgen the edge is marked batched for gqlgenx.Cost, which only
+	// gqlgen's adapter has.
+	f.dirs = append(edgeBind(f.name, ed.GoName, a.MaxList, !g.cfg.GraphQLGo), ds...)
 	return f, ef, true, nil
 }
 
@@ -257,19 +259,31 @@ func renamed(name, annotated, what string) string {
 }
 
 // edgeBind returns the @goField directive that binds the edge field name to
-// its method goName, with maxList when it is not 0. It returns nil when
-// gqlgen binds the field by its name alone.
-func edgeBind(name, goName string, maxList int) []directive {
-	if gqlgenMatches(name, goName) && maxList == 0 {
-		return nil
+// its method goName, with maxList when it is not 0, and batched: true when
+// batched is. It returns nil when gqlgen binds the field by its name alone
+// and there is neither.
+//
+// batched marks the field as velox-graphql's edge, which a batch reads for
+// every row of its level with one statement: gqlgenx.Cost counts that
+// statement once, and a field of an object type without it once for each
+// row of its parent, as an application's resolver runs.
+func edgeBind(name, goName string, maxList int, batched bool) []directive {
+	var args []string
+	if !gqlgenMatches(name, goName) || maxList != 0 {
+		args = append(args, "name: "+quote(goName))
 	}
-	b := bindTo(goName)
 	if maxList != 0 {
 		// In @goField, which gqlgen needs no configuration for and reads no further:
 		// a directive of its own would have to be skip_runtime in gqlgen.yml.
-		b.text = strings.TrimSuffix(b.text, ")") + ", maxList: " + strconv.Itoa(maxList) + ")"
+		args = append(args, "maxList: "+strconv.Itoa(maxList))
 	}
-	return []directive{b}
+	if batched {
+		args = append(args, "batched: true")
+	}
+	if len(args) == 0 {
+		return nil
+	}
+	return []directive{{name: "goField", text: "@goField(" + strings.Join(args, ", ") + ")"}}
 }
 
 // fieldName is the GraphQL name of o's field i.

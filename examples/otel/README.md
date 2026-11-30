@@ -11,12 +11,12 @@ go run ./otel
 ```
 
 ```go
-db := velox.Open(velox.SQLite, sqlDB, veloxotel.Options(veloxotel.Config{
+db := velox.Open(velox.SQLite, sqlDB, veloxotel.Option(veloxotel.Config{
 	TracerProvider: tp,                  // default otel.GetTracerProvider()
 	MeterProvider:  mp,                  // default otel.GetMeterProvider()
 	App:            "billing",           // turns on the SQL comment
 	CommentTags:    []string{"route"},   // the velox.WithTags keys it carries
-})...)
+}))
 
 ctx = velox.WithTags(ctx, "route", "POST /invoices/{number}/pay") // in middleware
 ```
@@ -51,7 +51,7 @@ ctx = velox.WithTags(ctx, "route", "POST /invoices/{number}/pay") // in middlewa
   neither. A failed statement carries `error.type` and, when the driver gave
   one, its code as `db.response.status_code` (`velox.DriverCode`).
 - **Order.** Give an `Around` hook of your own that retries before
-  `veloxotel.Options`, as `velox.WithAround` makes the first one outermost:
+  `veloxotel.Option`, as `velox.WithAround` makes the first one outermost:
   the adapter then makes one span and one duration point per attempt.
 
 The printed output leaves out span IDs, times and durations, which change

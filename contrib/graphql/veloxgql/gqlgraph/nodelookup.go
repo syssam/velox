@@ -36,8 +36,9 @@ const lookupReason = "velox-graphql: which types of Node hold the IDs; each row 
 const maxCompound = 500
 
 // maxPlans bounds the cache of plans, one per list of types: generated code
-// passes one list, and an application that passes a new list each call
-// gets plans built per call past the bound.
+// passes one list. A list is found by its elements, so one built anew for
+// each call of the same *Type values hits; past the bound, a new list is
+// planned for each call.
 const maxPlans = 32
 
 // maxStatements bounds each plan's cache of rendered statements, one per
@@ -84,17 +85,14 @@ type tableName struct {
 	schema, table, key string
 }
 
-// planKey is a list of types by its first element's address and its
-// length; a hit is compared with the plan's copy, so a list changed in
-// place is planned again.
-type planKey struct {
-	first **Type
-	n     int
-}
-
+// plans caches the plans of lists of types, by the list's first element:
+// a hit is a plan whose copy of the list equals the list, element by
+// element, so a list built anew for each call hits, and a list changed in
+// place is planned again. n counts the plans, at most maxPlans.
 var plans struct {
 	mu sync.Mutex
-	m  map[planKey]*nodePlan
+	m  map[*Type][]*nodePlan
+	n  int
 }
 
 // planFor returns types' plan, from the cache when it has it. A type whose
@@ -108,14 +106,10 @@ func planFor(types []*Type) (*nodePlan, error) {
 	if len(types) == 0 {
 		return &nodePlan{}, nil
 	}
-	k := planKey{&types[0], len(types)}
-	plans.mu.Lock()
-	p := plans.m[k]
-	plans.mu.Unlock()
-	if p != nil && slices.Equal(p.types, types) {
+	if p := cachedPlan(types); p != nil {
 		return p, nil
 	}
-	p = &nodePlan{
+	p := &nodePlan{
 		types: slices.Clone(types), tables: make([]untyped.Table, len(types)),
 		names: make([]tableName, len(types)), always: make([]bool, len(types)),
 	}
@@ -131,14 +125,27 @@ func planFor(types []*Type) (*nodePlan, error) {
 		}
 	}
 	plans.mu.Lock()
+	defer plans.mu.Unlock()
 	if plans.m == nil {
-		plans.m = map[planKey]*nodePlan{}
+		plans.m = map[*Type][]*nodePlan{}
 	}
-	if len(plans.m) < maxPlans || plans.m[k] != nil {
-		plans.m[k] = p
+	if plans.n < maxPlans {
+		plans.m[types[0]] = append(plans.m[types[0]], p)
+		plans.n++
 	}
-	plans.mu.Unlock()
 	return p, nil
+}
+
+// cachedPlan is the cached plan of types, a list of at least one, or nil.
+func cachedPlan(types []*Type) *nodePlan {
+	plans.mu.Lock()
+	defer plans.mu.Unlock()
+	for _, p := range plans.m[types[0]] {
+		if slices.Equal(p.types, types) {
+			return p
+		}
+	}
+	return nil
 }
 
 // lookable reports whether the lookup can read t's key column col: one of

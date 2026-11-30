@@ -155,3 +155,17 @@ over the 8.7 MB binary threshold; without it the cost is base's.
   server could leave it out: it linked gqlgen and net/http into every
   service that imports the generated package (the measured cost above).
 - Deprecating the setup calls: each still does something.
+
+## Amendment, 2026-11-30
+
+The check no longer passes when it finds nothing. With no configuration,
+or a package in no module it can see, velox-graphql refuses unless the
+option `gqlgenx=blank` is given. The modules it sees are the one it runs
+in and those a go.work uses (`GOWORK` honoured, `off` included). A server
+that left gqlgenx unlinked batched no edge and read each row alone, with
+one log line; the cost limit did not charge for it. graphql-go is still
+not checked.
+
+The option is now `gqlgenx=linked`, not `gqlgenx=blank`: a server may
+link gqlgenx by a call such as `gqlgenx.Harden`, and "blank" implied only
+the import.

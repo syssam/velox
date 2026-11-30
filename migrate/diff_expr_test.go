@@ -37,3 +37,26 @@ func TestRenameIdent(t *testing.T) {
 		t.Errorf("a column with capitals: %s", got)
 	}
 }
+
+func TestRenameIdentSkipsCastType(t *testing.T) {
+	t.Parallel()
+	// A type after :: is not a column, even when spelled like one.
+	for _, c := range []struct{ expr, want string }{
+		{`x::text > 'a'`, `x::text > 'a'`},
+		{`x :: text > 'a'`, `x :: text > 'a'`},
+		{`text::text <> '' AND (y)::text <> ''`, `body::text <> '' AND (y)::text <> ''`},
+		{`text IS NOT NULL AND x::text[] IS NULL`, `body IS NOT NULL AND x::text[] IS NULL`},
+		{`x::"text" IS NULL AND "text" > 0`, `x::"text" IS NULL AND "body" > 0`},
+	} {
+		if got := renameIdent(velox.Postgres, c.expr, "text", "body"); got != c.want {
+			t.Errorf("%s: %s, want %s", c.expr, got, c.want)
+		}
+	}
+	// So a cast alone does not make an expression name the column.
+	if namesColumn(velox.Postgres, `x::text > 'a'`, "text") {
+		t.Error("x::text names the column text")
+	}
+	if !namesColumn(velox.Postgres, `text::text > 'a'`, "text") {
+		t.Error("text::text does not name the column text")
+	}
+}

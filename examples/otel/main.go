@@ -95,12 +95,12 @@ func run(ctx context.Context, w io.Writer) error {
 	// Options turns on call sites, a span per statement and per transaction,
 	// the metrics and, because App is set, the SQL comment, which carries the
 	// route tag.
-	db := velox.Open(velox.SQLite, sqlDB, veloxotel.Options(veloxotel.Config{
+	db := velox.Open(velox.SQLite, sqlDB, veloxotel.Option(veloxotel.Config{
 		TracerProvider: tp,
 		MeterProvider:  mp,
 		App:            "billing",
 		CommentTags:    []string{"route"},
-	})...)
+	}))
 
 	// Middleware would set the route tag and start the request's span.
 	req := velox.WithTags(ctx, "route", "POST /invoices/{number}/pay")

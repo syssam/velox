@@ -374,6 +374,7 @@ func (db *DB) Tx(ctx context.Context, fn func(ctx context.Context, tx *DB) error
 		cause = ErrTimeout
 	}
 	info := db.newTxInfo(o, sh)
+	call := txCall{o: o, deadline: deadline, cause: cause, info: info, sh: sh}
 	// after is the AfterRollback functions of the attempts that rolled back,
 	// then the committed attempt's due AfterRollback and AfterCommit
 	// functions, which run once Tx's work is done: the TxAround hooks have
@@ -382,59 +383,71 @@ func (db *DB) Tx(ctx context.Context, fn func(ctx context.Context, tx *DB) error
 		// No closure here: one passed to the hooks escapes, and would cost
 		// a DB with nothing configured an allocation per transaction.
 		var after []func(context.Context)
-		err = db.attempts(tctx, tctx, fn, o, deadline, cause, info, sh, &after)
+		err = db.attempts(tctx, tctx, fn, call, &after)
 		runAfter(ctx, after)
 		return err
 	}
 	after, err := db.txAround(ctx, tctx, info, func(ctx context.Context, after *[]func(context.Context)) error {
-		return db.attempts(ctx, tctx, fn, o, deadline, cause, info, sh, after)
+		return db.attempts(ctx, tctx, fn, call, after)
 	})
 	runAfter(ctx, after)
 	return err
 }
 
+// txCall is what one call of Tx gives each of its attempts. after, what Tx
+// runs once it is done, is passed beside it: escape analysis sees a struct
+// whole, and info, which the transaction's frame holds, would take it to
+// the heap.
+type txCall struct {
+	o txOptions
+	// deadline is Tx's, velox's or the caller's; zero for none. cause is
+	// ErrTimeout when the deadline is velox's, and nil otherwise.
+	deadline time.Time
+	cause    error
+	info     *TxInfo    // the transaction's TxInfo; nil when none is kept
+	sh       *shardConn // the shard it runs on; nil on a DB without a router
+}
+
 // attempts runs fn in a transaction on ctx, and again after a retryable
-// failure as many times as o allows. tctx is the context Tx bounded, ctx the
-// one the TxAround hooks passed on (tctx when there are none); cause is
-// ErrTimeout when the deadline is velox's. info, when not nil, is updated
-// before each attempt and each retry. sh is the shard the transaction runs
-// on; nil on a DB without a router. after gets the AfterCommit functions of
-// the attempt that committed.
-func (db *DB) attempts(ctx, tctx context.Context, fn func(context.Context, *DB) error, o txOptions, deadline time.Time, cause error, info *TxInfo, sh *shardConn, after *[]func(context.Context)) error {
+// failure as many times as c.o allows. tctx is the context Tx bounded, ctx
+// the one the TxAround hooks passed on (tctx when there are none). c.info,
+// when not nil, is updated before each attempt and each retry. after gets
+// the AfterCommit functions of the attempt that committed.
+func (db *DB) attempts(ctx, tctx context.Context, fn func(context.Context, *DB) error, c txCall, after *[]func(context.Context)) error {
 	for attempt := 1; ; attempt++ {
-		if info != nil {
-			info.Attempt = attempt
+		if c.info != nil {
+			c.info.Attempt = attempt
 		}
 		var wrote *atomic.Bool
 		if db.Rt != nil {
 			wrote = new(atomic.Bool) // one per attempt: a retry forgets a rolled back write
 		}
 		var lost *atomic.Bool
-		if o.Retries > 0 {
+		if c.o.Retries > 0 {
 			lost = new(atomic.Bool) // one per attempt, as wrote is
 		}
-		committed, err := db.transaction(ctx, fn, o, deadline, cause, info, wrote, lost, sh, after)
+		committed, err := db.transaction(ctx, fn, c, wrote, lost, after)
 		if committed && wrote != nil && wrote.Load() {
 			// A COMMIT that failed has an unknown outcome, as a write's that
 			// reached the database: it pins too.
 			db.pinSession(tctx) // the context given to Tx, not a TxAround hook's
 		}
-		if err != nil && cause != nil && timedOut(tctx) && !dberr.Is(err, ErrTimeout) {
+		if err != nil && c.cause != nil && timedOut(tctx) && !dberr.Is(err, ErrTimeout) {
 			err = errors.Join(timeoutError("transaction"), err)
 		}
 		// A COMMIT whose outcome is unknown is never run again, though its
 		// error be retryable before COMMIT (MySQL's 1205). A statement that
 		// lost its connection before COMMIT rolled the transaction back, as a
 		// deadlock does: the server rolls back what a dropped connection held.
-		if err == nil || attempt > o.Retries || dberr.Is(err, ErrCommitUnknown) ||
+		if err == nil || attempt > c.o.Retries || dberr.Is(err, ErrCommitUnknown) ||
 			!dberr.Retryable(err) && (lost == nil || !lost.Load()) {
 			return err
 		}
 		if ctx.Err() != nil || tctx.Err() != nil || !retryWait(ctx, tctx, retryDelay(attempt)) {
-			return retryEnded(ctx, tctx, cause, err)
+			return retryEnded(ctx, tctx, c.cause, err)
 		}
-		if info != nil {
-			info.Retries = append(info.Retries, TxRetry{Err: err, At: time.Now()})
+		if c.info != nil {
+			c.info.Retries = append(c.info.Retries, TxRetry{Err: err, At: time.Now()})
 		}
 	}
 }
@@ -491,7 +504,7 @@ func waitRetry(ctx, tctx context.Context, d time.Duration) bool {
 }
 
 // transaction runs fn once in a new transaction, and records how it ended in
-// info, which may be nil. A transaction that did not finish, because fn
+// c.info, which may be nil. A transaction that did not finish, because fn
 // panicked or called runtime.Goexit, is rolled back by the deferred function.
 // rollback uses rollbackContext, without ctx's cancellation, so a canceled ctx
 // still rolls back, and bounded, so a dead connection cannot hang it.
@@ -503,12 +516,12 @@ func waitRetry(ctx, tctx context.Context, d time.Duration) bool {
 // A savepoint whose rollback failed breaks the transaction (txFrame.broken):
 // fn's nil then rolls it back, with an error that wraps the rollback's.
 //
-// deadline, Tx's, ends the transaction as ctx's would, even when a TxAround
+// c.deadline, Tx's, ends the transaction as ctx's would, even when a TxAround
 // hook passed on a context without it: past it, nothing commits.
 //
 // wrote, nil on a DB without a router, is the flag the transaction's
-// statements set on a successful write. sh, nil on a DB without a router, is
-// the shard whose primary the transaction runs on.
+// statements set on a successful write. c.sh, nil on a DB without a router,
+// is the shard whose primary the transaction runs on.
 //
 // fn gets ctx, marked as the transaction's; the mark ends when transaction
 // returns, after the commit or the rollback.
@@ -521,41 +534,41 @@ func waitRetry(ctx, tctx context.Context, d time.Duration) bool {
 // functions of an attempt that rolled back, and, once COMMIT has
 // succeeded, those a rolled back savepoint made due, then the AfterCommit
 // functions. A panic or Goexit in fn appends none.
-func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) error, o txOptions, deadline time.Time, cause error, info *TxInfo, wrote, lost *atomic.Bool, sh *shardConn, after *[]func(context.Context)) (committed bool, _ error) {
+func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) error, c txCall, wrote, lost *atomic.Bool, after *[]func(context.Context)) (committed bool, _ error) {
 	primary := db.Ex
 	var txShard *shardConn // its statements check their shard against it
-	if sh != nil {
-		primary = sh.Primary // a transaction runs on the primary
+	if c.sh != nil {
+		primary = c.sh.Primary // a transaction runs on the primary
 		if db.Rt.One == nil {
-			txShard = sh
+			txShard = c.sh
 		}
 	}
 	stop := watchHeld(db, "transaction", nil)
-	ex, ctl, err := primary.Begin(ctx, sql.TxOptions{Isolation: o.Isolation, ReadOnly: o.ReadOnly})
+	ex, ctl, err := primary.Begin(ctx, sql.TxOptions{Isolation: c.o.Isolation, ReadOnly: c.o.ReadOnly})
 	stop()
 	if err != nil {
-		endTx(info, TxError)
+		endTx(c.info, TxError)
 		markLost(lost, err) // before any statement: nothing to roll back
 		return false, endedErr(ctx, "transaction", fmt.Errorf("velox: begin: %w", err))
 	}
 	fctx := ctx // the context fn gets is built on it
-	if o.CancelOnEnd {
+	if c.o.CancelOnEnd {
 		// Deferred before the rollback's defer below, so it runs after it.
 		var cancel context.CancelCauseFunc
 		fctx, cancel = context.WithCancelCause(ctx)
 		defer cancel(ErrTxEnded)
 	}
-	f := newTxFrame(fctx, DB{D: db.D, Ex: ex, Rt: db.Rt, Cfg: db.Cfg, InTx: true, txDeadline: deadline, txCause: cause, tx: info, txWrote: wrote, txLost: lost, txShard: txShard, bypass: db.bypass, rec: db.rec}, nil)
-	defer releaseConn(db, holdConn(o.caller, db, f)) // deferred first, so it runs last: after the rollback
-	defer f.ended.Store(true)                        // before the note, and after the rollback
+	f := newTxFrame(fctx, DB{D: db.D, Ex: ex, Rt: db.Rt, Cfg: db.Cfg, InTx: true, txDeadline: c.deadline, txCause: c.cause, tx: c.info, txWrote: wrote, txLost: lost, txShard: txShard, bypass: db.bypass, rec: db.rec}, nil)
+	defer releaseConn(db, holdConn(c.o.caller, db, f)) // deferred first, so it runs last: after the rollback
+	defer f.ended.Store(true)                          // before the note, and after the rollback
 	// Its entities read on it while it is live, then on db (Source).
 	defer txSource(&f.db, db.src).end()
 	f.origin = db.src
-	f.cancelEnd = o.CancelOnEnd
+	f.cancelEnd = c.o.CancelOnEnd
 	finished, committedOK := false, false
 	defer func() {
 		if !finished {
-			endTx(info, TxRollback)
+			endTx(c.info, TxRollback)
 			_ = db.rollback(ctx, ctl)
 		}
 		if !committedOK {
@@ -573,10 +586,10 @@ func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) err
 	}
 	if err != nil {
 		finished = true
-		return false, db.abort(ctx, ctl, info, deadline, cause, err)
+		return false, db.abort(ctx, ctl, c.info, c.deadline, c.cause, err)
 	}
 	finished = true
-	if sent, err := db.commit(ctx, ctl, f, info, deadline, cause); err != nil {
+	if sent, err := db.commit(ctx, ctl, f, c.info, c.deadline, c.cause); err != nil {
 		return sent, err
 	}
 	committedOK = true
@@ -695,6 +708,7 @@ func (db *DB) savepoint(ctx context.Context, fn func(context.Context, *DB) error
 	finished := false
 	defer func() {
 		if !finished {
+			db.batch.truncate(mark)
 			db.batch.restore(poison)
 			db.txRoot.unkeep(kmark)
 			db.txRoot.unqueue(amark)
@@ -760,8 +774,10 @@ func (db *DB) breakOn(err error) {
 // statement after an fn that swallowed err would commit on its own. On MySQL a
 // deadlock (1213) always does that, and a lock wait timeout (1205) under
 // innodb_rollback_on_timeout. On SQLite an interrupt, a conflict clause of
-// ROLLBACK and some errors do, which only asking can tell. PostgreSQL keeps the
-// transaction, aborted, and refuses its COMMIT itself.
+// ROLLBACK and some errors do, which only asking can tell. A foreign key
+// violation never does: SQLite applies no conflict clause to foreign keys,
+// so it is not asked. PostgreSQL keeps the transaction, aborted, and refuses
+// its COMMIT itself.
 func (db *DB) noteServerRollback(ctx context.Context, err error) {
 	if db.txRoot.broken != nil {
 		return
@@ -772,6 +788,9 @@ func (db *DB) noteServerRollback(ctx context.Context, err error) {
 		n, _, ok := dberr.MySQLError(err)
 		gone = ok && (n == 1213 || n == 1205 && db.rollsBackOnTimeout(ctx))
 	case SQLite:
+		if ce := dberr.Constraint("", err); ce != nil && ce.Kind == ConstraintForeignKey {
+			return
+		}
 		gone = db.sqliteRolledBack(ctx)
 	}
 	if gone {
@@ -798,7 +817,11 @@ func (db *DB) sqliteRolledBack(ctx context.Context) bool {
 // rollsBackOnTimeout asks the server, on the transaction's connection, whether
 // a lock wait timeout rolls the transaction back. No answer counts as yes: a
 // transaction wrongly refused fails, and one wrongly trusted loses its writes.
+// A no is kept for the rest of the transaction (txFrame.timeoutKeeps).
 func (db *DB) rollsBackOnTimeout(ctx context.Context) bool {
+	if db.txRoot.timeoutKeeps {
+		return false
+	}
 	qctx, cancel := db.rollbackContext(ctx, db.txDeadline)
 	defer cancel()
 	r, err := db.Ex.Query(qctx, "SELECT @@innodb_rollback_on_timeout", nil)
@@ -810,6 +833,7 @@ func (db *DB) rollsBackOnTimeout(ctx context.Context) bool {
 	if !r.Next() || r.Scan(&on) != nil {
 		return true
 	}
+	db.txRoot.timeoutKeeps = on == 0
 	return on != 0
 }
 
@@ -897,6 +921,12 @@ type txFrame struct {
 	// cancelEnd is, on the root, TxCancelOnEnd: its savepoints cancel their
 	// fn's context when they return.
 	cancelEnd bool
+	// timeoutKeeps is set, on the root, once MySQL said a lock wait timeout
+	// keeps the transaction (innodb_rollback_on_timeout off): later timeouts
+	// in it do not ask again. The variable is global and not dynamic, and a
+	// transaction stays on one connection, so the answer holds while it
+	// lasts. Another transaction may reach another server, and asks again.
+	timeoutKeeps bool
 	// kept is, on the root, the rows Recorders kept in the transaction, in
 	// order: a savepoint that rolls back drops those after its mark, and a
 	// transaction that does not commit drops them all (unkeep).

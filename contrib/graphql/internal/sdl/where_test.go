@@ -283,8 +283,12 @@ func TestWhereCarriesNoDirectives(t *testing.T) {
 		}
 	}
 	for _, c := range [][3]string{{"User", "salary", "@admin"}, {"User", "posts", "@admin"}, {"Post", "authorID", "@audit"}} {
-		if d := dirsOf(s, c[0], c[1]); !slices.Equal(d, []string{c[2]}) {
-			t.Errorf("%s.%s: %v, want [%s]", c[0], c[1], d, c[2])
+		want := []string{c[2]}
+		if c[1] == "posts" {
+			want = []string{"@goField", c[2]} // the edge's batched
+		}
+		if d := dirsOf(s, c[0], c[1]); !slices.Equal(d, want) {
+			t.Errorf("%s.%s: %v, want %v", c[0], c[1], d, want)
 		}
 	}
 }

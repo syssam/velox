@@ -517,7 +517,7 @@ func TestOldVeloxAPI(t *testing.T) {
 		"enum CustomerOrderField {\n  NAME\n  TIER\n  VIP\n  JOINED_AT\n}",
 		"enum SalesOrderOrderField {\n  ORGANIZATION_ID\n  CUSTOMER_ID\n  IMAGE_URL\n  REFERRER_ID\n  STATUS\n  NOTE\n}",
 		"  customers(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: CustomerOrder, where: CustomerWhereInput): CustomerConnection!\n",
-		"  workspaces: [Workspace!]!\n", "  note: String\n", "  customer: Customer!\n",
+		"  workspaces: [Workspace!]!\n", "  note: String\n", "  customer: Customer! @goField(batched: true)\n",
 		"  edges: [SalesOrderEdge!]\n", "  node: SalesOrder\n",
 		"  settings: Settings\n", "  assignees: [Assignee!]!\n",
 	} {

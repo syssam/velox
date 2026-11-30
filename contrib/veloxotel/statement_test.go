@@ -49,7 +49,7 @@ func traced(t *testing.T, f *fakeDB, cfg veloxotel.Config, opts ...velox.Option)
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exp))
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
 	cfg.TracerProvider = tp
-	return openLifted(velox.Postgres, f.open(), append(opts, veloxotel.Options(cfg)...)...), exp, tp
+	return openLifted(velox.Postgres, f.open(), append(opts, veloxotel.Option(cfg))...), exp, tp
 }
 
 // tracedPolicied is traced under the entities' policies.
@@ -59,7 +59,7 @@ func tracedPolicied(t *testing.T, f *fakeDB, cfg veloxotel.Config) (*velox.DB, *
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exp))
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
 	cfg.TracerProvider = tp
-	return velox.Open(velox.Postgres, f.open(), veloxotel.Options(cfg)...), exp
+	return velox.Open(velox.Postgres, f.open(), veloxotel.Option(cfg)), exp
 }
 
 func attrs(s tracetest.SpanStub) map[attribute.Key]attribute.Value {
@@ -564,8 +564,8 @@ func shardedTraced(t *testing.T, shards map[string]*fakeDB) (*velox.DB, *tracete
 	for name, f := range shards {
 		m[name] = velox.Shard{Primary: velox.SQLConn(f.open())}
 	}
-	opts := append(veloxotel.Options(veloxotel.Config{TracerProvider: tp, MeterProvider: mp}),
-		velox.WithShardFor(shardOf))
+	opts := []velox.Option{veloxotel.Option(veloxotel.Config{TracerProvider: tp, MeterProvider: mp}),
+		velox.WithShardFor(shardOf)}
 	return openShardsLifted(velox.Postgres, m, opts...), exp, r
 }
 
@@ -687,7 +687,7 @@ func TestRouteShardAtStart(t *testing.T) {
 	db := openShardsLifted(velox.Postgres, map[string]velox.Shard{
 		"a": {Primary: velox.SQLConn(a1.open())},
 		"b": {Primary: velox.SQLConn(b1.open())},
-	}, append(veloxotel.Options(veloxotel.Config{TracerProvider: tp}), velox.WithShardFor(shardOf))...)
+	}, veloxotel.Option(veloxotel.Config{TracerProvider: tp}), velox.WithShardFor(shardOf))
 	for _, n := range []int64{2, 1} {
 		if _, err := db.Query[testmodel.Invoice]().Limit(1).All(inOrg(n)); err != nil {
 			t.Fatal(err)
@@ -804,7 +804,7 @@ func observed(t *testing.T, p *fakeDB, cfg veloxotel.Config, opts ...velox.Optio
 		_ = mp.Shutdown(context.Background())
 	})
 	cfg.TracerProvider, cfg.MeterProvider = tp, mp
-	return openLifted(velox.Postgres, p.open(), append(opts, veloxotel.Options(cfg)...)...), sp, exp, r
+	return openLifted(velox.Postgres, p.open(), append(opts, veloxotel.Option(cfg))...), sp, exp, r
 }
 
 // durationPoint returns the one db.client.operation.duration point r holds.

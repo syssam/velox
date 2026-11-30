@@ -256,7 +256,7 @@ func TestPluginThroughVeloxGen(t *testing.T) {
 	}
 	dir, run := app(t, map[string]string{"schema/schema.go": e2eSchema})
 
-	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql", "./schema"); err != nil || !strings.Contains(out, "gen/velox.graphql\n") {
+	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql:gqlgenx=linked", "./schema"); err != nil || !strings.Contains(out, "gen/velox.graphql\n") {
 		t.Fatalf("generate: %v\n%s", err, out)
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "gen", "velox.graphql"))
@@ -279,8 +279,8 @@ func TestPluginThroughVeloxGen(t *testing.T) {
 		"  quota: Uint64!\n",
 		"  seenAt: Time\n",
 		"  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: PostOrder, where: PostWhereInput): PostConnection!\n",
-		"  groups: [Group!]!\n",
-		"  author: Account\n",
+		"  groups: [Group!]! @goField(batched: true)\n",
+		"  author: Account @goField(batched: true)\n",
 		"enum UserRole {\n  ADMIN\n  REVIEWING\n}\n",
 		"  accounts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: AccountOrder, where: AccountWhereInput): AccountConnection!\n",
 		"  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: PostOrder, where: PostWhereInput): PostConnection!\n",
@@ -313,7 +313,7 @@ func TestPluginThroughVeloxGen(t *testing.T) {
 		}
 	}
 
-	if out, err := run("tool", "velox-gen", "-check", "-out", "gen", "-plugin", "velox-graphql", "./schema"); err != nil || out != "" {
+	if out, err := run("tool", "velox-gen", "-check", "-out", "gen", "-plugin", "velox-graphql:gqlgenx=linked", "./schema"); err != nil || out != "" {
 		t.Errorf("-check: %v\n%s", err, out)
 	}
 }
@@ -419,7 +419,7 @@ func TestGoCompiles(t *testing.T) {
 		t.Skip("builds a module")
 	}
 	dir, run := app(t, map[string]string{"schema/schema.go": e2eSchema, "schema/event.go": e2eEvent, "levels/levels.go": e2eLevels, "ids/ids.go": e2eIDs})
-	out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql", "./schema")
+	out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql:gqlgenx=linked", "./schema")
 	if err != nil {
 		t.Fatalf("generate: %v\n%s", err, out)
 	}
@@ -473,7 +473,7 @@ func TestGoCompiles(t *testing.T) {
 	if out, err := run("vet", "./gen"); err != nil {
 		t.Fatalf("go vet: %v\n%s", err, out)
 	}
-	if out, err := run("tool", "velox-gen", "-check", "-out", "gen", "-plugin", "velox-graphql", "./schema"); err != nil || out != "" {
+	if out, err := run("tool", "velox-gen", "-check", "-out", "gen", "-plugin", "velox-graphql:gqlgenx=linked", "./schema"); err != nil || out != "" {
 		t.Errorf("-check: %v\n%s", err, out)
 	}
 }
@@ -1586,7 +1586,7 @@ func TestWhereRun(t *testing.T) {
 		t.Skip("builds a module")
 	}
 	_, run := app(t, map[string]string{"schema/schema.go": e2eSchema, "schema/event.go": e2eEvent, "levels/levels.go": e2eLevels, "ids/ids.go": e2eIDs, "schema/scope.go": e2eScope, "where_test.go": e2eWhere})
-	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql", "./schema"); err != nil {
+	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql:gqlgenx=linked", "./schema"); err != nil {
 		t.Fatalf("generate: %v\n%s", err, out)
 	}
 	if out, err := run("mod", "tidy", "-e"); err != nil {
@@ -1613,7 +1613,7 @@ func TestConnectionsRun(t *testing.T) {
 		t.Skip("builds a module")
 	}
 	_, run := app(t, map[string]string{"schema/schema.go": e2eSchema, "schema/scope.go": e2eScope, "app_test.go": e2eRun})
-	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql", "./schema"); err != nil {
+	if out, err := run("tool", "velox-gen", "-out", "gen", "-plugin", "velox-graphql:gqlgenx=linked", "./schema"); err != nil {
 		t.Fatalf("generate: %v\n%s", err, out)
 	}
 	if out, err := run("mod", "tidy", "-e"); err != nil {

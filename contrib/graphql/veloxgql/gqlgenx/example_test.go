@@ -41,15 +41,17 @@ func ExampleUnmarshalInt64ID() {
 }
 
 const exampleSDL = `
+directive @goField(batched: Boolean) on FIELD_DEFINITION
 type Query { users(first: Int): UserConnection! }
 type UserConnection { edges: [UserEdge!]!, pageInfo: PageInfo! }
 type UserEdge { node: User!, cursor: String! }
 type PageInfo { hasNextPage: Boolean! }
-type User { id: ID!, name: String!, friends(first: Int): UserConnection! }
+type User { id: ID!, name: String!, friends(first: Int): UserConnection! @goField(batched: true) }
 `
 
 // Cost prices a request before it runs: each field is 1, and a connection
-// multiplies what it selects by its page size.
+// multiplies what it selects by its page size. friends, an edge
+// velox-graphql generated, adds one statement of 100 for its level.
 func ExampleCost() {
 	schema := gqlparser.MustLoadSchema(&ast.Source{Input: exampleSDL})
 	doc, errs := gqlparser.LoadQueryWithRules(schema, `{ users(first: 10) { edges { node { name friends(first: 5) { edges { node { name } } } } } } }`, nil)

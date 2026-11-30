@@ -62,12 +62,12 @@ type Target struct {
 	Port      int    // server.port, set only with Address
 }
 
-// Options returns the velox options that trace and measure every statement
-// and transaction: velox.WithCallers unless OmitCallers is set,
-// velox.WithAround, velox.WithTxAround, and velox.WithSQLComment when App is
-// set. Place them after an Around hook of your own that retries, to get one
-// span per attempt.
-func Options(cfg Config) []velox.Option {
+// Option returns the velox option that traces and measures every statement
+// and transaction. It is velox.Options of velox.WithCallers unless
+// OmitCallers is set, velox.WithAround, velox.WithTxAround, and
+// velox.WithSQLComment when App is set. Place it after an Around hook of your
+// own that retries, to get one span per attempt.
+func Option(cfg Config) velox.Option {
 	a := newAdapter(cfg)
 	opts := make([]velox.Option, 0, 4)
 	if !cfg.OmitCallers {
@@ -77,7 +77,7 @@ func Options(cfg Config) []velox.Option {
 	if cfg.App != "" {
 		opts = append(opts, velox.WithSQLComment(cfg.App, cfg.CommentTags...))
 	}
-	return opts
+	return velox.Options(opts...)
 }
 
 // adapter turns velox's statements and transactions into spans and metric

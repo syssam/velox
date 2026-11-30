@@ -20,7 +20,7 @@ scalar Uint64
 """An opaque cursor for paging through a connection."""
 scalar Cursor
 
-directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
+directive @goField(forceResolver: Boolean, name: String, omittable: Boolean, type: String, maxList: Int, batched: Boolean) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
 
 directive @goModel(model: String, models: [String!], forceGenerate: Boolean) on OBJECT | INPUT_OBJECT | SCALAR | ENUM | INTERFACE | UNION
 
@@ -62,8 +62,8 @@ type Category {
   id: ID!
   title: String!
   """The subcategories."""
-  children(after: Cursor, first: Int, before: Cursor, last: Int, where: CategoryWhereInput): CategoryConnection!
-  parent: Category
+  children(after: Cursor, first: Int, before: Cursor, last: Int, where: CategoryWhereInput): CategoryConnection! @goField(batched: true)
+  parent: Category @goField(batched: true)
 }
 
 """A connection to a list of Category."""
@@ -132,7 +132,7 @@ type Group {
   name: String!
   """Who can see the group; a String, as its enum is skipped."""
   visibility: String!
-  users(after: Cursor, first: Int, before: Cursor, last: Int, where: AccountWhereInput): AccountConnection!
+  users(after: Cursor, first: Int, before: Cursor, last: Int, where: AccountWhereInput): AccountConnection! @goField(batched: true)
 }
 
 """A connection to a list of Group."""
@@ -174,8 +174,8 @@ type Like {
   postID: ID!
   weight: Int!
   createdAt: Time!
-  user: Account
-  post: Post
+  user: Account @goField(batched: true)
+  post: Post @goField(batched: true)
 }
 
 """A connection to a list of Like."""
@@ -221,11 +221,11 @@ type Post {
   """Who last edited the post; the update default fills it."""
   editedBy: String!
   """The user who wrote the post."""
-  writer: Account @goField(name: "Author")
-  likes: [Like!]!
+  writer: Account @goField(name: "Author", batched: true)
+  likes: [Like!]! @goField(batched: true)
   """Posts this post links to; a join of Post to itself."""
-  related(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection!
-  relatedBy(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection!
+  related(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
+  relatedBy(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
 }
 
 enum PostStatus {
@@ -386,9 +386,9 @@ type Account {
   active: Boolean!
   settings: JSON @goField(name: "SettingsGQL")
   """The posts the user wrote."""
-  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @cost(meta: {cached: true, ttl: null}, tags: ["list", "paged"], weight: 2.5)
-  memberships: [Group!]! @goField(name: "Groups")
-  likes(after: Cursor, first: Int, before: Cursor, last: Int): LikeConnection!
+  posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true) @cost(meta: {cached: true, ttl: null}, tags: ["list", "paged"], weight: 2.5)
+  memberships: [Group!]! @goField(name: "Groups", batched: true)
+  likes(after: Cursor, first: Int, before: Cursor, last: Int): LikeConnection! @goField(batched: true)
 }
 
 enum UserRole {

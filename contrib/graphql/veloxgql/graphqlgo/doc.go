@@ -76,5 +76,7 @@
 // ones it declares with ScalarsOnly: graphql-go's NewSchema refuses a binding
 // of a scalar the schema does not declare.
 //
-// Nothing in the package runs at program start.
+// At program start the package only registers its selection source with
+// veloxgql, so that generated code served by graphql-go finds the field it
+// resolves. It opens nothing and starts no goroutine.
 package graphqlgo

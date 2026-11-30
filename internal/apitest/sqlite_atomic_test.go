@@ -179,6 +179,45 @@ func TestSQLiteFailureKeepsTheTransaction(t *testing.T) {
 	}
 }
 
+// TestSQLiteForeignKeyFailureIsNotProbed: SQLite applies no conflict clause
+// to a foreign key, so a violation, even of an INSERT OR ROLLBACK, keeps the
+// transaction, and velox sends no probe after one. The fake gets a real
+// violation from SQLite.
+func TestSQLiteForeignKeyFailureIsNotProbed(t *testing.T) {
+	db := sqliteTable(t)
+	for _, q := range []string{"CREATE TABLE p (id integer PRIMARY KEY)", "CREATE TABLE c (id integer PRIMARY KEY, p integer REFERENCES p (id))"} {
+		if _, err := db.Exec(ctx, "test", q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var fk error
+	err := db.Tx(ctx, func(ctx context.Context, tx *velox.DB) error {
+		if err := insertT(ctx, tx, "1"); err != nil {
+			return err
+		}
+		_, fk = tx.Exec(ctx, "test", "INSERT OR ROLLBACK INTO c (id, p) VALUES (1, 9)")
+		return insertT(ctx, tx, "2")
+	})
+	if fk == nil || err != nil {
+		t.Fatalf("the violation %v; Tx %v", fk, err)
+	}
+	if n := tableRows(t, db); n != 2 {
+		t.Errorf("%d rows, want 2: a foreign key violation keeps the transaction", n)
+	}
+	_, raw := velox.Pool(db).Exec("INSERT INTO c (id, p) VALUES (1, 9)")
+	if raw == nil {
+		t.Fatal("no violation outside the transaction")
+	}
+	e := &fakeconn.Exec{Errs: []error{raw}}
+	err = openFake(velox.SQLite, e).Tx(ctx, func(ctx context.Context, tx *velox.DB) error {
+		_, _ = tx.Exec(ctx, "test", "INSERT INTO c (id, p) VALUES (1, 9)")
+		return nil
+	})
+	if want := []string{"BEGIN", "INSERT INTO c (id, p) VALUES (1, 9)", "COMMIT"}; err != nil || !slices.Equal(e.Log, want) {
+		t.Errorf("Tx %v; sent %q, want %q", err, e.Log, want)
+	}
+}
+
 // TestSQLiteProbe: what a failed statement's probe says, on a fake. "Within a
 // transaction" is alive, a transaction already ended needs no mark, and anything
 // else counts as gone: a transaction wrongly refused fails, and one wrongly

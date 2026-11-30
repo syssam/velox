@@ -245,7 +245,8 @@ func (q RawQuery[E]) One[_ Lazy[E]](ctx context.Context) (*E, error) {
 }
 
 // Iter runs the query and yields one row at a time; only the current row is
-// held in memory. As with Query.Iter, the loop body runs inside the Around
+// held in memory. Each row is a copy made for its iteration: take its address
+// for a *E. As with Query.Iter, the loop body runs inside the Around
 // hooks and under the statement's deadline, and on a pool of one connection a
 // statement in the body fails, as Query.Iter says.
 func (q RawQuery[E]) Iter[_ Lazy[E]](ctx context.Context) iter.Seq2[E, error] {

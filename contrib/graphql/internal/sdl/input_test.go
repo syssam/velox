@@ -516,7 +516,7 @@ func TestInputsCarryNoDirectives(t *testing.T) {
 		{"User", "name", []string{"@admin"}},
 		{"User", "title", []string{"@audit"}},
 		{"User", "bestID", []string{"@deprecated"}},
-		{"User", "best", []string{"@admin", "@audit"}},
+		{"User", "best", []string{"@goField", "@admin", "@audit"}},
 	} {
 		if got := dirsOf(s, c.typ, c.field); !slices.Equal(got, c.want) {
 			t.Errorf("%s.%s: %v, want %v\n%s", c.typ, c.field, got, c.want, sdl)
@@ -529,7 +529,7 @@ func TestInputsCarryNoDirectives(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(sdl, "  best: User @admin @audit(level: 2)\n") {
+	if !strings.Contains(sdl, "  best: User @goField(batched: true) @admin @audit(level: 2)\n") {
 		t.Errorf("the arguments are lost:\n%s", sdl)
 	}
 }

@@ -158,6 +158,8 @@ var personMeta velox.MetaOnce[person]
 
 func (*person) VeloxMeta() *velox.Meta[person] { return personMeta.Load(personDescriptor) }
 
+func (*person) VeloxKey(int64) {}
+
 func personDescriptor() velox.Descriptor[person] {
 	return velox.Descriptor[person]{
 		Table:      "persons",

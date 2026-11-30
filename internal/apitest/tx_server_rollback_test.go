@@ -98,6 +98,36 @@ func TestMySQLLockTimeout(t *testing.T) {
 	}
 }
 
+// TestMySQLLockTimeoutAskedOncePerTransaction: a server that said a lock
+// wait timeout keeps the transaction is not asked again in it. The variable
+// is global and not dynamic. The next transaction asks again, as it may run
+// on another server.
+func TestMySQLLockTimeoutAskedOncePerTransaction(t *testing.T) {
+	timeout := &mysql.MySQLError{Number: 1205, Message: "Lock wait timeout exceeded"}
+	e := &fakeconn.Exec{Rows: [][]any{{int64(0)}}}
+	db := openFake(velox.MySQL, e)
+	for range 2 {
+		e.Errs = []error{timeout, nil, timeout} // a statement, the question, a statement
+		err := db.Tx(ctx, func(ctx context.Context, tx *velox.DB) error {
+			_, _ = tx.Exec(ctx, "test", "UPDATE t SET a = 1")
+			_, _ = tx.Exec(ctx, "test", "UPDATE t SET a = 2")
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	asked := 0
+	for _, q := range e.Log {
+		if q == rollbackOnTimeout {
+			asked++
+		}
+	}
+	if asked != 2 {
+		t.Errorf("asked %d times in 2 transactions of 2 timeouts each, want once each: %q", asked, e.Log)
+	}
+}
+
 // TestOtherDatabasesKeepTheirTransaction: PostgreSQL aborts a transaction and
 // refuses its COMMIT itself, and an error of another number leaves MySQL's.
 func TestOtherDatabasesKeepTheirTransaction(t *testing.T) {

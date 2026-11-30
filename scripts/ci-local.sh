@@ -267,6 +267,9 @@ lane_graphql() (
   export GOMAXPROCS=4 # CI's 4 workers, as the fuzz lane's
   go test -run XXX -fuzz '^FuzzCost$' -fuzztime 10s ./veloxgql/internal/cost
   go test -run XXX -fuzz '^FuzzMsgpackCursor$' -fuzztime 10s ./veloxgql/internal/gqlcore
+  go test -run XXX -fuzz '^FuzzDecodeCursor$' -fuzztime 10s ./veloxgql
+  go test -run XXX -fuzz '^FuzzRequestCheck$' -fuzztime 10s ./veloxgql/gqlgenx/internal/request
+  go test -run XXX -fuzz '^FuzzWSFrames$' -fuzztime 10s ./veloxgql/gqlgenx
 )
 
 # examples/graphql: its generated files, with the plugin, its tests, and

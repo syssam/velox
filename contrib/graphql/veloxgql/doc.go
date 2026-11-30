@@ -208,7 +208,10 @@
 // its children's cost times its multiplier, which is first or last for a
 // connection's edges and MaxList for another list of objects. On top of that, with no multiplier, a field that runs a statement
 // adds 100, so first: 0 and aliases count, and an input object adds its size at
-// each use. A where predicate no index serves adds 2000 at each use: a
+// each use. An edge velox-graphql generated (@goField(batched: true) in its
+// SDL) adds its 100 once for its level, as a batch reads it for every row;
+// a field of an object type the application resolves adds 100 for each row
+// of its parent, and every statement below it counts for each value it returns. A where predicate no index serves adds 2000 at each use: a
 // <field>Contains, <field>HasPrefix, <field>HasSuffix, <field>EqualFold or
 // <field>ContainsFold, which reads the whole table, and a has<Edge>With, whose subquery runs for each row. Every alias and every branch of a fragment counts, except a
 // selection that @skip(if: true) or @include(if: false) leaves out, which
@@ -220,7 +223,8 @@
 // request over either with ErrTooCostly (CodeTooCostly, COST_LIMIT_EXCEEDED),
 // before any resolver, so before any statement. The default MaxCost, 150000,
 // lets two levels of full connection pages through (about 20000) and not
-// three, and at most 1500 statements. A list edge costs MaxList for each parent:
+// three, and at most 1500 statements, an application's resolver counted once
+// for each row it runs on. A list edge costs MaxList for each parent:
 // under the defaults, a: likes { id } b: likes { id } under posts(first: 100) cost
 // 200602 and are refused; raise MaxCost, or lower MaxList, to let them through.
 //

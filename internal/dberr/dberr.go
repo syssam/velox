@@ -349,8 +349,10 @@ func DriverCode(err error) (string, bool) {
 	return "", false
 }
 
-// Retryable reports a serialization failure or a deadlock, after which
-// running the transaction again can succeed.
+// Retryable reports an error after which running the transaction again can
+// succeed: a serialization failure or a deadlock, MySQL's lock wait timeout
+// (1205), or SQLite's SQLITE_BUSY or SQLITE_LOCKED, extended codes
+// included.
 func Retryable(err error) bool {
 	if pg, ok := PgErrorOf(err); ok {
 		return pg.Code == "40001" || pg.Code == "40P01"
@@ -379,8 +381,9 @@ func Retryable(err error) bool {
 //     unless innodb_rollback_on_timeout, and 1180, an engine's error during
 //     COMMIT, does not say what was kept: both are unknown.
 //   - SQLite: SQLITE_BUSY and SQLITE_LOCKED, after which COMMIT has not
-//     happened and both drivers roll back, and a constraint (a deferred
-//     foreign key, 787). Other errors, such as an I/O error, are unknown.
+//     happened and both drivers roll back, and any SQLITE_CONSTRAINT code,
+//     such as a deferred foreign key's (787). Other errors, such as an I/O
+//     error, are unknown.
 //
 // A violated constraint that Constraint reads is a rollback on every
 // dialect.

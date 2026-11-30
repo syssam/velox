@@ -3,7 +3,7 @@
 type APIKey implements Node {
   id: ID!
   name: String!
-  devices(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: DeviceOrder, where: DeviceWhereInput): DeviceConnection!
+  devices(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: DeviceOrder, where: DeviceWhereInput): DeviceConnection! @goField(batched: true)
 }
 
 """A connection to a list of APIKey."""

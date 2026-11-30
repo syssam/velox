@@ -14,21 +14,21 @@
 //
 // # Use
 //
-// Options returns the velox options that trace every statement. Give them to
+// Option returns the velox option that traces every statement. Give it to
 // velox.Open after any of the application's own:
 //
-//	db := veloxpgx.Open(pool, veloxotel.Options(veloxotel.Config{
+//	db := veloxpgx.Open(pool, veloxotel.Option(veloxotel.Config{
 //		TracerProvider: tp,        // default otel.GetTracerProvider()
 //		MeterProvider:  mp,        // default otel.GetMeterProvider()
 //		App:            "billing", // enables the SQL comment
 //		CommentTags:    []string{"route"},
-//	})...)
+//	}))
 //
-// They are velox.WithCallers (unless Config.OmitCallers is set),
+// It is velox.Options of velox.WithCallers (unless Config.OmitCallers is set),
 // velox.WithAround with a hook that makes one span per statement,
 // velox.WithTxAround with a hook that makes one span per transaction, and
 // velox.WithSQLComment when Config.App is set. An application that wants
-// velox.WithCallerSkip passes it itself after Options; it turns call sites on.
+// velox.WithCallerSkip passes it itself after Option; it turns call sites on.
 //
 // The names follow OpenTelemetry's semantic conventions v1.43.0. The tracer's
 // and meter's instrumentation scope is the module's path, with the release's
@@ -155,7 +155,8 @@
 //
 // A statement's duration is the database's time: with Iter it leaves out the
 // loop body (velox.Result.LoopBody), which the span covers, also when the
-// loop breaks early.
+// loop breaks early. A statement that panics is recorded with error.type
+// _OTHER, and the panic goes on.
 //
 // Metric attributes are bounded. A statement has the database system,
 // operation, table and summary (none for raw SQL), entity, the server
@@ -168,12 +169,13 @@
 //
 // # Retrying hooks
 //
-// An Around hook of the application's own that retries goes before Options,
+// An Around hook of the application's own that retries goes before Option,
 // as velox.WithAround makes the first one given the outermost:
 //
-//	opts := []velox.Option{velox.WithAround(retryOnDeadlock)} // the outer one
-//	opts = append(opts, veloxotel.Options(cfg)...)            // inside it
-//	db := veloxpgx.Open(pool, opts...)
+//	db := veloxpgx.Open(pool,
+//		velox.WithAround(retryOnDeadlock), // the outer one
+//		veloxotel.Option(cfg),             // inside it
+//	)
 //
 // The adapter is then inside it and makes one span and one duration point per
 // attempt. Given outside a retrying hook, it sees the whole retry as one

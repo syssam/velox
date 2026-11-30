@@ -1334,7 +1334,11 @@ db.Update[veloxgen.Post]().Set(veloxgen.Posts.Tags.Add(1, 2)).Where(veloxgen.Pos
 
 `Add`, `Remove` and `Clear` are written after the row, in one transaction
 ([ADR 0044](decisions/0044-edge-setters.md)). `Set(key)` sets an edge whose
-key is a column of the owner's own row. You can also insert
+key is a column of the owner's own row. The keys are of the target's key
+type, which Go infers as it does for `IDs`: a `[]int64` of keys is given as
+`Posts.Tags.Add(ids...)`, and a slice without `...`, an entity or a key of
+another type does not compile
+([ADR 0188](decisions/0188-edge-setters-take-typed-keys.md)). You can also insert
 and delete the join entity's rows directly, as the
 [relations example](../examples/relations) does.
 
@@ -2845,12 +2849,12 @@ itself depends on no OpenTelemetry package. Pass its options when opening the
 DB:
 
 ```go
-db := velox.Open(velox.SQLite, sqlDB, veloxotel.Options(veloxotel.Config{
+db := velox.Open(velox.SQLite, sqlDB, veloxotel.Option(veloxotel.Config{
 	TracerProvider: tp,
 	MeterProvider:  mp,
 	App:            "billing",         // turns on the SQL comment
 	CommentTags:    []string{"route"}, // velox.WithTags keys it carries
-})...)
+}))
 ```
 
 You get a span per statement (nested under a `velox.tx` span inside a
@@ -2937,8 +2941,9 @@ and loads each edge of a level in one statement, batched by the adapter
 from gqlgen's own context. velox-graphql refuses a `gqlgen.yml` that
 binds nothing to gqlgenx, since the server would not link the adapter and
 each edge would read one row at a time: bind `ID` to `gqlgenx.Int64ID`,
-or import `github.com/syssam/velox/contrib/graphql/veloxgql/gqlgenx`
-blank in the server and give velox-graphql `gqlgenx=blank`. It reads the
+or link `github.com/syssam/velox/contrib/graphql/veloxgql/gqlgenx`
+in the server (a blank import, or a call such as `gqlgenx.Harden`) and give
+velox-graphql `gqlgenx=linked`. It reads the
 first `.gqlgen.yml`, `gqlgen.yml` or `gqlgen.yaml` in the generated
 package's directory or one above it, up to the module's root, and checks
 nothing when there is none or under `engine=graphql-go`.
@@ -3122,7 +3127,7 @@ Each option stands alone, and a value it does not know fails the run.
 | `entities=A+B` | every entity | the SDL of the entities listed alone |
 | `apptypes=A+B` | none | the types and scalars the application declares itself |
 | `only=enums` | everything | the enums alone, for an application with its own SDL |
-| `gqlgenx=` | the gqlgen configuration must bind something from gqlgenx | `blank`: the server imports gqlgenx blank, and nothing is checked |
+| `gqlgenx=` | the gqlgen configuration must bind something from gqlgenx | `linked`: the server links gqlgenx itself, and nothing is checked |
 
 An application that keeps the GraphQL API of velox's predecessor, served by
 graphql-go, gives these together

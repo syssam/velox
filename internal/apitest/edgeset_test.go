@@ -30,6 +30,8 @@ var sUserMeta velox.MetaOnce[sUser]
 
 func (*sUser) VeloxMeta() *velox.Meta[sUser] { return sUserMeta.Load(sUserDescriptor) }
 
+func (*sUser) VeloxKey(int64) {}
+
 // Policy hides the user named "hidden" from Read.
 func (*sUser) Policy() velox.Policy {
 	return velox.Policy{Read: func(context.Context, *velox.DB) (velox.Predicate, error) {
@@ -144,6 +146,8 @@ var sTagMeta velox.MetaOnce[sTag]
 
 func (*sTag) VeloxMeta() *velox.Meta[sTag] { return sTagMeta.Load(sTagDescriptor) }
 
+func (*sTag) VeloxKey(int64) {}
+
 func (*sTag) Policy() velox.Policy { return sHiddenPolicy(false) }
 
 func sTagDescriptor() velox.Descriptor[sTag] {
@@ -198,6 +202,8 @@ var sCommentMeta velox.MetaOnce[sComment]
 
 func (*sComment) VeloxMeta() *velox.Meta[sComment] { return sCommentMeta.Load(sCommentDescriptor) }
 
+func (*sComment) VeloxKey(int64) {}
+
 func (*sComment) Policy() velox.Policy { return sHiddenPolicy(true) }
 
 func sCommentDescriptor() velox.Descriptor[sComment] {
@@ -230,6 +236,8 @@ type sCover struct {
 var sCoverMeta velox.MetaOnce[sCover]
 
 func (*sCover) VeloxMeta() *velox.Meta[sCover] { return sCoverMeta.Load(sCoverDescriptor) }
+
+func (*sCover) VeloxKey(int64) {}
 
 func (*sCover) Policy() velox.Policy { return sHiddenPolicy(true) }
 
@@ -264,6 +272,8 @@ type sSpine struct {
 var sSpineMeta velox.MetaOnce[sSpine]
 
 func (*sSpine) VeloxMeta() *velox.Meta[sSpine] { return sSpineMeta.Load(sSpineDescriptor) }
+
+func (*sSpine) VeloxKey(int64) {}
 
 func sSpineDescriptor() velox.Descriptor[sSpine] {
 	return velox.Descriptor[sSpine]{
@@ -393,7 +403,7 @@ func TestEdgeSetterThrough(t *testing.T) {
 	exec(t, raw, "INSERT INTO s_tags (id, name) VALUES (1, 'a'), (2, 'b'), (3, 'c')")
 	p := sPost{AuthorID: 1, Title: "p"}
 	two := int64(2)
-	if err := db.Insert(&p).Set(sPosts.Tags.Add(1, &two, int32(2))).Exec(user); err != nil {
+	if err := db.Insert(&p).Set(sPosts.Tags.Add(1, two, 2)).Exec(user); err != nil {
 		t.Fatal(err)
 	}
 	want64(t, "after insert", postTags(t, raw, p.ID), 1, 2)
@@ -645,9 +655,9 @@ func TestEdgeSetterOneChild(t *testing.T) {
 // TestEdgeSetterSetKey: Set of an edge whose key is on the owner's row sets
 // that key once its target is one the caller may read, on insert and on
 // update, for every row the update matches; a hidden or missing target is an
-// *EdgeError of ErrNotFound, and nothing is written. Set of another edge, or
-// of a nil key, fails before anything is sent, and Set with its column's own
-// setter on update assigns the column twice.
+// *EdgeError of ErrNotFound, and nothing is written. Set of another edge
+// fails before anything is sent, and Set with its column's own setter on
+// update assigns the column twice.
 func TestEdgeSetterSetKey(t *testing.T) {
 	db, raw := edgeDB(t)
 	exec(t, raw, "INSERT INTO s_users (id, name) VALUES (1, 'ann'), (2, 'bob'), (3, 'hidden')")
@@ -659,7 +669,7 @@ func TestEdgeSetterSetKey(t *testing.T) {
 		t.Errorf("AuthorID %d, want 2", p.AuthorID)
 	}
 	want64(t, "after insert", int64s(t, raw, "SELECT author_id FROM s_posts"), 2)
-	edgeErr(t, db.Insert(&sPost{Title: "q"}).Set(sPosts.Author.Set(int32(3))).Exec(user), "author", velox.ErrNotFound, int64(3))
+	edgeErr(t, db.Insert(&sPost{Title: "q"}).Set(sPosts.Author.Set(3)).Exec(user), "author", velox.ErrNotFound, int64(3))
 	edgeErr(t, db.Insert(&sPost{Title: "q"}).Set(sPosts.Author.Set(9)).Exec(user), "author", velox.ErrNotFound, int64(9))
 	want64(t, "after the refused inserts", int64s(t, raw, "SELECT COUNT(*) FROM s_posts"), 1)
 
@@ -680,8 +690,6 @@ func TestEdgeSetterSetKey(t *testing.T) {
 	for name, s := range map[string]velox.Setter[sPost]{
 		"a many-to-many edge":                sPosts.Tags.Set(1),
 		"an edge whose key the target holds": sPosts.Cover.Set(1),
-		"a nil key":                          sPosts.Author.Set(nil),
-		"a nil pointer":                      sPosts.Author.Set((*int64)(nil)),
 	} {
 		if err := db.Insert(&sPost{Title: "s"}).Set(s).Exec(user); err == nil {
 			t.Errorf("Set of %s: nil", name)
@@ -730,15 +738,6 @@ func TestEdgeSetterRefused(t *testing.T) {
 		}
 		if _, _, err := db.Insert(&p).Set(s).SQL(user); err == nil {
 			t.Errorf("SQL of %s of a key on the row: nil", name)
-		}
-	}
-	one := int64(1)
-	for name, k := range map[string]any{"nil": nil, "nil pointer": (*int64)(nil), "text": "x"} {
-		if err := db.Insert(&p).Set(sPosts.Tags.Add(one, k)).Exec(user); err == nil {
-			t.Errorf("a %s key: nil", name)
-		}
-		if err := db.Insert(&p).Set(sPosts.Tags.Remove(k)).Exec(user); err == nil {
-			t.Errorf("a %s key to remove: nil", name)
 		}
 	}
 	if err := db.Insert(&p).Set(sPosts.Tags.Add(1)).OnConflict(sPosts.ID).DoNothing().Exec(user); err == nil || !strings.Contains(err.Error(), "upsert") {

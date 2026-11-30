@@ -1,6 +1,8 @@
 package gqlgraph
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -117,6 +119,37 @@ func TestNodePlan(t *testing.T) {
 	}
 	if c := p.statements(velox.Postgres, ps); c[0].sql == a[0].sql || len(p.sql) != 2 {
 		t.Errorf("one statement for two dialects")
+	}
+}
+
+// TestNodePlanFreshList: a list built anew for each call, of the same
+// types, finds the plan of the first, though its backing array is another,
+// past maxPlans lists too.
+func TestNodePlanFreshList(t *testing.T) {
+	plans.mu.Lock()
+	saved, n := plans.m, plans.n
+	plans.m, plans.n = nil, 0
+	plans.mu.Unlock()
+	t.Cleanup(func() {
+		plans.mu.Lock()
+		plans.m, plans.n = saved, n
+		plans.mu.Unlock()
+	})
+	key := []Column{{Name: "id", Index: 0}}
+	types := []*Type{{Name: "A", Key: key}, {Name: "B", Key: key}}
+	p, err := planFor(slices.Clone(types))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range maxPlans + 1 {
+		if _, err := planFor([]*Type{{Name: "X" + strconv.Itoa(i), Key: key}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		if q, _ := planFor(slices.Clone(types)); q != p {
+			t.Fatal("a list built anew is planned again")
+		}
 	}
 }
 

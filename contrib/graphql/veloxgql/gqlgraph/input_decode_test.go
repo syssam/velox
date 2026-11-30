@@ -56,12 +56,12 @@ func TestIDsCap(t *testing.T) {
 // type.
 func TestIDsRepeats(t *testing.T) {
 	k, err := gqlgraph.IDs("x", []int64{1, 2, 1})
-	if err != nil || !slices.Equal(k, []any{int64(1), int64(2)}) {
+	if err != nil || !slices.Equal(k, []int64{1, 2}) {
 		t.Errorf("IDs = %v, %v; want [1 2]", k, err)
 	}
 	type userID int64
 	v, err := gqlgraph.IDs("x", []userID{2, 1, 2, 2})
-	if err != nil || !slices.Equal(v, []any{userID(2), userID(1)}) {
+	if err != nil || !slices.Equal(v, []userID{2, 1}) {
 		t.Errorf("IDs of userID = %v, %v; want [2 1]", v, err)
 	}
 	if k, err := gqlgraph.IDs[string]("x", nil); err != nil || len(k) != 0 {
