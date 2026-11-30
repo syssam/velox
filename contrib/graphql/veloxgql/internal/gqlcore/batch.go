@@ -81,20 +81,57 @@ type load[T any] struct {
 	once          sync.Once
 	v             T
 	err           error
+
+	mu       sync.Mutex
+	released bool
+	// unparks are the waiters' done functions, each made once-only: the
+	// reader calls them when the read ends, and a waiter's own call is then
+	// a no-op.
+	unparks []func()
 }
 
 // get returns l's value, which read reads on the first call; a caller that
 // finds the read started by another waits for it inside its source's Wait.
+//
+// The reader unparks the waiters when the read ends, before it returns and so
+// before any is woken (see release): a waiter that unparked itself would
+// count as parked until it was scheduled, and its wave would look idle for
+// that long.
 func (l *load[T]) get(ctx context.Context, read func() (T, error)) (T, error) {
 	if !l.started.CompareAndSwap(false, true) && !l.done.Load() {
-		defer wait(ctx)()
+		unpark := sync.OnceFunc(wait(ctx))
+		defer unpark()
+		l.addWaiter(unpark)
 	}
 	l.once.Do(func() {
+		defer l.release()
 		defer l.done.Store(true)
 		l.err = errPanicked
 		l.v, l.err = read()
 	})
 	return l.v, l.err
+}
+
+// addWaiter has the reader call unpark when the read ends. After the read
+// ended, the waiter unparks itself.
+func (l *load[T]) addWaiter(unpark func()) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.released {
+		l.unparks = append(l.unparks, unpark)
+	}
+}
+
+// release unparks the waiters, once the read has ended, a panic included.
+func (l *load[T]) release() {
+	l.mu.Lock()
+	l.released = true
+	unparks := l.unparks
+	l.unparks = nil
+	l.mu.Unlock()
+	for _, unpark := range unparks {
+		unpark()
+	}
 }
 
 // errPanicked is a batch's error when its load panicked: the resolver that

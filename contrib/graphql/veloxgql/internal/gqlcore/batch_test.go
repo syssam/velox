@@ -17,8 +17,12 @@ type fixtureKey struct{}
 // fixture is the field testReader finds in a context, and the count of its
 // waits.
 type fixture struct {
-	field Field
-	waits atomic.Int32
+	field   Field
+	waits   atomic.Int32
+	unparks atomic.Int32
+	// unparkDelay is how long an unpark takes, so that a test can tell an
+	// unpark made before a waiter is woken from one the waiter makes itself.
+	unparkDelay time.Duration
 }
 
 // testReader is the one Reader the tests register: it knows only the
@@ -42,6 +46,10 @@ func (testReader) Field(ctx context.Context) (Field, bool) {
 func (testReader) Wait(ctx context.Context) func() {
 	if f := fixtureOf(ctx); f != nil {
 		f.waits.Add(1)
+		return func() {
+			time.Sleep(f.unparkDelay)
+			f.unparks.Add(1)
+		}
 	}
 	return func() {}
 }
@@ -196,5 +204,74 @@ func TestBatchWaits(t *testing.T) {
 	wg.Wait()
 	if _, _ = b.Rows(ctx, nil); src.waits.Load() != 1 {
 		t.Errorf("%d waits, want the one of the caller that found the read started", src.waits.Load())
+	}
+}
+
+// TestBatchUnparksWaitersBeforeWakingThem: a batch's reader unparks every
+// waiter before it returns, and so before any is woken. A waiter that
+// unparked itself would count as parked until it was scheduled, and the wave
+// would look idle for that long: the first of its siblings to park would be
+// dispatched alone, one read per key where there should be one for all.
+func TestBatchUnparksWaitersBeforeWakingThem(t *testing.T) {
+	const waiters = 3
+	ctx, src := inField(context.Background(), Field{Object: "T", Name: "f", Key: "k"})
+	src.unparkDelay = 10 * time.Millisecond
+	b := &Batch{}
+	started, release := make(chan struct{}), make(chan struct{})
+	var unparked int32
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		_, _ = b.Rows(ctx, func() (any, error) {
+			close(started)
+			<-release
+			return "rows", nil
+		})
+		unparked = src.unparks.Load()
+	})
+	<-started
+	for range waiters {
+		wg.Go(func() { _, _ = b.Rows(ctx, nil) })
+	}
+	for src.waits.Load() < waiters {
+		time.Sleep(time.Millisecond)
+	}
+	close(release)
+	wg.Wait()
+	if unparked != waiters {
+		t.Errorf("%d waiters unparked when the reader returned, want %d", unparked, waiters)
+	}
+	if n := src.unparks.Load(); n != waiters {
+		t.Errorf("%d unparks, want one for each of the %d waits", n, waiters)
+	}
+}
+
+// TestBatchUnparksWaitersOfAPanickedRead: the waiters of a read that panics
+// are unparked all the same.
+func TestBatchUnparksWaitersOfAPanickedRead(t *testing.T) {
+	ctx, src := inField(context.Background(), Field{Object: "T", Name: "f", Key: "k"})
+	b := &Batch{}
+	started, release := make(chan struct{}), make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		defer func() { _ = recover() }()
+		_, _ = b.Rows(ctx, func() (any, error) {
+			close(started)
+			<-release
+			panic("boom")
+		})
+	})
+	<-started
+	var err error
+	wg.Go(func() { _, err = b.Rows(ctx, nil) })
+	for src.waits.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	close(release)
+	wg.Wait()
+	if !errors.Is(err, errPanicked) {
+		t.Errorf("the waiter got %v, want errPanicked", err)
+	}
+	if n := src.unparks.Load(); n != 1 {
+		t.Errorf("%d unparks, want 1", n)
 	}
 }

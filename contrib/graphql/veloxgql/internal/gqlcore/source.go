@@ -17,7 +17,11 @@ type SelectionSource interface {
 	// context of another engine). It sets the field's Table.
 	Field(ctx context.Context) (f Field, ok bool)
 	// Wait is called around a wait on another field's batch and returns
-	// the function that ends it.
+	// the function that ends it. The batch's reader calls that function for
+	// the waiter when the read ends, before the waiter is woken, so that
+	// the engine never counts a woken waiter as still waiting; the waiter's
+	// own call then does nothing, and the function need not be safe to call
+	// twice.
 	Wait(ctx context.Context) (done func())
 }
 

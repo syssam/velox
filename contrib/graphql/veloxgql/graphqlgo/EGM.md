@@ -44,7 +44,8 @@ gqlgen. The runtime it adapts to is [`veloxgql`](../EGM.md) and
   [source.go:tableOf] Stores one batch table per operation (and per
   subscription event) in graphql-go's operation context.
 - [source.go:source.Wait] Parks the goroutine in the operation's wave
-  coordinator.
+  coordinator. The batch's reader unparks it, not the goroutine (gqlcore's
+  `load.release`), so a woken waiter never leaves the wave looking idle.
 - [presenter.go:slogInternal] [presenter.go:slogCanceled] Log with `slog`
   when no log function is given.
 

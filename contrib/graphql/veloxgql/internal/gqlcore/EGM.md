@@ -33,7 +33,9 @@ and the where-names context slot. It is not part of the API.
   moves to its newest group. [batch.go:Group.Batch] A caller whose
   arguments differ from the first caller's gets nil and reads alone.
 - [batch.go:load.get] Each load runs once. If it panics, the other waiters
-  get `errPanicked`.
+  get `errPanicked`. [batch.go:load.release] The reader unparks every
+  waiter before it returns, so before any is woken; a waiter's own unpark
+  is then a no-op.
 - [error.go:Error.Error] The text starts with "veloxgql: ".
   [error.go:Within] Keeps a code only when the error itself is coded.
 - [msgpack.go:DecodeMsgpackCursor] Strict: canonical base64, bounded

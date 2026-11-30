@@ -35,7 +35,10 @@ func init() { gqlcore.Register(source{}) }
 //
 // Wait parks the waiting goroutine in the operation's wave coordinator
 // (OperationContext.Waves), so that a resolver waiting on velox's batch never
-// holds back the wave of an application's loader.
+// holds back the wave of an application's loader. The batch's reader unparks
+// each waiter when the read ends, before the waiter is woken, as the wave
+// coordinator asks: a waiter that unparked itself would leave the operation
+// looking idle until it ran, and the loader would flush early.
 type source struct{}
 
 var _ gqlcore.Reader = source{}
