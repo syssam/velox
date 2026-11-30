@@ -32,10 +32,10 @@ func TestSwapExpr(t *testing.T) {
 		t.Fatalf("got %v", n)
 	}
 	got := swapCols(n).V.(*exprData)
-	if want := []int32{1, 0, 2, -1}; !reflect.DeepEqual(colsOf(got), want) {
+	if want := []int32{1, 0, 2, -1}; !slices.Equal(colsOf(got), want) {
 		t.Errorf("swapped cols %v, want %v", colsOf(got), want)
 	}
-	if want := []int32{0, 1, 2, -1}; !reflect.DeepEqual(colsOf(n.V.(*exprData)), want) {
+	if want := []int32{0, 1, 2, -1}; !slices.Equal(colsOf(n.V.(*exprData)), want) {
 		t.Errorf("the original is now %v, want %v", colsOf(n.V.(*exprData)), want)
 	}
 	if !reflect.DeepEqual(got.args, []any{5}) || !reflect.DeepEqual(got.parts, n.V.(*exprData).parts) {

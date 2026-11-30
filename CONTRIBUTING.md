@@ -435,8 +435,9 @@ Tests use the standard library only, with no assertion library:
   condition compares with. A golden-file diff names its file and `-update`
   instead.
 - Compare slices and maps of comparable values with `slices.Equal` and
-  `maps.Equal`, which check types at compile time. Use `reflect.DeepEqual`
-  for other values. velox does not take go-cmp, to keep the root module's
+  `maps.Equal`, which check types at compile time. They count nil and empty
+  as equal; where a test tells them apart, and for other values, use
+  `reflect.DeepEqual`. velox does not take go-cmp, to keep the root module's
   dependencies to its three drivers.
 
 velox departs from the guide on purpose in two places:

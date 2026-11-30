@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
-	"reflect"
+	"slices"
 	"syscall"
 	"testing"
 
@@ -42,7 +42,7 @@ func TestTxRetryRolledBackLostConnection(t *testing.T) {
 		err := db.Tx(ctx, func(ctx context.Context, tx *velox.DB) error { runs++; return touch(ctx, tx) }, velox.TxRetryRolledBack(2))
 		if c.retry {
 			want := []string{"BEGIN", touchSQL, "ROLLBACK", "BEGIN", touchSQL, "COMMIT"}
-			if err != nil || runs != 2 || !reflect.DeepEqual(e.Log, want) {
+			if err != nil || runs != 2 || !slices.Equal(e.Log, want) {
 				t.Errorf("%s: err %v, runs %d, log %q", c.name, err, runs, e.Log)
 			}
 		} else if err == nil || runs != 1 {

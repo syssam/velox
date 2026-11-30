@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,7 +45,7 @@ func TestFieldLines(t *testing.T) {
 		`field.String("name")`, `field.Int("count")`, `field.Bool("active")`, `field.Time("created_at")`,
 		`field.String("note").Optional().Nillable()`, `field.Enum("status").Values("draft", "live", "gone")`,
 	}
-	if !reflect.DeepEqual(got, want) {
+	if !slices.Equal(got, want) {
 		t.Errorf("fieldLines(0) = %q, want %q", got, want)
 	}
 	if got := fieldLines(3, "Int"); len(got) != 7 || got[6] != `field.Int("prev_id")` {
@@ -95,7 +96,7 @@ func TestSchemasParse(t *testing.T) {
 
 func TestServicesParse(t *testing.T) {
 	got := serviceEntities(3, 100)
-	if want := []int{10, 21, 32, 43, 54}; !reflect.DeepEqual(got, want) {
+	if want := []int{10, 21, 32, 43, 54}; !slices.Equal(got, want) {
 		t.Fatalf("serviceEntities(3, 100) = %v, want %v", got, want)
 	}
 	for _, o := range orms {

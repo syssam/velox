@@ -3,6 +3,7 @@ package graphql_test
 import (
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -125,7 +126,7 @@ func merge(t *testing.T, earlier, later graphql.Annotation) graphql.Annotation {
 // TestMutationsDefault: Mutations with no argument means create and update.
 func TestMutationsDefault(t *testing.T) {
 	got := graphql.Mutations().Mutations
-	if want := []graphql.MutationKind{graphql.MutationCreate, graphql.MutationUpdate}; !reflect.DeepEqual(got, want) {
+	if want := []graphql.MutationKind{graphql.MutationCreate, graphql.MutationUpdate}; !slices.Equal(got, want) {
 		t.Errorf("Mutations() = %v, want %v", got, want)
 	}
 }
@@ -174,11 +175,11 @@ func TestMerge(t *testing.T) {
 	})
 	t.Run("mutations append", func(t *testing.T) {
 		got := merge(t, graphql.Mutations(graphql.MutationCreate), graphql.Mutations(graphql.MutationUpdate))
-		if want := []graphql.MutationKind{"create", "update"}; !reflect.DeepEqual(got.Mutations, want) {
+		if want := []graphql.MutationKind{"create", "update"}; !slices.Equal(got.Mutations, want) {
 			t.Errorf("Mutations = %v, want %v", got.Mutations, want)
 		}
 		got = merge(t, graphql.Mutations(), graphql.Mutations(graphql.MutationUpdate))
-		if want := []graphql.MutationKind{"create", "update"}; !reflect.DeepEqual(got.Mutations, want) {
+		if want := []graphql.MutationKind{"create", "update"}; !slices.Equal(got.Mutations, want) {
 			t.Errorf("repeated kind: Mutations = %v, want %v", got.Mutations, want)
 		}
 	})
@@ -219,7 +220,7 @@ func TestMerge(t *testing.T) {
 		got = merge(t, got, graphql.EnumValues(map[string]string{"x": "X", "y": "Y1"}))
 		got = merge(t, got, graphql.EnumValues(map[string]string{"y": "Y2"}))
 		if !reflect.DeepEqual(got.Directives, []graphql.Directive{d1, d2}) || !got.MultiOrder || !got.OrderUnguarded ||
-			!reflect.DeepEqual(got.EnumValues, map[string]string{"x": "X", "y": "Y2"}) {
+			!maps.Equal(got.EnumValues, map[string]string{"x": "X", "y": "Y2"}) {
 			t.Errorf("got %+v", got)
 		}
 	})

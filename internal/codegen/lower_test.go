@@ -151,13 +151,13 @@ func TestLowerTypes(t *testing.T) {
 	if f := u.field("active"); f.DefaultCode != "true" {
 		t.Fatalf("active default %q", f.DefaultCode)
 	}
-	if !reflect.DeepEqual(u.Imports, []string{"encoding/json", "errors", "time"}) || u.Handles != "LwUsers" || u.Label != "lw_user" || u.Table != "lw_users" {
+	if !slices.Equal(u.Imports, []string{"encoding/json", "errors", "time"}) || u.Handles != "LwUsers" || u.Label != "lw_user" || u.Table != "lw_users" {
 		t.Errorf("user imports %v handles %s label %s table %s", u.Imports, u.Handles, u.Label, u.Table)
 	}
 	if o.Package != "gen" || o.SchemaPath != lowerSchemaPath || o.NeedsSch {
 		t.Errorf("out %q %q %v", o.Package, o.SchemaPath, o.NeedsSch)
 	}
-	if !reflect.DeepEqual(u.PrimaryKey, []int{0}) {
+	if !slices.Equal(u.PrimaryKey, []int{0}) {
 		t.Errorf("pk %v", u.PrimaryKey)
 	}
 }
@@ -268,7 +268,7 @@ func TestLowerRelationsAndJoin(t *testing.T) {
 	for i, e := range o.Entities {
 		names[i] = e.Name
 	}
-	if !reflect.DeepEqual(names, []string{"LwGroup", "LwPost", "LwUser", "LwUserGroup"}) {
+	if !slices.Equal(names, []string{"LwGroup", "LwPost", "LwUser", "LwUserGroup"}) {
 		t.Fatalf("entities %v", names)
 	}
 }
@@ -366,7 +366,7 @@ func TestLowerChecks(t *testing.T) {
 	if strings.Contains(e.CheckCode, "case lwCheckedColPlain:") || strings.Contains(e.CheckCode, "case lwCheckedColID:") {
 		t.Errorf("a column without checks has a case:\n%s", e.CheckCode)
 	}
-	if !reflect.DeepEqual(e.Imports, []string{"errors", "github.com/syssam/velox/schema", "regexp"}) {
+	if !slices.Equal(e.Imports, []string{"errors", "github.com/syssam/velox/schema", "regexp"}) {
 		t.Errorf("imports %v", e.Imports)
 	}
 	// An entity without checks has no code.
@@ -514,7 +514,7 @@ func TestLowerMixinPosition(t *testing.T) {
 			}
 		}
 	}
-	if !reflect.DeepEqual(e.Imports, []string{"encoding/json", "errors", "github.com/syssam/velox/internal/codegen", "github.com/syssam/velox/schema", "time"}) {
+	if !slices.Equal(e.Imports, []string{"encoding/json", "errors", "github.com/syssam/velox/internal/codegen", "github.com/syssam/velox/schema", "time"}) {
 		t.Errorf("imports %v", e.Imports)
 	}
 }
@@ -682,7 +682,7 @@ func TestLowerDeterministic(t *testing.T) {
 func TestLowerIndexGoTypes(t *testing.T) {
 	o := mustLower(t, Config{}, User{}, Post{}, Group{})
 	u := o.entity("User")
-	if len(u.Indexes) != 1 || !u.Indexes[0].Unique || !reflect.DeepEqual(u.Indexes[0].Columns, []int{1, 2}) {
+	if len(u.Indexes) != 1 || !u.Indexes[0].Unique || !slices.Equal(u.Indexes[0].Columns, []int{1, 2}) {
 		t.Errorf("indexes %+v", u.Indexes)
 	}
 
@@ -698,7 +698,7 @@ func TestLowerIndexGoTypes(t *testing.T) {
 	if f := a.field("id"); f.GoType != "string" || f.Handle != "velox.StringCol[Account, string]" || f.Pointer {
 		t.Errorf("account id %+v", f)
 	}
-	if !reflect.DeepEqual(a.Imports, []string{"errors", pkg}) || !reflect.DeepEqual(h.Imports, []string{pkg}) {
+	if !slices.Equal(a.Imports, []string{"errors", pkg}) || !slices.Equal(h.Imports, []string{pkg}) {
 		t.Errorf("imports %v %v", a.Imports, h.Imports)
 	}
 	if p := o.entity("Profile"); p.TableSchema != "app" || p.Table != "account_profiles" || p.field("account_profile").Handle != "velox.StringCol[Profile, string]" {
@@ -722,7 +722,7 @@ func TestLowerIndexGoTypes(t *testing.T) {
 func TestLowerJSONDefaultNeedsNoSchema(t *testing.T) {
 	o := mustLower(t, Config{}, LwDecoded{})
 	e := o.entity("LwDecoded")
-	if e.NeedsSch || o.NeedsSch || !reflect.DeepEqual(e.Imports, []string{"encoding/json"}) {
+	if e.NeedsSch || o.NeedsSch || !slices.Equal(e.Imports, []string{"encoding/json"}) {
 		t.Errorf("sch %v imports %v", e.NeedsSch, e.Imports)
 	}
 	want := `func() any { var v map[string]int; _ = json.Unmarshal([]byte("{\"a\":1}"), &v); return v }`

@@ -271,7 +271,7 @@ func TestEveryMisuse(t *testing.T) {
 		got = append(got, err.Error())
 	}
 	want := []string{"Validate is given a nil function", "GoType string has kind string; the field needs int64", "DefaultFunc must be a func() int64"}
-	if !reflect.DeepEqual(got, want) {
+	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
@@ -396,7 +396,7 @@ func TestTimeDefaultTyped(t *testing.T) {
 		"Default on a time field needs a GoType convertible from time.Time",
 		"UpdateDefault on a time field needs a GoType convertible from time.Time",
 	}
-	if !reflect.DeepEqual(got, want) {
+	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 	if d := field.Time("t").GoType(wrapped{}).Descriptor(); len(d.Errs) != 0 {

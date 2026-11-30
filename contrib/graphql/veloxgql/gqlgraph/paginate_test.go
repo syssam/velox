@@ -580,11 +580,11 @@ func TestJoinedTermPages(t *testing.T) {
 
 	// Children 1-4 are owner a's, 5 and 6 owner b's; 7 has no owner.
 	all, n := page(gqlgraph.Args{}, asc)
-	if got := childIDs(all.Rows); !reflect.DeepEqual(got, []int64{1, 2, 3, 4, 5, 6, 7}) || n != 7 {
+	if got := childIDs(all.Rows); !slices.Equal(got, []int64{1, 2, 3, 4, 5, 6, 7}) || n != 7 {
 		t.Errorf("ascending: %v, totalCount %d", got, n)
 	}
 	// One term DESC: the key breaks its ties DESC, as entgql's does.
-	if all, _ = page(gqlgraph.Args{}, desc); !reflect.DeepEqual(childIDs(all.Rows), []int64{7, 6, 5, 4, 3, 2, 1}) {
+	if all, _ = page(gqlgraph.Args{}, desc); !slices.Equal(childIDs(all.Rows), []int64{7, 6, 5, 4, 3, 2, 1}) {
 		t.Errorf("descending: %v", childIDs(all.Rows))
 	}
 
@@ -605,14 +605,14 @@ func TestJoinedTermPages(t *testing.T) {
 			t.Fatalf("the cursor's value is %v, the owner's name", v)
 		}
 	}
-	if !reflect.DeepEqual(got, []int64{7, 6, 5, 4, 3, 2, 1}) {
+	if !slices.Equal(got, []int64{7, 6, 5, 4, 3, 2, 1}) {
 		t.Errorf("descending by twos: %v", got)
 	}
 
 	// Backward from the end, through a cursor that crossed the wire as JSON:
 	// child 7's, whose owner's name is null.
 	last, _ := page(gqlgraph.Args{Last: new(2)}, asc)
-	if got := childIDs(last.Rows); !reflect.DeepEqual(got, []int64{6, 7}) || !last.Info.HasPreviousPage {
+	if got := childIDs(last.Rows); !slices.Equal(got, []int64{6, 7}) || !last.Info.HasPreviousPage {
 		t.Errorf("last 2: %v %+v", got, last.Info)
 	}
 	enc, err := veloxgql.EncodeCursor(last.Cursors[1])
@@ -626,7 +626,7 @@ func TestJoinedTermPages(t *testing.T) {
 	if wire.Terms[0].Value != nil {
 		t.Errorf("child 7's cursor holds %v, want null", wire.Terms[0].Value)
 	}
-	if p, _ := page(gqlgraph.Args{Last: new(2), Before: &wire}, asc); !reflect.DeepEqual(childIDs(p.Rows), []int64{5, 6}) {
+	if p, _ := page(gqlgraph.Args{Last: new(2), Before: &wire}, asc); !slices.Equal(childIDs(p.Rows), []int64{5, 6}) {
 		t.Errorf("last 2 before 7: %v", childIDs(p.Rows))
 	}
 	if p, _ := page(gqlgraph.Args{First: new(2), After: &wire}, asc); len(p.Rows) != 0 || p.Info.HasNextPage {
@@ -671,7 +671,7 @@ func TestOrderViaKeepsRows(t *testing.T) {
 	}
 	plain, pn := conn(gqlgraph.Args{}, nil)
 	members := childIDs(plain.Rows)
-	if !reflect.DeepEqual(members, []int64{1, 2, 3, 4, 5, 6, 7}) || pn != 7 {
+	if !slices.Equal(members, []int64{1, 2, 3, 4, 5, 6, 7}) || pn != 7 {
 		t.Fatalf("unordered: %v, totalCount %d", members, pn)
 	}
 	for _, c := range []struct {

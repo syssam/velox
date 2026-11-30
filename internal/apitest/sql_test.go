@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/syssam/velox"
@@ -180,7 +181,7 @@ func TestSQLHooksSeeDryRun(t *testing.T) {
 	if _, err := q.All(annIn7()); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(seen, []bool{true, false}) {
+	if !slices.Equal(seen, []bool{true, false}) {
 		t.Errorf("DryRun seen %v, want [true false]", seen)
 	}
 }

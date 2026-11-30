@@ -1203,7 +1203,7 @@ func TestGenerateKeepsYoursInALeftover(t *testing.T) {
 	if code != 0 || out != "" || errs != want {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
-	if got := treeFiles(t, filepath.Join(gen, ".pb.gone-velox-1")); !reflect.DeepEqual(got, map[string]string{"mine.txt": "mine"}) {
+	if got := treeFiles(t, filepath.Join(gen, ".pb.gone-velox-1")); !maps.Equal(got, map[string]string{"mine.txt": "mine"}) {
 		t.Errorf("the leftover holds %v", got)
 	}
 }

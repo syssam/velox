@@ -403,10 +403,10 @@ func TestUpsertAllOfAHiddenRowRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantPolicyError(t, q.Exec(as("ann", 7)), velox.OpUpdate)
-	if want := []string{"BEGIN", text, "ROLLBACK"}; !reflect.DeepEqual(e.Log, want) {
+	if want := []string{"BEGIN", text, "ROLLBACK"}; !slices.Equal(e.Log, want) {
 		t.Errorf("log %q, want %q", e.Log, want)
 	}
-	if !reflect.DeepEqual(inTx, []bool{true, true}) {
+	if !slices.Equal(inTx, []bool{true, true}) {
 		t.Errorf("InTx %v, want true under SQL(ctx) and Exec", inTx)
 	}
 

@@ -33,7 +33,7 @@ func TestTxCommits(t *testing.T) {
 	if err := db.Tx(ctx, touch); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"BEGIN", touchSQL, "COMMIT"}; !reflect.DeepEqual(e.Log, want) {
+	if want := []string{"BEGIN", touchSQL, "COMMIT"}; !slices.Equal(e.Log, want) {
 		t.Errorf("%q, want %q", e.Log, want)
 	}
 }
@@ -113,7 +113,7 @@ func TestSavepointRollsBackWhenTheContextIsCanceled(t *testing.T) {
 		})
 	})
 	want := []string{"BEGIN", "SAVEPOINT velox_1", "ROLLBACK TO SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "ROLLBACK"}
-	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(e.Log, want) {
+	if !errors.Is(err, context.Canceled) || !slices.Equal(e.Log, want) {
 		t.Errorf("%v\n got %q\nwant %q", err, e.Log, want)
 	}
 	if e.RollbackCtxErr != nil || e.SavepointCtxErr != nil {
@@ -140,7 +140,7 @@ func TestTxRollsBackOnGoexit(t *testing.T) {
 		_ = db.Tx(ctx, func(context.Context, *velox.DB) error { runtime.Goexit(); return nil })
 		t.Error("Tx returned after Goexit")
 	})
-	if want := []string{"BEGIN", "ROLLBACK"}; !reflect.DeepEqual(e.Log, want) {
+	if want := []string{"BEGIN", "ROLLBACK"}; !slices.Equal(e.Log, want) {
 		t.Errorf("got %q, want %q", e.Log, want)
 	}
 
@@ -153,7 +153,7 @@ func TestTxRollsBackOnGoexit(t *testing.T) {
 		t.Error("Tx returned after Goexit")
 	})
 	want := []string{"BEGIN", "SAVEPOINT velox_1", "ROLLBACK TO SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "ROLLBACK"}
-	if !reflect.DeepEqual(e.Log, want) {
+	if !slices.Equal(e.Log, want) {
 		t.Errorf("in a savepoint:\n got %q\nwant %q", e.Log, want)
 	}
 }
@@ -163,7 +163,7 @@ func TestPanicInASavepointRollsBackBoth(t *testing.T) {
 	db := openFake(velox.Postgres, e)
 	defer func() {
 		want := []string{"BEGIN", "SAVEPOINT velox_1", "ROLLBACK TO SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "ROLLBACK"}
-		if p := recover(); p != "oops" || !reflect.DeepEqual(e.Log, want) {
+		if p := recover(); p != "oops" || !slices.Equal(e.Log, want) {
 			t.Errorf("recovered %v\n got %q\nwant %q", p, e.Log, want)
 		}
 	}()
@@ -190,7 +190,7 @@ func TestNestedTxUsesSavepoints(t *testing.T) {
 	want := []string{"BEGIN", "SAVEPOINT velox_1", touchSQL, "RELEASE SAVEPOINT velox_1",
 		"SAVEPOINT velox_2", "ROLLBACK TO SAVEPOINT velox_2", "RELEASE SAVEPOINT velox_2",
 		"SAVEPOINT velox_3", touchSQL, "RELEASE SAVEPOINT velox_3", "COMMIT"}
-	if err != nil || !reflect.DeepEqual(e.Log, want) {
+	if err != nil || !slices.Equal(e.Log, want) {
 		t.Errorf("%v\n got %q\nwant %q", err, e.Log, want)
 	}
 }
@@ -213,7 +213,7 @@ func TestSavepointNamesUnique(t *testing.T) {
 	})
 	want := []string{"BEGIN", "SAVEPOINT velox_1", "SAVEPOINT velox_2", "RELEASE SAVEPOINT velox_2",
 		"ROLLBACK TO SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "ROLLBACK"}
-	if !errors.Is(err, boom) || !reflect.DeepEqual(e.Log, want) {
+	if !errors.Is(err, boom) || !slices.Equal(e.Log, want) {
 		t.Errorf("%v\n got %q\nwant %q", err, e.Log, want)
 	}
 }
@@ -228,7 +228,7 @@ func TestNestedTxDepth(t *testing.T) {
 	})
 	want := []string{"BEGIN", "SAVEPOINT velox_1", "SAVEPOINT velox_2",
 		"RELEASE SAVEPOINT velox_2", "RELEASE SAVEPOINT velox_1", "COMMIT"}
-	if err != nil || !reflect.DeepEqual(e.Log, want) {
+	if err != nil || !slices.Equal(e.Log, want) {
 		t.Errorf("%v\n got %q\nwant %q", err, e.Log, want)
 	}
 }
@@ -243,7 +243,7 @@ func TestRetrySerializable(t *testing.T) {
 		t.Fatalf("%v, runs %d", err, runs)
 	}
 	want := []string{"BEGIN", touchSQL, "ROLLBACK", "BEGIN", touchSQL, "COMMIT"}
-	if !reflect.DeepEqual(e.Log, want) {
+	if !slices.Equal(e.Log, want) {
 		t.Errorf("%q, want %q", e.Log, want)
 	}
 	e = &fakeconn.Exec{Errs: []error{serialization}}
@@ -270,7 +270,7 @@ func TestTxOptionsAndInTx(t *testing.T) {
 	if err := touch(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if e.Isolation != sql.LevelSerializable || !e.ReadOnly || !reflect.DeepEqual(inTx, []bool{true, false}) {
+	if e.Isolation != sql.LevelSerializable || !e.ReadOnly || !slices.Equal(inTx, []bool{true, false}) {
 		t.Errorf("isolation %v, read-only %v, InTx %v", e.Isolation, e.ReadOnly, inTx)
 	}
 }
@@ -519,7 +519,7 @@ func TestNestedTxRefusesOptions(t *testing.T) {
 	err := db.Tx(ctx, func(ctx context.Context, tx *velox.DB) error {
 		return tx.Tx(ctx, func(context.Context, *velox.DB) error { return nil })
 	})
-	if want := []string{"BEGIN", "SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "COMMIT"}; err != nil || !reflect.DeepEqual(e.Log, want) {
+	if want := []string{"BEGIN", "SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "COMMIT"}; err != nil || !slices.Equal(e.Log, want) {
 		t.Errorf("%v %q", err, e.Log)
 	}
 }
@@ -606,7 +606,7 @@ func TestNestedTxReleaseFails(t *testing.T) {
 	}
 	want := []string{"BEGIN", "SAVEPOINT velox_1", touchSQL, "RELEASE SAVEPOINT velox_1",
 		"ROLLBACK TO SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "COMMIT"}
-	if !reflect.DeepEqual(e.Log, want) {
+	if !slices.Equal(e.Log, want) {
 		t.Errorf("\n got %q\nwant %q", e.Log, want)
 	}
 }

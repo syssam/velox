@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -705,7 +706,7 @@ func TestLimitEachThroughRepeatedLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{2, 1, 0}; !reflect.DeepEqual(n, want) {
+	if want := []int64{2, 1, 0}; !slices.Equal(n, want) {
 		t.Errorf("CountEach: %v, want %v", n, want)
 	}
 }
@@ -718,7 +719,7 @@ func TestCountEach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{2, 0, 3, 3, 1, 2}; !reflect.DeepEqual(n, want) {
+	if want := []int64{2, 0, 3, 3, 1, 2}; !slices.Equal(n, want) {
 		t.Errorf("got %v, want %v", n, want)
 	}
 	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.Contains(q[0], `COUNT(*)`) || !strings.HasSuffix(q[0], `GROUP BY "invoice_id"`) {
@@ -729,7 +730,7 @@ func TestCountEach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{1, 0, 2, 2, 1, 2}; !reflect.DeepEqual(n, want) {
+	if want := []int64{1, 0, 2, 2, 1, 2}; !slices.Equal(n, want) {
 		t.Errorf("with conditions: got %v, want %v", n, want)
 	}
 	// Through a join: each link once, and a tag of two books for each.
@@ -738,7 +739,7 @@ func TestCountEach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{2, 1, 0, 2}; !reflect.DeepEqual(n, want) {
+	if want := []int64{2, 1, 0, 2}; !slices.Equal(n, want) {
 		t.Errorf("through: got %v, want %v", n, want)
 	}
 	if q, j := log.of("fixture.DTag"), log.of("fixture.DBookTag"); len(q) != 1 || len(j) != 0 {
@@ -781,7 +782,7 @@ func TestCountEachScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{2, 1, 0, 1}; !reflect.DeepEqual(n, want) {
+	if want := []int64{2, 1, 0, 1}; !slices.Equal(n, want) {
 		t.Errorf("through: got %v, want %v", n, want)
 	}
 }
@@ -891,7 +892,7 @@ func TestLoadEachJoin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int64{0, 3, 0, 3}; !reflect.DeepEqual(counts, want) {
+	if want := []int64{0, 3, 0, 3}; !slices.Equal(counts, want) {
 		t.Errorf("CountEach: %v, want %v", counts, want)
 	}
 	// A relation of the joined entity loads as With loads it.

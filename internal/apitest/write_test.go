@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -58,7 +57,7 @@ func TestAllMarksTheStatement(t *testing.T) {
 	if _, err := db.Delete[testmodel.Invoice]().Where(I.ID.EQ(1)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(all, []bool{true, true, false}) {
+	if !slices.Equal(all, []bool{true, true, false}) {
 		t.Errorf("AllRows %v", all)
 	}
 }

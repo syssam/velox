@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -275,7 +276,7 @@ func TestCustomCodec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(xs) != 2 || !reflect.DeepEqual(xs[0].Words, []string{"x", "y"}) || !reflect.DeepEqual(xs[1].Words, []string{"z"}) {
+	if len(xs) != 2 || !slices.Equal(xs[0].Words, []string{"x", "y"}) || !slices.Equal(xs[1].Words, []string{"z"}) {
 		t.Fatalf("read %+v", xs)
 	}
 	e.Rows = [][]any{{int64(1), "x,y"}}

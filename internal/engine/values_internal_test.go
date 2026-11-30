@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -123,7 +124,7 @@ func TestByteString(t *testing.T) {
 	if got := byteString(reflect.ValueOf([]byte("ab"))); string(got) != "ab" {
 		t.Errorf("slice: %q", got)
 	}
-	if got := byteString(reflect.ValueOf([3]byte{1, 2, 3})); !reflect.DeepEqual(got, []byte{1, 2, 3}) {
+	if got := byteString(reflect.ValueOf([3]byte{1, 2, 3})); !slices.Equal(got, []byte{1, 2, 3}) {
 		t.Errorf("array: %v", got)
 	}
 }

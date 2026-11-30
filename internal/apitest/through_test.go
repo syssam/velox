@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,10 +77,10 @@ func TestThroughLoadOwnersDoNotShareRows(t *testing.T) {
 	first, _ := bs[0].Tags.Get()
 	first[0].Name, first[1].Name = "changed", "changed"
 	_ = append(first, &fixture.DTag{Name: "appended"})
-	if got := tagNames(t, bs[1].Tags); !reflect.DeepEqual(got, []string{"db"}) {
+	if got := tagNames(t, bs[1].Tags); !slices.Equal(got, []string{"db"}) {
 		t.Errorf("book 2: tags %v, want [db]", got)
 	}
-	if got := tagNames(t, bs[2].Tags); !reflect.DeepEqual(got, []string{"go"}) {
+	if got := tagNames(t, bs[2].Tags); !slices.Equal(got, []string{"go"}) {
 		t.Errorf("book 3: tags %v, want [go]", got)
 	}
 }
@@ -98,7 +99,7 @@ func TestThroughLoadAppliesTheOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := tagNames(t, bs[0].Tags); !reflect.DeepEqual(got, []string{"go", "db"}) {
+	if got := tagNames(t, bs[0].Tags); !slices.Equal(got, []string{"go", "db"}) {
 		t.Errorf("tags %v", got)
 	}
 	if want := `SELECT "id", "org_id", "name" FROM "tags" WHERE "id" = ANY($1) AND "name" <> $2 ORDER BY "name" DESC`; e.Log[2] != want {
@@ -497,7 +498,7 @@ func TestThroughJoinEntityWithInsertPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := tagNames(t, ls[0].Tags); !reflect.DeepEqual(got, []string{"go"}) {
+	if got := tagNames(t, ls[0].Tags); !slices.Equal(got, []string{"go"}) {
 		t.Errorf("tags %v", got)
 	}
 	got, _, err := db.WithoutPolicy("velox tests").Query[dLinker]().Where(dLinkers.Tags.Has()).Limit(1).SQL(ctx)

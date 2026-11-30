@@ -3,6 +3,7 @@ package velox
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -107,7 +108,7 @@ func TestDescriptorEntityInfo(t *testing.T) {
 	for _, c := range info.Columns {
 		names = append(names, c.Name)
 	}
-	if want := []string{"created_at", "updated_at", "id", "tenant_id", "order_code", "total", "ship_at"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"created_at", "updated_at", "id", "tenant_id", "order_code", "total", "ship_at"}; !slices.Equal(names, want) {
 		t.Errorf("columns %v, want %v", names, want)
 	}
 	for i, c := range info.Columns {
@@ -131,7 +132,7 @@ func TestDescriptorEntityInfo(t *testing.T) {
 	if info.Columns[1].UpdateDefault == nil {
 		t.Error("the UpdateDefault of updated_at was not applied")
 	}
-	if !reflect.DeepEqual(info.PrimaryKey, []int{2}) {
+	if !slices.Equal(info.PrimaryKey, []int{2}) {
 		t.Errorf("primary key %v", info.PrimaryKey)
 	}
 	if want := []IndexInfo{{Columns: []int{3, 4}, Unique: true}}; !reflect.DeepEqual(info.Indexes, want) {

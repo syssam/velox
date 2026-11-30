@@ -113,19 +113,19 @@ func TestParseFileDirectives(t *testing.T) {
 func TestParseFileUnits(t *testing.T) {
 	t.Parallel()
 	f := parseFile(t, velox.Postgres, "0001_x.sql", "-- velox:no-transaction\nSELECT 1;\n-- velox:unit\nSELECT 2;\nSELECT 3;\n-- velox:unit\nSELECT 4;\n")
-	if want := []int{0, 1, 3}; !reflect.DeepEqual(f.Units, want) {
+	if want := []int{0, 1, 3}; !slices.Equal(f.Units, want) {
 		t.Errorf("no-transaction: units %v, want %v", f.Units, want)
 	}
-	if want := []string{"SELECT 1", "SELECT 2", "SELECT 3", "SELECT 4"}; !reflect.DeepEqual(f.Statements, want) {
+	if want := []string{"SELECT 1", "SELECT 2", "SELECT 3", "SELECT 4"}; !slices.Equal(f.Statements, want) {
 		t.Errorf("statements %q, want %q", f.Statements, want)
 	}
-	if want := []int{2, 4, 5, 7}; !reflect.DeepEqual(migrate.FileLines(f), want) {
+	if want := []int{2, 4, 5, 7}; !slices.Equal(migrate.FileLines(f), want) {
 		t.Errorf("lines %v, want %v", migrate.FileLines(f), want)
 	}
-	if f := parseFile(t, velox.MySQL, "0001_x.sql", "SELECT 1; SELECT 2; SELECT 3;"); !reflect.DeepEqual(f.Units, []int{0, 1, 2}) {
+	if f := parseFile(t, velox.MySQL, "0001_x.sql", "SELECT 1; SELECT 2; SELECT 3;"); !slices.Equal(f.Units, []int{0, 1, 2}) {
 		t.Errorf("MySQL: units %v", f.Units)
 	}
-	if f := parseFile(t, velox.MySQL, "0001_x.sql", "-- velox:unit\nSELECT 1; SELECT 2;\n-- velox:unit\n-- velox:unit\nSELECT 3;"); !reflect.DeepEqual(f.Units, []int{0, 2}) {
+	if f := parseFile(t, velox.MySQL, "0001_x.sql", "-- velox:unit\nSELECT 1; SELECT 2;\n-- velox:unit\n-- velox:unit\nSELECT 3;"); !slices.Equal(f.Units, []int{0, 2}) {
 		t.Errorf("MySQL with units: units %v", f.Units)
 	}
 	if f := parseFile(t, velox.Postgres, "0001_x.sql", "SELECT 1; SELECT 2;"); f.Units != nil {
@@ -199,7 +199,7 @@ func TestParseFileBOM(t *testing.T) {
 	if !migrate.FileGenerated(bom) || !bom.Directives.NoTransaction {
 		t.Errorf("BOM: generated %v, directives %+v", migrate.FileGenerated(bom), bom.Directives)
 	}
-	if !reflect.DeepEqual(migrate.FileLines(bom), []int{3}) {
+	if !slices.Equal(migrate.FileLines(bom), []int{3}) {
 		t.Errorf("BOM: lines %v", migrate.FileLines(bom))
 	}
 	nobom := parseFile(t, velox.Postgres, "0001_x.sql", "-- velox:no-transaction\nSELECT 1;")

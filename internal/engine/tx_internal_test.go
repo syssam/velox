@@ -3,7 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
-	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -123,7 +123,7 @@ func TestOverDoesNotWaitForever(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Tx hangs on a context whose Done never closes")
 	}
-	if want := []string{"BEGIN", "ROLLBACK"}; !reflect.DeepEqual(e.Log, want) {
+	if want := []string{"BEGIN", "ROLLBACK"}; !slices.Equal(e.Log, want) {
 		t.Errorf("log %q, want %q", e.Log, want)
 	}
 }

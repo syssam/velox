@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -114,7 +115,7 @@ func TestIterStopsEarly(t *testing.T) {
 			break
 		}
 	}
-	if !reflect.DeepEqual(seen, []int64{1, 2}) {
+	if !slices.Equal(seen, []int64{1, 2}) {
 		t.Errorf("%v", seen)
 	}
 }
@@ -540,7 +541,7 @@ func TestAroundSeesExists(t *testing.T) {
 	if _, err := db.Query[testmodel.Invoice]().Limit(1).All(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(seen, []bool{true, false}) {
+	if !slices.Equal(seen, []bool{true, false}) {
 		t.Errorf("Exists seen %v, want [true false]", seen)
 	}
 }

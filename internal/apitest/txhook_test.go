@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,10 +48,10 @@ func TestTxAroundWrapsTheCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"a in", "b in", "b out", "a out"}; !reflect.DeepEqual(log, want) {
+	if want := []string{"a in", "b in", "b out", "a out"}; !slices.Equal(log, want) {
 		t.Errorf("hooks ran %q, want %q", log, want)
 	}
-	if want := []string{"BEGIN", touchSQL, "SAVEPOINT velox_1", touchSQL, "RELEASE SAVEPOINT velox_1", "COMMIT"}; !reflect.DeepEqual(e.Log, want) {
+	if want := []string{"BEGIN", touchSQL, "SAVEPOINT velox_1", touchSQL, "RELEASE SAVEPOINT velox_1", "COMMIT"}; !slices.Equal(e.Log, want) {
 		t.Errorf("sent %q, want %q", e.Log, want)
 	}
 	if len(seen) != 2 || seen[0] != seen[1] || seen[0] == nil || !reflect.DeepEqual(from, []any{"b", "b"}) {
@@ -80,7 +81,7 @@ func TestTxAroundSeesEveryAttempt(t *testing.T) {
 	if err := db.Tx(ctx, touch, velox.TxRetryRolledBack(2)); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 1 || !reflect.DeepEqual(attempts, []int{1, 2}) || info.Attempt != 2 || info.Outcome != velox.TxCommit {
+	if calls != 1 || !slices.Equal(attempts, []int{1, 2}) || info.Attempt != 2 || info.Outcome != velox.TxCommit {
 		t.Fatalf("hook calls %d, attempts %v, info %+v", calls, attempts, info)
 	}
 	if len(info.Retries) != 1 || !errors.Is(info.Retries[0].Err, serialization) || info.Retries[0].At.IsZero() {
@@ -299,7 +300,7 @@ func TestTxAroundRules(t *testing.T) {
 			hook:     observe,
 			beginErr: boom,
 			check: func(err error, e *fakeconn.Exec) bool {
-				return errors.Is(err, boom) && reflect.DeepEqual(e.Log, []string{"BEGIN"})
+				return errors.Is(err, boom) && slices.Equal(e.Log, []string{"BEGIN"})
 			},
 			outcome: velox.TxError,
 		},
@@ -340,7 +341,7 @@ func TestTxAroundRules(t *testing.T) {
 			fn: func(context.Context, *velox.DB) error { panic("oops") },
 			check: func(err error, e *fakeconn.Exec) bool {
 				return err != nil && err.Error() == "velox: transaction: a TxAround hook recovered a panic from next" &&
-					reflect.DeepEqual(e.Log, []string{"BEGIN", "ROLLBACK"})
+					slices.Equal(e.Log, []string{"BEGIN", "ROLLBACK"})
 			},
 			outcome: velox.TxRollback,
 		},
@@ -406,7 +407,7 @@ func TestTxAroundRules(t *testing.T) {
 			returned = true
 		}()
 		<-done
-		if returned || got != velox.TxRollback || !reflect.DeepEqual(e.Log, []string{"BEGIN", "ROLLBACK"}) {
+		if returned || got != velox.TxRollback || !slices.Equal(e.Log, []string{"BEGIN", "ROLLBACK"}) {
 			t.Errorf("Tx returned %v, outcome %v, sent %q", returned, got, e.Log)
 		}
 	})

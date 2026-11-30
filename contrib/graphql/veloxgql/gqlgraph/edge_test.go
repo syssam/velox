@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -456,7 +458,7 @@ func TestEdgeConnectionBatches(t *testing.T) {
 	}
 	oneEach(t, "the load", loads, "ROW_NUMBER()")
 	oneEach(t, "the count", counts, "GROUP BY")
-	if got := childIDs(rows); !reflect.DeepEqual(got, []int64{2, 4, 6, 5}) {
+	if got := childIDs(rows); !slices.Equal(got, []int64{2, 4, 6, 5}) {
 		t.Fatalf("rows %v", got)
 	}
 	// The pages' rows are one group: each child's owner is one statement.
@@ -817,7 +819,7 @@ func TestEdgeOneBatches(t *testing.T) {
 			got[x.ID] = o.Name
 		}
 	}
-	if want := map[int64]string{1: "a", 2: "a", 3: "a", 4: "a", 5: "b", 6: "b"}; !reflect.DeepEqual(got, want) {
+	if want := map[int64]string{1: "a", 2: "a", 3: "a", 4: "a", 5: "b", 6: "b"}; !maps.Equal(got, want) {
 		t.Errorf("owners %v, want %v", got, want)
 	}
 	sql := log.take("owners")
@@ -1009,7 +1011,7 @@ func TestBatchRace(t *testing.T) {
 	close(start)
 	wg.Wait()
 	for i, x := range xs {
-		if want := []int64{x.ID * 10}; !reflect.DeepEqual(got[i], want) || counts[i] != 2 {
+		if want := []int64{x.ID * 10}; !slices.Equal(got[i], want) || counts[i] != 2 {
 			t.Errorf("owner %d: page %v and count %d, want %v and 2", x.ID, got[i], counts[i], want)
 		}
 	}

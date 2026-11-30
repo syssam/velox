@@ -215,7 +215,7 @@ func TestInsertAllInsideATransactionUsesASavepoint(t *testing.T) {
 		t.Fatalf("%v, %v", err, inner)
 	}
 	want := []string{"BEGIN", "SAVEPOINT velox_1"}
-	if l := failing.Log; len(l) != 7 || !reflect.DeepEqual(l[:2], want) || l[4] != "ROLLBACK TO SAVEPOINT velox_1" || l[5] != "RELEASE SAVEPOINT velox_1" || l[6] != "COMMIT" {
+	if l := failing.Log; len(l) != 7 || !slices.Equal(l[:2], want) || l[4] != "ROLLBACK TO SAVEPOINT velox_1" || l[5] != "RELEASE SAVEPOINT velox_1" || l[6] != "COMMIT" {
 		t.Errorf("%q", failing.Log)
 	}
 }
@@ -243,7 +243,7 @@ func TestWithChunksUnderTheParameterLimit(t *testing.T) {
 			got = append(got, it.SKU)
 		}
 	}
-	if !reflect.DeepEqual(got, []string{"B", "A", "C", "D"}) {
+	if !slices.Equal(got, []string{"B", "A", "C", "D"}) {
 		t.Errorf("%v: every row once, in the order the database returned within each owner", got)
 	}
 }
@@ -286,7 +286,7 @@ func TestLoadReChunksOnParameterOverflow(t *testing.T) {
 		}
 		db, e, s := ovRun([][][]any{ovOwnerRows(50), notes(1, 16), notes(17, 32), notes(33, 48), notes(49, 50)}, params(100))
 		for _, o := range owners(t, db, ovOwners.Notes) {
-			if got := ids(t, o, o.Notes); !reflect.DeepEqual(got, []int64{1000 + o.ID}) {
+			if got := ids(t, o, o.Notes); !slices.Equal(got, []int64{1000 + o.ID}) {
 				t.Errorf("owner %d: notes %v", o.ID, got)
 			}
 		}
@@ -294,7 +294,7 @@ func TestLoadReChunksOnParameterOverflow(t *testing.T) {
 		// Without hooks, exec's check splits the chunk the same way.
 		e = &fakeconn.Exec{Results: [][][]any{ovOwnerRows(50), notes(1, 16), notes(17, 32), notes(33, 48), notes(49, 50)}}
 		for _, o := range owners(t, openPolicied(velox.MySQL, e, params(100)), ovOwners.Notes) {
-			if got := ids(t, o, o.Notes); !reflect.DeepEqual(got, []int64{1000 + o.ID}) {
+			if got := ids(t, o, o.Notes); !slices.Equal(got, []int64{1000 + o.ID}) {
 				t.Errorf("without hooks: owner %d: notes %v", o.ID, got)
 			}
 		}
@@ -323,7 +323,7 @@ func TestLoadReChunksOnParameterOverflow(t *testing.T) {
 		db, e, s := ovRun([][][]any{ovOwnerRows(50), links(1, 32), links(33, 50),
 			targets(1, 8), targets(9, 16), targets(17, 24), targets(25, 32), targets(33, 40), targets(41, 48), targets(49, 50)}, params(100))
 		for _, o := range owners(t, db, ovOwners.Picks.OrderBy(ovNotes.Rank.Desc())) {
-			if got, want := ids(t, o, o.Picks), []int64{10*o.ID + 2, 10*o.ID + 1}; !reflect.DeepEqual(got, want) {
+			if got, want := ids(t, o, o.Picks), []int64{10*o.ID + 2, 10*o.ID + 1}; !slices.Equal(got, want) {
 				t.Errorf("owner %d: picks %v, want %v", o.ID, got, want)
 			}
 		}
@@ -341,7 +341,7 @@ func TestLoadReChunksOnParameterOverflow(t *testing.T) {
 		}
 		db, e, s := ovRun([][][]any{ovOwnerRows(50), picks(1, 16), picks(17, 32), picks(33, 48), picks(49, 50)}, params(100))
 		for _, o := range owners(t, db, ovOwners.Picks.LimitEach(1)) {
-			if got := ids(t, o, o.Picks); !reflect.DeepEqual(got, []int64{10*o.ID + 1}) {
+			if got := ids(t, o, o.Picks); !slices.Equal(got, []int64{10*o.ID + 1}) {
 				t.Errorf("owner %d: picks %v", o.ID, got)
 			}
 		}

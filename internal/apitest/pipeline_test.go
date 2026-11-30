@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestAroundsWrapInOrder(t *testing.T) {
 	if _, err := db.Query[testmodel.Invoice]().AllowUnbounded().All(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"a>", "b>", "<b", "<a"}; !reflect.DeepEqual(trace, want) {
+	if want := []string{"a>", "b>", "<b", "<a"}; !slices.Equal(trace, want) {
 		t.Errorf("%v, want %v", trace, want)
 	}
 }
@@ -229,7 +230,7 @@ func TestAroundCallingNextAgainAfterIterYielded(t *testing.T) {
 		}
 		ids = append(ids, inv.ID)
 	}
-	if !reflect.DeepEqual(ids, []int64{1, 2}) || len(errs) != 1 || !strings.Contains(errs[0].Error(), "velox: testmodel.Invoice: an Around hook called next again") {
+	if !slices.Equal(ids, []int64{1, 2}) || len(errs) != 1 || !strings.Contains(errs[0].Error(), "velox: testmodel.Invoice: an Around hook called next again") {
 		t.Errorf("ids %v, errors %v", ids, errs)
 	}
 	if e.Calls != 2 || e.Closed != 2 {

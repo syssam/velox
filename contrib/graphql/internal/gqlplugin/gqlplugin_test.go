@@ -264,7 +264,7 @@ func TestUnfilledWarning(t *testing.T) {
 		"User.followers: no add inputs; Follow.Note has no default",
 	}
 	for _, opts := range []map[string]string{nil, {"engine": "graphql-go"}, {"names": "schema", "node": "on", "orderfields": "all"}} {
-		if got := generate(modeltest.EdgeSchema(t), opts); !reflect.DeepEqual(got, want) {
+		if got := generate(modeltest.EdgeSchema(t), opts); !slices.Equal(got, want) {
 			t.Errorf("%v: warnings %q, want %q", opts, got, want)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -589,7 +590,7 @@ func TestInspectSQLiteKeyNames(t *testing.T) {
 		got[fk.Name] = fk.RefTable.Name + " " + fk.OnDelete
 	}
 	want := map[string]string{"f1": "u ", "f2": "c8 ", "g1": "u CASCADE", "g2": "u SET NULL"}
-	if !reflect.DeepEqual(got, want) {
+	if !maps.Equal(got, want) {
 		t.Errorf("keys %v, want %v", got, want)
 	}
 	if r, err := migrate.Drift(context.Background(), db, s); err != nil || len(r.Changes) != 0 || len(r.Warnings) != 0 {

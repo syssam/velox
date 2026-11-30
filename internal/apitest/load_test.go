@@ -52,7 +52,7 @@ func TestWithAttachesToOwners(t *testing.T) {
 		}
 		return out
 	}
-	if !reflect.DeepEqual(skus(0), []string{"A", "C"}) || !reflect.DeepEqual(skus(1), []string{"B"}) || len(skus(2)) != 0 {
+	if !slices.Equal(skus(0), []string{"A", "C"}) || !slices.Equal(skus(1), []string{"B"}) || len(skus(2)) != 0 {
 		t.Errorf("%v %v %v", skus(0), skus(1), skus(2))
 	}
 }

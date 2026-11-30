@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -359,7 +360,7 @@ func TestTxPinsItsShard(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(s.usP.Log, []string{"BEGIN", s.usP.SQL, "COMMIT"}) {
+		if !slices.Equal(s.usP.Log, []string{"BEGIN", s.usP.SQL, "COMMIT"}) {
 			t.Errorf("us's primary was sent %q", s.usP.Log)
 		}
 		s.check(t, hooked, [3]int{0, 0, 1}, usPrimary)
@@ -512,7 +513,7 @@ func TestSavepointChecksItsShard(t *testing.T) {
 		t.Errorf("refused fn ran: %v; fn under no shard ran: %v", ran, plain)
 	}
 	// BEGIN, the third's SAVEPOINT and RELEASE, COMMIT
-	if want := []string{"BEGIN", "SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "COMMIT"}; !reflect.DeepEqual(s.euP.Log, want) {
+	if want := []string{"BEGIN", "SAVEPOINT velox_1", "RELEASE SAVEPOINT velox_1", "COMMIT"}; !slices.Equal(s.euP.Log, want) {
 		t.Errorf("eu's primary was sent %q, want %q", s.euP.Log, want)
 	}
 }

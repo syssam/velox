@@ -3,7 +3,7 @@ package apitest
 import (
 	"context"
 	"errors"
-	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/syssam/velox"
@@ -62,7 +62,7 @@ func TestDeferredFailsClosedUntilSet(t *testing.T) {
 	// The read asks the filter; the write runs the hooks, the first outermost,
 	// and then, in next, asks the filter for the rows it changes.
 	want := []string{"filter Invoice", "outer", "inner", "filter Invoice"}
-	if !reflect.DeepEqual(calls, want) {
+	if !slices.Equal(calls, want) {
 		t.Errorf("calls %q, want %q", calls, want)
 	}
 

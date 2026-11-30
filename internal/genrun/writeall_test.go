@@ -90,7 +90,7 @@ func TestWriteAllKeepsTarget(t *testing.T) {
 	if err := WriteAll(dir, map[string][]byte{"0002_x.sql": []byte("new"), "schema.json": []byte("new schema"), "velox.sum": []byte("new sum")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := dirFiles(t, dir); !reflect.DeepEqual(got, map[string]string{"0002_x.sql": "new", "schema.json": "new schema", "velox.sum": "new sum"}) {
+	if got := dirFiles(t, dir); !maps.Equal(got, map[string]string{"0002_x.sql": "new", "schema.json": "new schema", "velox.sum": "new sum"}) {
 		t.Errorf("%v", got)
 	}
 
@@ -149,7 +149,7 @@ func TestWriteAllRemoves(t *testing.T) {
 	if err := WriteAll(dir, files, []string{"gone.go"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := treeFiles(t, dir); !reflect.DeepEqual(got, map[string]string{"a.go": "A", "old.go": "new", "pb/x.proto": "X"}) {
+	if got := treeFiles(t, dir); !maps.Equal(got, map[string]string{"a.go": "A", "old.go": "new", "pb/x.proto": "X"}) {
 		t.Errorf("%v", got)
 	}
 
@@ -195,7 +195,7 @@ func TestWriteAllCaseRename(t *testing.T) {
 	if err := WriteAll(dir, map[string][]byte{"User.go": []byte("b")}, []string{"user.go"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := treeFiles(t, dir); !reflect.DeepEqual(got, map[string]string{"User.go": "b"}) {
+	if got := treeFiles(t, dir); !maps.Equal(got, map[string]string{"User.go": "b"}) {
 		t.Errorf("%v", got)
 	}
 	if got := names(dir); !slices.Equal(got, []string{"User.go"}) {
@@ -228,7 +228,7 @@ func TestWriteAllCaseRename(t *testing.T) {
 	if err := WriteAll(dir, files, remove); err != nil {
 		t.Fatal(err)
 	}
-	if got := treeFiles(t, dir); !reflect.DeepEqual(got, map[string]string{"pb/x.go": "b"}) {
+	if got := treeFiles(t, dir); !maps.Equal(got, map[string]string{"pb/x.go": "b"}) {
 		t.Errorf("%v", got)
 	}
 	if got := names(dir); !slices.Equal(got, []string{"pb"}) {
@@ -314,7 +314,7 @@ func TestWriteAllKeepsANewFile(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	rel, _ := filepath.Rel(dir, aside)
-	if got := treeFiles(t, dir); !reflect.DeepEqual(got, map[string]string{"a.go": "A", rel + "/mine.txt": "mine"}) {
+	if got := treeFiles(t, dir); !maps.Equal(got, map[string]string{"a.go": "A", rel + "/mine.txt": "mine"}) {
 		t.Errorf("%v", got)
 	}
 }
@@ -458,7 +458,7 @@ func TestSweepLeftovers(t *testing.T) {
 	for _, m := range mine {
 		wantTree[m] = "mine"
 	}
-	if tree := treeFiles(t, dir); !reflect.DeepEqual(tree, wantTree) {
+	if tree := treeFiles(t, dir); !maps.Equal(tree, wantTree) {
 		t.Errorf("%v, want %v", tree, wantTree)
 	}
 }

@@ -257,7 +257,7 @@ func TestRecordJSONValues(t *testing.T) {
 	}
 	c := cs[0]
 	if !reflect.DeepEqual(J.Attrs.Old(c), map[string]any{"k": "v"}) || J.Shape.Old(c) != (fixture.JShape{W: 1, H: 2}) || J.Nums.Old(c) != nil ||
-		!reflect.DeepEqual(J.Tags.New(c), []string{"a", "b"}) {
+		!slices.Equal(J.Tags.New(c), []string{"a", "b"}) {
 		t.Errorf("values: attrs %#v, shape %#v, nums %#v, tags %#v", J.Attrs.Old(c), J.Shape.Old(c), J.Nums.Old(c), J.Tags.New(c))
 	}
 }

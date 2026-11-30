@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -238,7 +239,7 @@ func TestWithLoadsRunWhereTheQueryRan(t *testing.T) {
 				_, after, _ := strings.Cut(q, "FROM ")
 				got = append(got, strings.Trim(strings.Fields(after)[0], `"`))
 			}
-			if !reflect.DeepEqual(got, want) {
+			if !slices.Equal(got, want) {
 				t.Errorf("replica %d read %v, want %v", i, got, want)
 			}
 		}

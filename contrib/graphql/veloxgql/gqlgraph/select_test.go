@@ -3,6 +3,7 @@ package gqlgraph_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/syssam/velox/contrib/graphql/veloxgql/gqlgraph"
@@ -21,7 +22,7 @@ func TestSelectedConnection(t *testing.T) {
 	fragment F on Owner { age }`)
 	ctx = field(t, ctx, "owners")
 	got, ok := gqlgraph.Selected(ctx, "Owner")
-	if want := []string{"name", "age", "id"}; !ok || !reflect.DeepEqual(got, want) {
+	if want := []string{"name", "age", "id"}; !ok || !slices.Equal(got, want) {
 		t.Fatalf("Selected: %q, %v; want %q", got, ok, want)
 	}
 	again, _ := gqlgraph.Selected(ctx, "Owner")
