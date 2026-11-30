@@ -151,8 +151,7 @@ func rosterDescriptor() velox.Descriptor[Roster] {
 		},
 		SourcePtr: func(x *Roster) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case rosterColCode:
+			if col == rosterColCode {
 				x := v.(string)
 				if len(x) > 16 {
 					return errors.New("length is more than 16")

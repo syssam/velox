@@ -105,16 +105,14 @@ func groupDescriptor() velox.Descriptor[Group] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Group, i int) any {
-			switch i {
-			case groupEdgeUsers:
+			if i == groupEdgeUsers {
 				return &x.Edges.Users
 			}
 			return nil
 		},
 		SourcePtr: func(x *Group) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case groupColVisibility:
+			if col == groupColVisibility {
 				x := v.(schema.Visibility)
 				if err := veloxCheckVisibility(x); err != nil {
 					return err

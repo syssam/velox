@@ -12,7 +12,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion31
+const _ = veloxgql.GeneratedCodeIsVersion32
 
 // Label is Tag under its GraphQL type name, so that gqlgen's autobind finds the
 // Go type of the GraphQL type Label.
@@ -107,6 +107,24 @@ func (*Tag) PaginateQuery(
 		}
 	}
 	return newLabelConnection(ctx, gqlgraph.Query(untyped.FromQuery(q)), after, first, before, last, o.orderBy, o.where)
+}
+
+// Narrow is q reading only the columns that the field being resolved selects of
+// Label: the key and the foreign keys, and the column of each selected field.
+// It is for a query the application writes itself, in a field that returns
+// Label or its connection. A selection that holds a field of the application's
+// own, and a query outside a field, read every column. A resolver or a
+// directive that reads a column the client did not select must not be narrowed:
+// it sees the zero value.
+func (*Tag) Narrow(ctx context.Context, q velox.Query[Tag]) velox.Query[Tag] {
+	return gqlgraph.Narrow(ctx, q, &tagType)
+}
+
+// NarrowIn is Narrow for a field that returns an interface or a union that
+// Label belongs to, such as a federation subgraph's _entities: it reads the
+// fields that the fragments on Label select.
+func (*Tag) NarrowIn(ctx context.Context, q velox.Query[Tag]) velox.Query[Tag] {
+	return gqlgraph.NarrowIn(ctx, q, &tagType)
 }
 
 // newLabelConnection is PaginateQuery of the nodes from leads to: a query's, or

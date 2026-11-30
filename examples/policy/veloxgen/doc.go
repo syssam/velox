@@ -101,8 +101,7 @@ func docDescriptor() velox.Descriptor[Doc] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Doc, i int) any {
-			switch i {
-			case docEdgeComments:
+			if i == docEdgeComments {
 				return &x.Edges.Comments
 			}
 			return nil

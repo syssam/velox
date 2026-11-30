@@ -90,8 +90,7 @@ func commentDescriptor() velox.Descriptor[Comment] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Comment, i int) any {
-			switch i {
-			case commentEdgePost:
+			if i == commentEdgePost {
 				return &x.Edges.Post
 			}
 			return nil

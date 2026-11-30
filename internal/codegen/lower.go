@@ -387,6 +387,7 @@ func (l *lowerer) placeChecks() {
 func (l *lowerer) complete(s *entState) {
 	o := s.out
 	o.CheckCode = strings.TrimRight(strings.Join(s.cases, ""), "\n")
+	o.CheckCases = len(s.cases)
 	if len(s.names) > 0 {
 		read := fmt.Sprintf("fds := %s.FieldDescriptors(%s, %s)", s.l.vschema, s.descsOf, strings.Join(s.names, ", "))
 		s.setup = append([]string{read}, s.setup...)

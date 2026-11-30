@@ -83,8 +83,7 @@ func lineDescriptor() velox.Descriptor[Line] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Line, i int) any {
-			switch i {
-			case lineEdgeSample:
+			if i == lineEdgeSample {
 				return &x.Edges.Sample
 			}
 			return nil

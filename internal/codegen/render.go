@@ -606,23 +606,19 @@ func entityDescriptor(w *writer, o *Out, e *OutEntity) {
 		w.p("Schema: %s,", e.Schema)
 	}
 	w.p("FieldPtr: func(x *%s, i int) any {", e.Name)
-	w.p("switch i {")
+	ptrs := make([]ptrCase, len(e.Fields))
 	for i, f := range e.Fields {
-		w.p("case %s:", colConst(e, i))
-		w.p("return &x.%s", f.GoName)
+		ptrs[i] = ptrCase{colConst(e, i), "&x." + f.GoName}
 	}
-	w.p("}")
-	w.p("return nil")
+	w.ptrSwitch(ptrs)
 	w.p("},")
 	if len(e.Rels) > 0 {
 		w.p("EdgeFieldPtr: func(x *%s, i int) any {", e.Name)
-		w.p("switch i {")
+		ptrs := make([]ptrCase, len(e.Rels))
 		for i, r := range e.Rels {
-			w.p("case %s:", edgeConst(e, i))
-			w.p("return &x.Edges.%s", r.GoName)
+			ptrs[i] = ptrCase{edgeConst(e, i), "&x.Edges." + r.GoName}
 		}
-		w.p("}")
-		w.p("return nil")
+		w.ptrSwitch(ptrs)
 		w.p("},")
 	}
 	if len(e.Rels) > 0 {
@@ -630,14 +626,45 @@ func entityDescriptor(w *writer, o *Out, e *OutEntity) {
 	}
 	if e.CheckCode != "" {
 		w.p("Check: func(col int, v any) error {")
-		w.p("switch col {")
-		w.p("%s", e.CheckCode)
-		w.p("}")
+		if e.CheckCases == 1 {
+			// One case is an if, which gocritic's singleCaseSwitch asks for.
+			head, body, _ := strings.Cut(e.CheckCode, "\n")
+			w.p("if col == %s {", strings.TrimSuffix(strings.TrimPrefix(head, "case "), ":"))
+			w.p("%s", body)
+			w.p("}")
+		} else {
+			w.p("switch col {")
+			w.p("%s", e.CheckCode)
+			w.p("}")
+		}
 		w.p("return nil")
 		w.p("},")
 	}
 	w.p("}")
 	w.p("}")
+}
+
+// ptrCase is one case of a Descriptor's FieldPtr or EdgeFieldPtr: the
+// position's constant and the pointer it returns.
+type ptrCase struct{ pos, ptr string }
+
+// ptrSwitch writes the body of a function that returns the pointer of a
+// position: a switch, or an if where there is one case, as gocritic's
+// singleCaseSwitch asks, and nil for any other.
+func (w *writer) ptrSwitch(cases []ptrCase) {
+	if len(cases) == 1 {
+		w.p("if i == %s {", cases[0].pos)
+		w.p("return %s", cases[0].ptr)
+		w.p("}")
+	} else {
+		w.p("switch i {")
+		for _, c := range cases {
+			w.p("case %s:", c.pos)
+			w.p("return %s", c.ptr)
+		}
+		w.p("}")
+	}
+	w.p("return nil")
 }
 
 // descriptorWhat is what e's Descriptor holds, as its doc comment lists it.

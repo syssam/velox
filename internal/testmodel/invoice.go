@@ -169,8 +169,7 @@ func invoiceDescriptor() velox.Descriptor[Invoice] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Invoice, i int) any {
-			switch i {
-			case invoiceEdgeItems:
+			if i == invoiceEdgeItems {
 				return &x.Edges.Items
 			}
 			return nil

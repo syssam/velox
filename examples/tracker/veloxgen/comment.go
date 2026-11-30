@@ -160,8 +160,7 @@ func commentDescriptor() velox.Descriptor[Comment] {
 		},
 		SourcePtr: func(x *Comment) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case commentColBody:
+			if col == commentColBody {
 				x := v.(string)
 				if x == "" {
 					return errors.New("must not be empty")

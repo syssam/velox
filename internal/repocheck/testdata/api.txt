@@ -133,7 +133,7 @@ const EdgeClear
 const EdgePage
 const EdgeRemove
 const EdgeSet
-const GeneratedCodeIsVersion32
+const GeneratedCodeIsVersion33
 const LockForShare
 const LockForUpdate
 const LockNoWait
@@ -1676,6 +1676,7 @@ func Or(ps ...velox.Predicate) velox.Predicate
 func OrderByTerm(t Term, desc bool) velox.OrderTerm
 func OrderValueTerm(o velox.OrderTerm) bool
 func Query(db *velox.DB, t Table) TableQuery
+func QueryColumns[E any](q velox.Query[E], cs ...int) velox.Query[E]
 func QueryDB(q TableQuery) *velox.DB
 func Rewrites(db *velox.DB) bool
 func RowsOf[E any](r Rows) []E
@@ -1785,7 +1786,7 @@ const CodeNotFound
 const CodeTimeout
 const CodeTooCostly
 const CodeUnauthenticated
-const GeneratedCodeIsVersion31
+const GeneratedCodeIsVersion32
 const OrderDirectionAsc OrderDirection
 const OrderDirectionDesc OrderDirection
 func (b *Bytes) UnmarshalGQL(v any) error

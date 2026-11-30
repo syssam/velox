@@ -47,7 +47,7 @@ statements and transactions. Both depend on the root module
 - Generated code imports `veloxgql` and `gqlgraph` from this module. It
   also imports the root `github.com/syssam/velox` and
   `github.com/syssam/velox/untyped`. Compatibility follows
-  `veloxgql.GeneratedCodeIsVersion31`, not semantic versioning.
+  `veloxgql.GeneratedCodeIsVersion32`, not semantic versioning.
 - veloxgql's limits live on the `velox.DB` (`veloxgql.WithLimits`). The
   runtime reads through velox's untyped `Table` and `TableQuery`, under the
   DB's policies, except for the node type lookup and foreign-key ID

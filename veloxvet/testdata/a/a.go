@@ -177,6 +177,10 @@ func untypedQueries(ctx context.Context, db *velox.DB) {
 	untyped.Query(db, t).One(ctx)
 	untyped.FromQuery(db.Query[tm.Invoice]()).All(ctx) // want `All reads a query`
 	untyped.FromQuery(db.Query[tm.Invoice]().Limit(1)).All(ctx)
+	// QueryColumns keeps the bound it was given.
+	untyped.QueryColumns(db.Query[tm.Invoice]()).All(ctx) // want `All reads a query`
+	untyped.QueryColumns(db.Query[tm.Invoice]().Limit(1)).All(ctx)
+	untyped.QueryColumns(db.Query[tm.Invoice]().AllowUnbounded()).All(ctx)
 }
 
 // Edge queries, from velox-gen's QueryX methods, and the package's own

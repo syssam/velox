@@ -97,16 +97,14 @@ func labelDescriptor() velox.Descriptor[Label] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Label, i int) any {
-			switch i {
-			case labelEdgeIssues:
+			if i == labelEdgeIssues {
 				return &x.Edges.Issues
 			}
 			return nil
 		},
 		SourcePtr: func(x *Label) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case labelColName:
+			if col == labelColName {
 				x := v.(string)
 				if x == "" {
 					return errors.New("must not be empty")

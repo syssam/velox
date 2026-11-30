@@ -17,6 +17,22 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- velox-graphql writes `func (*E) Narrow` and `NarrowIn` for each type: a query
+  the application writes itself reads only the columns the field being
+  resolved selects, as a connection's does. `NarrowIn` is for a field that
+  returns an interface or a union, such as a federation subgraph's
+  `_entities`. A selection that holds a field of the application's own, or a
+  query outside a field, reads every column (ADR 0189). New:
+  `gqlgraph.Narrow` and `NarrowIn`, `untyped.QueryColumns`.
+  `veloxgql.GeneratedCodeIsVersion32` replaces Version31.
+- velox-gen writes a one-case `switch` in a Descriptor, in `FieldPtr`,
+  `EdgeFieldPtr` and `Check`, as an `if`, which gocritic's `singleCaseSwitch`
+  asks for. `velox.GeneratedCodeIsVersion33` replaces Version32. Regenerate
+  with the new `velox-gen`: code that names the old constant does not compile
+  against the new runtime.
+- A batch's reader unparks the goroutines that wait for its read before it
+  wakes them, as graphql-go's wave coordinator asks, so a loader's wave no
+  longer flushes early while a woken waiter has yet to run.
 - A relation's `Set`, `Add` and `Remove` take keys of the target's key
   type, inferred from its `VeloxKey` as `IDs` infers it (ADR 0188):
   `Posts.Tags.Add(ids...)` with `ids []int64` compiles, and `Add(ids)`

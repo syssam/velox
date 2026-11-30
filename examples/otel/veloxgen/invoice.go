@@ -89,8 +89,7 @@ func invoiceDescriptor() velox.Descriptor[Invoice] {
 			return nil
 		},
 		Check: func(col int, v any) error {
-			switch col {
-			case invoiceColStatus:
+			if col == invoiceColStatus {
 				x := v.(InvoiceStatus)
 				if !x.IsValid() {
 					return errors.New("is not one of sent, paid")

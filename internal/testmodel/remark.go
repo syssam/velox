@@ -92,8 +92,7 @@ func remarkDescriptor() velox.Descriptor[Remark] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Remark, i int) any {
-			switch i {
-			case remarkEdgePaper:
+			if i == remarkEdgePaper {
 				return &x.Edges.Paper
 			}
 			return nil

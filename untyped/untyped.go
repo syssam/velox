@@ -16,6 +16,7 @@ package untyped
 
 import (
 	"fmt"
+	"slices"
 	"unsafe"
 
 	"github.com/syssam/velox"
@@ -417,6 +418,32 @@ func FromQuery[E any](q velox.Query[E]) TableQuery {
 		t = TableOf[E]()
 	}
 	return engine.TableQueryOf(s.DB, t, s.St, s.Err, s.Loads, s.After, s.Joins)
+}
+
+// QueryColumns returns q selecting only the columns cs, indexes into the
+// entity's columns, as Query.Columns does with handles: the other fields keep
+// their zero values, and no column selects every column. An index out of
+// range fails the query.
+func QueryColumns[E any](q velox.Query[E], cs ...int) velox.Query[E] {
+	s := (*engine.QueryState)(unsafe.Pointer(&q))
+	if len(cs) == 0 {
+		s.St.Columns = nil
+		return q
+	}
+	if s.DB != nil {
+		if info := TableOf[E]().Info(); info != nil {
+			for _, c := range cs {
+				if c < 0 || c >= len(info.Columns) {
+					if s.Err == nil {
+						s.Err = fmt.Errorf("velox: %s: QueryColumns was given column %d, of %d", info.Name, c, len(info.Columns))
+					}
+					return q
+				}
+			}
+		}
+	}
+	s.St.Columns = slices.Clone(cs)
+	return q
 }
 
 // And is true when every p is: velox.And, of untyped conditions.

@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion31
+const _ = veloxgql.GeneratedCodeIsVersion32
 
 // Devices is the edge devices: a connection to the Device nodes it leads to.
 // Its queries batch with the same edge of every row on a's page.
@@ -103,6 +103,24 @@ func (*APIKey) PaginateQuery(
 		}
 	}
 	return newAPIKeyConnection(ctx, gqlgraph.Query(untyped.FromQuery(q)), after, first, before, last, o.orderBy, o.where)
+}
+
+// Narrow is q reading only the columns that the field being resolved selects of
+// APIKey: the key and the foreign keys, and the column of each selected field.
+// It is for a query the application writes itself, in a field that returns
+// APIKey or its connection. A selection that holds a field of the application's
+// own, and a query outside a field, read every column. A resolver or a
+// directive that reads a column the client did not select must not be narrowed:
+// it sees the zero value.
+func (*APIKey) Narrow(ctx context.Context, q velox.Query[APIKey]) velox.Query[APIKey] {
+	return gqlgraph.Narrow(ctx, q, &aPIKeyType)
+}
+
+// NarrowIn is Narrow for a field that returns an interface or a union that
+// APIKey belongs to, such as a federation subgraph's _entities: it reads the
+// fields that the fragments on APIKey select.
+func (*APIKey) NarrowIn(ctx context.Context, q velox.Query[APIKey]) velox.Query[APIKey] {
+	return gqlgraph.NarrowIn(ctx, q, &aPIKeyType)
 }
 
 // newAPIKeyConnection is PaginateQuery of the nodes from leads to: a query's,

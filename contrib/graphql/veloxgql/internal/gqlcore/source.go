@@ -181,6 +181,27 @@ func Selected(ctx context.Context, typ string) (fields []string, ok bool) {
 	})
 }
 
+// SelectedIn is Selected for a field the caller says returns an interface or a
+// union that the object type typ belongs to, as a federation subgraph's
+// _entities returns the _Entity union: the fields selected on typ by the
+// field's fragments, those on typ and on the interfaces it implements, and
+// without __typename. ok is false where the source cannot read the
+// selection, as Selected says, and the caller then reads every column.
+//
+// The caller's say-so matters: a field of another type, whose selection holds
+// a field named as typ's, would otherwise be read as typ's. The result is
+// computed once per field occurrence and type per table, apart from
+// Selected's.
+func SelectedIn(ctx context.Context, typ string) (fields []string, ok bool) {
+	f, ok := FieldOf(ctx)
+	if !ok || f.Key == nil || f.Sel == nil {
+		return nil, false
+	}
+	return f.Table.Selected(f.Key, "in "+typ, func() ([]string, bool) {
+		return selectedOn([]Selection{f.Sel}, typ)
+	})
+}
+
 // computeSelected is Selected's result for f, computed.
 func computeSelected(f Field, typ string) ([]string, bool) {
 	var objs []Selection // the selections on the objects of typ
@@ -216,6 +237,12 @@ func computeSelected(f Field, typ string) ([]string, bool) {
 	default:
 		return nil, false
 	}
+	return selectedOn(objs, typ)
+}
+
+// selectedOn is the names of the fields the selections objs select on typ,
+// each once, without __typename; ok is false when one cannot be read.
+func selectedOn(objs []Selection, typ string) ([]string, bool) {
 	fields := []string{}
 	for _, s := range objs {
 		cs, ok := on(s, typ)

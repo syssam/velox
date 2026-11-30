@@ -26,7 +26,7 @@ here instead of in their own contracts.
 - Errors: `Error` (`Pos`, `Schema`, `Where`, `Reason`), `FileError` (`Path`, `Line`, `Reason`), `NoSchemas` [graph.go:Error] [methods.go:FileError] [discover.go:NoSchemas].
 - `Cache`, `NewCache`, `WithCache`, `CacheOf`: one run's memo of `go list`/`go env` output and parsed user files, with Cache methods mirroring the package functions [cache.go:Cache]. `Cache.ModuleDir(dir, pattern, env)` has no package-level twin. It answers from a held, successful `go list` and reports ok=false when it holds none; `internal/genrun.ModuleDir` relies on it [cache.go:ModuleDir].
 - `TempPrefix` (`.velox-gen-`) starts the name of `Load`'s temp directory; `SweepStaleDirs(modDir, prefix, now)` removes the directories of `modDir` with that prefix last modified more than `StaleAfter` (one hour) before `now`, and `velox-gen verify` uses it for its own directories [load.go:TempPrefix] [load.go:StaleAfter] [load.go:SweepStaleDirs].
-- `GeneratedCodeVersion = 32` is the N of `velox.GeneratedCodeIsVersionN` [out.go:GeneratedCodeVersion].
+- `GeneratedCodeVersion = 33` is the N of `velox.GeneratedCodeIsVersionN` [out.go:GeneratedCodeVersion].
 
 ## Invariants
 - `Build` returns every broken rule as `*Error` values joined with `errors.Join`, ordered by schema then rule number. It does not change its input [build.go:Build].

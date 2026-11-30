@@ -89,6 +89,7 @@ var roles = func() map[string]funcRole {
 		veloxPath + ".QueryEdge":                  {roleNew, 0},
 		untypedPath + ".Query":                    {roleNew, 0},
 		untypedPath + ".FromQuery":                {roleFrom, 0},
+		untypedPath + ".QueryColumns":             {roleKeep, 0},
 		enginePath + ".QueryTable":                {roleNew, 0},
 		veloxPath + ".Scan":                       {roleRead, 1},
 		veloxPath + ".Query.Limit":                {roleLimit, 0},

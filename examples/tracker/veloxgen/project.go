@@ -130,16 +130,14 @@ func projectDescriptor() velox.Descriptor[Project] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Project, i int) any {
-			switch i {
-			case projectEdgeIssues:
+			if i == projectEdgeIssues {
 				return &x.Edges.Issues
 			}
 			return nil
 		},
 		SourcePtr: func(x *Project) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case projectColName:
+			if col == projectColName {
 				x := v.(string)
 				if x == "" {
 					return errors.New("must not be empty")

@@ -157,8 +157,7 @@ func postDescriptor() velox.Descriptor[Post] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Post, i int) any {
-			switch i {
-			case postEdgeAuthor:
+			if i == postEdgeAuthor {
 				return &x.Edges.Author
 			}
 			return nil

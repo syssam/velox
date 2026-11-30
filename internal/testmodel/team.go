@@ -83,8 +83,7 @@ func teamDescriptor() velox.Descriptor[Team] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Team, i int) any {
-			switch i {
-			case teamEdgePlayers:
+			if i == teamEdgePlayers {
 				return &x.Edges.Players
 			}
 			return nil

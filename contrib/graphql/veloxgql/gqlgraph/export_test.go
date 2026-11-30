@@ -190,10 +190,10 @@ func basePtr(p any) any {
 	return p
 }
 
-// Selected, Narrow and Columns export the selection's columns to the tests.
+// Selected, NarrowTable and Columns export the selection's columns to the tests.
 var (
-	Selected = selected
-	Narrow   = narrow
+	Selected    = selected
+	NarrowTable = narrow
 )
 
 func (c *Type) Columns(fields []string, order ...Order) []int {

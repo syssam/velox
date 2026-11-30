@@ -162,16 +162,14 @@ func invoiceDescriptor() velox.Descriptor[Invoice] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Invoice, i int) any {
-			switch i {
-			case invoiceEdgeLines:
+			if i == invoiceEdgeLines {
 				return &x.Edges.Lines
 			}
 			return nil
 		},
 		SourcePtr: func(x *Invoice) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case invoiceColStatus:
+			if col == invoiceColStatus {
 				x := v.(InvoiceStatus)
 				if !x.IsValid() {
 					return errors.New("is not one of draft, sent, paid")

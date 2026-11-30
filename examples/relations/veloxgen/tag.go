@@ -85,8 +85,7 @@ func tagDescriptor() velox.Descriptor[Tag] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Tag, i int) any {
-			switch i {
-			case tagEdgePosts:
+			if i == tagEdgePosts {
 				return &x.Edges.Posts
 			}
 			return nil

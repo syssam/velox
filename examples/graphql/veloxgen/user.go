@@ -125,16 +125,14 @@ func userDescriptor() velox.Descriptor[User] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *User, i int) any {
-			switch i {
-			case userEdgePosts:
+			if i == userEdgePosts {
 				return &x.Edges.Posts
 			}
 			return nil
 		},
 		SourcePtr: func(x *User) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case userColRole:
+			if col == userColRole {
 				x := v.(UserRole)
 				if !x.IsValid() {
 					return errors.New("is not one of admin, member")

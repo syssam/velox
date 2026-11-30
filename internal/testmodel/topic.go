@@ -84,16 +84,14 @@ func topicDescriptor() velox.Descriptor[Topic] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Topic, i int) any {
-			switch i {
-			case topicEdgePapers:
+			if i == topicEdgePapers {
 				return &x.Edges.Papers
 			}
 			return nil
 		},
 		SourcePtr: func(x *Topic) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case topicColID:
+			if col == topicColID {
 				x := v.(string)
 				if len(x) > 36 {
 					return errors.New("length is more than 36")

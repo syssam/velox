@@ -139,8 +139,7 @@ func membershipDescriptor() velox.Descriptor[Membership] {
 		},
 		SourcePtr: func(x *Membership) *velox.Source { return &x.source },
 		Check: func(col int, v any) error {
-			switch col {
-			case membershipColRole:
+			if col == membershipColRole {
 				x := v.(MembershipRole)
 				if !x.IsValid() {
 					return errors.New("is not one of owner, member")

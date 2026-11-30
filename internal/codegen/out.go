@@ -104,6 +104,7 @@ type OutEntity struct {
 	// file declares, sorted by name.
 	Checks     []*OutCheck
 	CheckCode  string // the cases of Check's switch on the column, "" when none
+	CheckCases int    // how many cases CheckCode holds
 	CheckSetup string // statements run once inside Descriptor before the literal (regexps, validator funcs, descriptor reads), "" when none
 }
 
@@ -182,4 +183,4 @@ const privacyPkg = "github.com/syssam/velox/privacy"
 // the velox.GeneratedCodeIsVersionN guard in every generated file.
 // testdata/golden/shape.txt records it with a hash of the golden code's
 // shape, and a test fails when the shape changes and it does not.
-const GeneratedCodeVersion = 32
+const GeneratedCodeVersion = 33

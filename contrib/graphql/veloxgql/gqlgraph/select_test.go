@@ -122,10 +122,10 @@ func TestNarrow(t *testing.T) {
 		q    untyped.TableQuery
 		want string
 	}{
-		{"every column", gqlgraph.Narrow(q, nil), `SELECT "id", "name", "age" FROM "owners"`},
-		{"two", gqlgraph.Narrow(q, idName), `SELECT "id", "name" FROM "owners"`},
-		{"never added", gqlgraph.Narrow(q.Columns(int(owners.ID.I), int(owners.Age.I)), idName), `SELECT "id" FROM "owners"`},
-		{"none selected", gqlgraph.Narrow(q.Columns(int(owners.ID.I)), []int{int(owners.Age.I)}), `SELECT "id" FROM "owners"`},
+		{"every column", gqlgraph.NarrowTable(q, nil), `SELECT "id", "name", "age" FROM "owners"`},
+		{"two", gqlgraph.NarrowTable(q, idName), `SELECT "id", "name" FROM "owners"`},
+		{"never added", gqlgraph.NarrowTable(q.Columns(int(owners.ID.I), int(owners.Age.I)), idName), `SELECT "id" FROM "owners"`},
+		{"none selected", gqlgraph.NarrowTable(q.Columns(int(owners.ID.I)), []int{int(owners.Age.I)}), `SELECT "id" FROM "owners"`},
 	} {
 		log.take("")
 		if _, err := c.q.All(context.Background()); err != nil {
