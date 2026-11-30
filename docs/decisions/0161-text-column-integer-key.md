@@ -46,7 +46,7 @@ from the cast, in a `CASE`, so no text fails the statement.
   searched (`SEARCH vx1 … (id=?)`), where 0157's form built an automatic
   index or scanned.
 
-`int64Text` (`internal/engine/render.go`) matches exactly the texts
+`int64Text` (`internal/engine/render_pred.go`) matches exactly the texts
 `strconv.FormatInt` writes: `0`, or an optional `-` and up to 18 digits with
 no leading zero, or 19 digits up to 9223372036854775807 spelled digit by
 digit, or `-9223372036854775808`. It has no `?`, which MySQL's driver counts
