@@ -77,6 +77,7 @@ func TestCheckGQLGenConfigWorkspace(t *testing.T) {
 	const binds = "models:\n  ID:\n    model: github.com/syssam/velox/contrib/graphql/veloxgql/gqlgenx.Int64ID\n"
 	const none = "models:\n  ID:\n    model: github.com/99designs/gqlgen/graphql.ID\n"
 	work := func(t *testing.T, config string) string {
+		t.Helper()
 		top := t.TempDir()
 		writeFiles(t, top, map[string]string{
 			"go.work":                 "go 1.27\n\nuse (\n\t./schema // the schema\n\t\"./server\"\n)\nuse ./other\n",

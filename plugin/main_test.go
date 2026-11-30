@@ -41,6 +41,7 @@ func request(t *testing.T, r plugin.Request) string {
 var current = plugin.Supports{Protocol: 2, Model: 3}
 
 func good(t *testing.T) string {
+	t.Helper()
 	return request(t, plugin.Request{Protocol: 2, Generator: "velox-gen (devel)", OutPackage: "gen", Model: &plugin.Model{Version: 3}})
 }
 

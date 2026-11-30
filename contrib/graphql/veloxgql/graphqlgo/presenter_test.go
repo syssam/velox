@@ -276,6 +276,7 @@ func recoveredPanic(t *testing.T) error {
 // quiet sends slog's default logger to nowhere until the test ends: the
 // test logs errors on purpose.
 func quiet(t *testing.T) {
+	t.Helper()
 	old := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))
 	t.Cleanup(func() { slog.SetDefault(old) })

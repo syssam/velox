@@ -437,7 +437,10 @@ Tests use the standard library only, with no assertion library:
 - Compare slices and maps of comparable values with `slices.Equal` and
   `maps.Equal`, which check types at compile time. They count nil and empty
   as equal; where a test tells them apart, and for other values, use
-  `reflect.DeepEqual`. velox does not take go-cmp, to keep the root module's
+  `reflect.DeepEqual`.
+- A setup or assertion helper calls `t.Helper()` first, so a failure names
+  its caller's line. A shared test body, which runs subtests or holds the
+  checks themselves, does not: its failure names its own line. velox does not take go-cmp, to keep the root module's
   dependencies to its three drivers.
 
 velox departs from the guide on purpose in two places:

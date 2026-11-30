@@ -139,6 +139,7 @@ func bump(ctx context.Context, tx *velox.DB, between func()) (wgCents, error) {
 // that must take turns each need their own: context.Background() is one
 // value for all of them.
 func fresh(t *testing.T) context.Context {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	return ctx

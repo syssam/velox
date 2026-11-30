@@ -479,6 +479,7 @@ func TestRenderPostgresExecutes(t *testing.T) {
 // runPostgres runs ss as the runner will: a script in a transaction with
 // SET LOCAL lock_timeout, a no-transaction script statement by statement.
 func runPostgres(t *testing.T, db *sql.DB, ss []migrate.Script) {
+	t.Helper()
 	runPostgresResuming(t, db, ss, false)
 }
 

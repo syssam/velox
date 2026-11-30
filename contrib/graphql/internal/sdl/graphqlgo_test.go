@@ -20,6 +20,7 @@ const genPath = "example.com/app/gen"
 // graphqlGoModel is the test model for graphqlGo(wide): as written, with
 // no RelayConnection, when wide, as wideConfig is the old velox's.
 func graphqlGoModel(t *testing.T, wide bool) *plugin.Model {
+	t.Helper()
 	if wide {
 		return modeltest.NoRelay(t, modeltest.GraphQLGo(t))
 	}

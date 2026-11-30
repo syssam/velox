@@ -39,6 +39,7 @@ func TestSQLiteOrphansAlreadyThere(t *testing.T) {
 	d := velox.SQLite
 	base := dirOf(t, d, step{to: keyed(""), name: "base"})
 	setup := func(t *testing.T) *sql.DB {
+		t.Helper()
 		db, _ := freshDB(t, d)
 		mustUp(t, db, base)
 		mustExec(t, db, "INSERT INTO p (id) VALUES (1)")

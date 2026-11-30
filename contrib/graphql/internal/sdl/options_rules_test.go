@@ -111,6 +111,7 @@ func orderThing(t *testing.T) *plugin.Model {
 // an order on a json field and an unguarded order on a field with a
 // directive.
 func annotatedOrder(t *testing.T, m *plugin.Model) *plugin.Model {
+	t.Helper()
 	m.Entities[0].Fields[10].Annotations = nil // data
 	m.Entities[0].Fields[14].Annotations = ann(t, graphql.OrderField("TAG"), graphql.OrderUnguarded(), sensitiveDir())
 	return m
@@ -219,6 +220,7 @@ func TestOrderName(t *testing.T) {
 // connModel is a workspace with a QueryField and no RelayConnection, a
 // member with both, and a person with neither.
 func connModel(t *testing.T) (*plugin.Model, *plugin.Entity) {
+	t.Helper()
 	ws := entity("Workspace", field("name", "string"))
 	ws.Annotations = ann(t, graphql.QueryField())
 	member := entity("Member", field("name", "string"))
@@ -291,6 +293,7 @@ func TestQueryFieldsAll(t *testing.T) {
 // orderModel is an order with an Optional field, a Required foreign key
 // declared as a field, an optional one, and a create input.
 func orderModel(t *testing.T) *plugin.Model {
+	t.Helper()
 	nick := field("nick", "string")
 	nick.Optional = true
 	order := entity("Order", nick, field("customer_id", "int64"), field("ref_id", "int64"))

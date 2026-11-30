@@ -648,14 +648,7 @@ func TestVerifyGeneratedNeedsTheOutputPackage(t *testing.T) {
 // and the working directory in the module, and a relative -out.
 func TestRelativeDirAsTheBinaryRuns(t *testing.T) {
 	dir := genModuleSerial(t, nil)
-	old, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(old) })
+	t.Chdir(dir)
 	inCwd := func(args ...string) (int, string, string) {
 		var out, errs strings.Builder
 		code := run(args, ".", offlineEnv(), &out, &errs)

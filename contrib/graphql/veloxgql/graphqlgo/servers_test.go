@@ -126,6 +126,7 @@ func connBindings[E any](typ string) graphql.SchemaOption {
 // graphqlgoServer serves paritySDL through graphql-go, whose root
 // resolvers read on db, with opts and graphqlgo.ErrorPresenter.
 func graphqlgoServer(t testing.TB, db *velox.DB, opts ...graphql.ExecutorOption) server {
+	t.Helper()
 	opts = append([]graphql.ExecutorOption{graphql.WithErrorPresenter(graphqlgo.ErrorPresenter(nil))}, opts...)
 	return bound(db, executorServer(newExecutor(graphqlgoSchema(t), opts...)))
 }

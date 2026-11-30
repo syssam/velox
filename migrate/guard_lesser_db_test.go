@@ -17,6 +17,7 @@ func TestMySQLDropColumnPlainIndexIsANote(t *testing.T) {
 	d := velox.MySQL
 	a, b := migrate.Column{Name: "a", Type: "int", Nullable: true}, migrate.Column{Name: "b", Type: "int", Nullable: true}
 	setup := func(t *testing.T, hand string) (func() error, func() []string) {
+		t.Helper()
 		db, _ := freshDB(t, d)
 		fsys := dirOf(t, d, step{to: oneTable(d, a, b), name: "base"})
 		mustUp(t, db, fsys)

@@ -74,6 +74,7 @@ func nestedServers(t testing.TB, db *velox.DB) []struct {
 	name string
 	srv  server
 } {
+	t.Helper()
 	return []struct {
 		name string
 		srv  server

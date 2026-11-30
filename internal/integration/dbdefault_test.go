@@ -131,6 +131,7 @@ func (*blank) VeloxMeta() *velox.Meta[blank] {
 
 // freshGadgets creates the gadgets table anew for one test.
 func freshGadgets(t *testing.T, tg target) {
+	t.Helper()
 	tg.exec(t, "DROP TABLE IF EXISTS gadgets")
 	tg.exec(t, gadgetDDL(tg.d))
 	t.Cleanup(func() { tg.exec(t, "DROP TABLE IF EXISTS gadgets") })

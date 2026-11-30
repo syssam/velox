@@ -11,6 +11,7 @@ import (
 // namesModel is a sales order with a customer, by the foreign key
 // customer_id, and an image_url, whose schema and Go names differ in case.
 func namesModel(t *testing.T) *plugin.Model {
+	t.Helper()
 	ck := &plugin.Field{Name: "customer_id", GoName: "CustomerID", Type: "int64", Annotations: ann(t, graphql.WhereOps())}
 	img := &plugin.Field{Name: "image_url", GoName: "ImageURL", Type: "string", Annotations: ann(t, graphql.WhereOps(graphql.OpsEquality))}
 	order := entity("SalesOrder", ck, img)

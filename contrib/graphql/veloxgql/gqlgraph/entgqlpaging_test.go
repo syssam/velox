@@ -95,6 +95,7 @@ func usersDB(t *testing.T, names []string, ages []any) *velox.DB {
 // probeUsers opens the database of the probe's P cases: User-5 to User-1,
 // with the ages 30, NULL, 20, NULL and 40.
 func probeUsers(t *testing.T) *velox.DB {
+	t.Helper()
 	return usersDB(t, []string{"User-5", "User-4", "User-3", "User-2", "User-1"}, []any{30, nil, 20, nil, 40})
 }
 

@@ -12,6 +12,7 @@ import (
 
 // plainServers are both engines' servers with no setup (decision 0173).
 func plainServers(t *testing.T) map[string]server {
+	t.Helper()
 	return map[string]server{
 		"graphqlgo": executorServer(newExecutor(graphqlgoSchema(t), graphql.WithErrorPresenter(graphqlgo.ErrorPresenter(nil)))),
 		"gqlgen":    gqlgenPlainServer(),

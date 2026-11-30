@@ -317,6 +317,7 @@ func TestMigrateSQLiteDropCycle(t *testing.T) {
 	from := mustTables(d, caseNamed("create-tables").to)
 	to := mustTables(d, nil)
 	setup := func(t *testing.T) (*sql.DB, fstest.MapFS) {
+		t.Helper()
 		db, _ := freshDB(t, d)
 		fsys := dirOf(t, d, step{to: from, name: "from"})
 		mustUp(t, db, fsys)

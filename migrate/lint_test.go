@@ -514,6 +514,7 @@ func TestLintPos(t *testing.T) {
 	t.Parallel()
 	pgM, lite := velox.Postgres, velox.SQLite
 	byName := func(t *testing.T, name string, d velox.Dialect) (*migrate.Schema, []migrate.Finding) {
+		t.Helper()
 		c := caseNamed(name)
 		from, to := models(t, c, d)
 		return to, lint(t, from, diff(t, from, to, c.opts))

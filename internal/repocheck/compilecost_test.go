@@ -485,6 +485,7 @@ func TestGenericTypesCompileSmall(t *testing.T) {
 		t.Fatal(err)
 	}
 	size := func(t *testing.T, pkg string) int64 {
+		t.Helper()
 		out := filepath.Join(t.TempDir(), pkg+".a") // a package may be built by two subtests at once
 		// -trimpath: without it the archive holds the checkout's path, so a
 		// size depends on where the repository is.

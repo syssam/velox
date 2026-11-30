@@ -21,6 +21,7 @@ import (
 // providers returns an SDK tracer provider exporting synchronously to a
 // discarding exporter, and a meter provider read by a manual reader.
 func providers(b *testing.B) (*sdktrace.TracerProvider, *sdkmetric.MeterProvider) {
+	b.Helper()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sdktrace.NewSimpleSpanProcessor(tracetest.NewNoopExporter())))
 	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewManualReader()))
 	b.Cleanup(func() {

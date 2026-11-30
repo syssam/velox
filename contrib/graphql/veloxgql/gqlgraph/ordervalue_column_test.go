@@ -18,6 +18,7 @@ import (
 // mixedUsers opens users with ties in their names' first letters, NULL
 // ages and ties in the ages.
 func mixedUsers(t *testing.T) (*velox.DB, []user) {
+	t.Helper()
 	names := []string{"bo", "Al", "cy", "ann", "Bea", "abe", "Cal", "bob", "amy", "cid", "Ben", "ada"}
 	ages := []any{30, nil, 20, 30, nil, 20, 40, 30, nil, 20, 30, nil}
 	db := usersDB(t, names, ages)

@@ -227,6 +227,7 @@ func TestSQLiteIsolation(t *testing.T) {
 func TestBeginOnConnFailures(t *testing.T) {
 	ctx := context.Background()
 	on := func(t *testing.T) (*sql.DB, conn.SQL) {
+		t.Helper()
 		db, _ := oneConn(t)
 		return db, conn.NewSQL(db)
 	}

@@ -17,6 +17,7 @@ func BenchmarkJoin(b *testing.B) {
 			setup(b, tg)
 			seedScan(b, tg)
 			check := func(b *testing.B, rows []*testmodel.Item, wantInvoice bool) {
+				b.Helper()
 				if len(rows) != 100 {
 					b.Fatalf("got %d rows, want 100", len(rows))
 				}
