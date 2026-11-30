@@ -122,11 +122,11 @@ func TestAfterMixedDirections(t *testing.T) {
 	text, args := sqlOK(t)(db.Query[testmodel.Invoice]().OrderBy(I.OrgID.Asc(), I.Total.Desc(), I.ID.Asc()).After(last).Limit(10).SQL(ctx))
 	want := ` WHERE ("org_id" > $1 OR ("org_id" = $2 AND "total" < $3) OR ("org_id" = $4 AND "total" = $5 AND "id" > $6)) ORDER BY "org_id", "total" DESC, "id" LIMIT 10`
 	if !strings.HasSuffix(text, want) {
-		t.Errorf("%s", text)
+		t.Errorf("%s\nwant it to end with %s", text, want)
 	}
 	wantArgs := []any{int64(3), int64(3), 2.5, int64(3), 2.5, int64(7)}
 	if !reflect.DeepEqual(args, wantArgs) {
-		t.Errorf("%#v", args)
+		t.Errorf("%#v, want %#v", args, wantArgs)
 	}
 }
 

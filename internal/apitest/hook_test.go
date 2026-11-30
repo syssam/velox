@@ -698,7 +698,7 @@ var hUps = struct {
 	ID, N velox.NumberCol[hUp, int64]
 }{velox.NumberCol[hUp, int64]{I: 0}, velox.NumberCol[hUp, int64]{I: 1}}
 
-var hUpAffected int = -1
+var hUpAffected = -1
 
 func (*hUp) Policy() velox.Policy {
 	return velox.Policy{Read: func(context.Context, *velox.DB) (velox.Predicate, error) { return velox.FieldGT("n", 0), nil }}

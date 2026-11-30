@@ -49,7 +49,7 @@ func TestDefaultLimits(t *testing.T) {
 	d := veloxgql.DefaultLimits()
 	d.MaxPage = 1
 	if got := veloxgql.DefaultLimits(); got != want {
-		t.Errorf("after a change to a copy, DefaultLimits() = %+v", got)
+		t.Errorf("after a change to a copy, DefaultLimits() = %+v, want %+v", got, want)
 	}
 }
 

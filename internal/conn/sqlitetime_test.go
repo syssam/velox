@@ -85,7 +85,7 @@ func TestSQLiteTimesWritesOneForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rec.args[0] != want {
-		t.Errorf("in a transaction, the arg = %v", rec.args[0])
+		t.Errorf("in a transaction, the arg = %v, want %v", rec.args[0], want)
 	}
 
 	boom := errors.New("boom")

@@ -155,7 +155,7 @@ func TestWhere(t *testing.T) {
 		s, _ := load(t, model(entity("User", n)))
 		want := append(append(logic("UserWhereInput"), nodeKey()...), "displayName: String", "displayNameIn: [String!]")
 		if got := fieldsOf(s, "UserWhereInput"); !slices.Equal(got, want) {
-			t.Errorf("got %v", got)
+			t.Errorf("got %v, want %v", got, want)
 		}
 	})
 

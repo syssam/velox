@@ -106,7 +106,7 @@ func TestCommentCacheBoundedInBytes(t *testing.T) {
 	held := len(c.m)
 	big := strings.Repeat("x", 400)
 	if got, want := commentFor(c, Caller{}, Tag{Key: "route", Value: big}), ` /*app='app',route='`+big+`'*/`; got != want {
-		t.Errorf("the 400-byte value rendered %q", got)
+		t.Errorf("the 400-byte value rendered %q, want %q", got, want)
 	}
 	if _, ok := c.m[commentKey(c, big)]; ok || len(c.m) != held {
 		t.Errorf("the 400-byte value was cached: %d entries, %d before", len(c.m), held)

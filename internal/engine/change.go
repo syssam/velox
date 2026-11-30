@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"reflect"
 	"slices"
@@ -145,7 +146,7 @@ func EqualValues(a, b any) bool {
 }
 
 // sameFloat reports whether x and y are equal, or both NaN.
-func sameFloat(x, y float64) bool { return x == y || x != x && y != y }
+func sameFloat(x, y float64) bool { return x == y || math.IsNaN(x) && math.IsNaN(y) }
 
 // equalMethods caches, by type, the index of its method Equal(T) bool, or -1
 // for a type without one (equalMethod).

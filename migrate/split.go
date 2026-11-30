@@ -546,11 +546,11 @@ func lex(d velox.Dialect, sql string) []word {
 			i = end(s.quoted(i+1, true, "unterminated"))
 		case d == velox.Postgres && c == '$' && (i == 0 || !identByte(sql[i-1])) && dollarTag(sql, i) != "":
 			tag := dollarTag(sql, i)
-			if k := strings.Index(sql[i+len(tag):], tag); k >= 0 {
-				i += len(tag) + k + len(tag)
-			} else {
+			k := strings.Index(sql[i+len(tag):], tag)
+			if k < 0 {
 				return out
 			}
+			i += len(tag) + k + len(tag)
 		case c == '"' || c == '`' && d != velox.Postgres || c == '[' && d == velox.SQLite:
 			q := c
 			if q == '[' {

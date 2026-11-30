@@ -165,7 +165,7 @@ func TestInterrupted(t *testing.T) {
 		{"ok", context.Background(), nil, false},
 	} {
 		if got := interrupted(c.ctx, c.err); got != c.want {
-			t.Errorf("%s: got %v", c.name, got)
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
 	interruptGrace = time.Minute

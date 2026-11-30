@@ -104,7 +104,7 @@ func TestRenderSchemaQualifiedTable(t *testing.T) {
 		velox.SQLite:   `SELECT "id" FROM "billing"."invoices"`,
 	} {
 		if got, _ := render(d, &velox.Statement{Op: velox.OpSelect, Entity: info}); got != want {
-			t.Errorf("%v: %s", d, got)
+			t.Errorf("%v: %s\nwant %s", d, got, want)
 		}
 	}
 	del, _ := render(velox.Postgres, &velox.Statement{Op: velox.OpDelete, Entity: info})
@@ -156,7 +156,7 @@ func TestRenderMySQLDoNothingQualifiesTheSchema(t *testing.T) {
 	got, _ := render(velox.MySQL, st)
 	want := "INSERT INTO `billing`.`invoices` (`org_id`) VALUES (?) AS new ON DUPLICATE KEY UPDATE `org_id` = `billing`.`invoices`.`org_id`"
 	if got != want {
-		t.Errorf("got %s", got)
+		t.Errorf("got %s\nwant %s", got, want)
 	}
 }
 

@@ -344,7 +344,7 @@ func TestInspectPostgresFilter(t *testing.T) {
 	}
 	want := []migrate.ForeignKey{{Name: "c_b_id_fkey", Columns: []string{"b_id"}, RefTable: migrate.TableRef{Name: "b"}, RefColumns: []string{"id"}, OnDelete: "CASCADE"}}
 	if !reflect.DeepEqual(c.Tables[0].ForeignKeys, want) {
-		t.Errorf("other.c's keys %+v", c.Tables[0].ForeignKeys)
+		t.Errorf("other.c's keys %+v, want %+v", c.Tables[0].ForeignKeys, want)
 	}
 }
 
@@ -518,7 +518,7 @@ func TestInspectPostgresUnheld(t *testing.T) {
 		wantIndexes = []string{"p_b_c", "p_coll", "p_desc", "p_hash", "p_incl", "p_nnd", "p_ops", "p_plain"}
 	}
 	if !slices.Equal(indexes, wantIndexes) {
-		t.Errorf("p's indexes %v", indexes)
+		t.Errorf("p's indexes %v, want %v", indexes, wantIndexes)
 	}
 	if fk := table(s, "u").ForeignKeys; len(fk) != 3 {
 		t.Errorf("u's keys %+v", fk)

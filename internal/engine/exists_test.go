@@ -39,7 +39,7 @@ func TestRenderExists(t *testing.T) {
 		var c engine.RenderCache
 		cachedRender(&c, d, st)
 		if cached, _ := cachedRender(&c, d, st); cached != want {
-			t.Errorf("%v cached: %s", d, cached)
+			t.Errorf("%v cached: %s\nwant %s", d, cached, want)
 		}
 	}
 	self := &velox.Statement{Op: velox.OpDelete, Entity: em, Where: []velox.Predicate{engine.NewPredicate(hasBoss)}}

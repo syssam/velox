@@ -113,10 +113,10 @@ func TestRenderOnlineUnits(t *testing.T) {
 		`ALTER TABLE "users" ALTER COLUMN "org_id" DROP DEFAULT, ALTER COLUMN "org_id" TYPE bigint USING "org_id"::bigint, ALTER COLUMN "org_id" SET DEFAULT 0`,
 		`ALTER TABLE "users" ADD CONSTRAINT "users_orgs_users" FOREIGN KEY ("org_id") REFERENCES "orgs" ("id") NOT VALID`,
 	}; !slices.Equal(stmtSQL(main.Statements), want) {
-		t.Errorf("key-type-change main:\n%s", scriptsText(ss))
+		t.Errorf("key-type-change main:\n got %q\nwant %q", stmtSQL(main.Statements), want)
 	}
 	if want := []string{`ALTER TABLE "users" VALIDATE CONSTRAINT "users_orgs_users"`}; !slices.Equal(stmtSQL(on.Statements), want) {
-		t.Errorf("key-type-change online:\n%s", scriptsText(ss))
+		t.Errorf("key-type-change online:\n got %q\nwant %q", stmtSQL(on.Statements), want)
 	}
 
 	// An index on a table the plan drops goes in the main script, before

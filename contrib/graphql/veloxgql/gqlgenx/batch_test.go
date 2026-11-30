@@ -390,7 +390,7 @@ func TestBatchReadThatFailsReadsAlone(t *testing.T) {
 	const denied = "velox: gqlgenx_test.pet: select denied by policy: velox/scope: the context has no scope value: org"
 	for i := range 3 {
 		if want := fmt.Sprintf(`{"message":%q,"path":["keepers",%d,"pets","totalCount"]}`, denied, i); !strings.Contains(got, want) {
-			t.Errorf("keeper %d's error is missing:\n%s", i, got)
+			t.Errorf("keeper %d's error is missing:\n%s\nwant it to contain %s", i, got, want)
 		}
 	}
 	if stmts, _ := log.take(); len(stmts) != 1 {

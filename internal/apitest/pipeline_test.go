@@ -97,7 +97,7 @@ func TestHooksCannotChangeTheQueryFromAnAround(t *testing.T) {
 			t.Fatal(err)
 		}
 		if text, _ := sqlOK(t)(q.SQL(ctx)); text != want {
-			t.Fatalf("the hook changed the query: %s", text)
+			t.Fatalf("the hook changed the query: %s\nwant %s", text, want)
 		}
 	}
 }

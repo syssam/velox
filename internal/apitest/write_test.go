@@ -229,7 +229,7 @@ func TestSaveSQL(t *testing.T) {
 		t.Errorf("Exec: %v", err)
 	}
 	if e.SQL != want {
-		t.Errorf("Exec sent %s", e.SQL)
+		t.Errorf("Exec sent %s\nwant %s", e.SQL, want)
 	}
 	// The builder is a value: Where on it leaves it as it was.
 	q2 := q.Where(I.Note.EQ("n"))

@@ -345,7 +345,7 @@ func TestLintZeroDefault(t *testing.T) {
 			return f.Code == "zero-default" && f.Class == migrate.Review && strings.Contains(f.Message, "existing rows get "+r.col.Default)
 		})
 		if got != r.want {
-			t.Errorf("%+v: zero-default is %v", r.col, got)
+			t.Errorf("%+v: zero-default is %v, want %v", r.col, got, r.want)
 		}
 	}
 }

@@ -135,6 +135,8 @@ gate, full suite before release):
 
 ## Style
 
+- Go code follows the Google Go style guide; CONTRIBUTING.md's "Go style"
+  lists what is checked and where velox departs from it.
 - Comments and docs: short declarative sentences, one claim each, wrapped at about 78
   columns. A behavioural claim has a test, run or grep behind it.
 - Commit messages: `area: what changed`, e.g. `migrate: a PostgreSQL unique constraint

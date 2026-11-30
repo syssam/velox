@@ -130,7 +130,7 @@ func TestCacheEvicts(t *testing.T) {
 		vs := make([]int64, n)
 		want, _ := render(velox.SQLite, stmt(hID.In(vs...)))
 		if got, _ := cachedRender(&c, velox.SQLite, stmt(hID.In(vs...))); got != want {
-			t.Fatalf("n=%d: %s", n, got)
+			t.Fatalf("n=%d: %s\nwant %s", n, got, want)
 		}
 		if _, ok := c.M[invInfo][string(engine.ShapeKey(buf[:0], velox.SQLite, stmt(hID.In(vs...))))]; !ok {
 			t.Errorf("n=%d: the newest shape is not held", n)

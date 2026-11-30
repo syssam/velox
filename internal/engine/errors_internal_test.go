@@ -92,7 +92,7 @@ func TestConstraintErrors(t *testing.T) {
 	}
 	ce := &ConstraintError{Entity: "billing.Invoice", Kind: ConstraintUnique, Constraint: "p_code_uq", Err: io.EOF}
 	if want := "velox: billing.Invoice: unique constraint p_code_uq violated: EOF"; ce.Error() != want {
-		t.Errorf("%q", ce.Error())
+		t.Errorf("%q, want %q", ce.Error(), want)
 	}
 }
 

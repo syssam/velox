@@ -418,6 +418,35 @@ the method.
   behaviour has a test, a run or a grep behind it.
 - Wrap comments at the file's width, about 78 columns.
 
+## Go style
+
+velox follows the [Google Go style guide](https://google.github.io/styleguide/go/):
+its guide, decisions and best practices, which build on Effective Go and Go
+Code Review Comments. Most of it is checked: `.golangci.yml` runs staticcheck
+with every check but ST1000, and revive with the guide's naming, doc-comment,
+error-flow, import and `any` rules. `scripts/revive.toml` mirrors those rules
+for generated code (`TestReviveConfigsAgree`).
+
+Tests use the standard library only, with no assertion library:
+
+- A failure prints got and want: `Func(in) = got, want want`, or
+  `"...:\n got %s\nwant %s"` for SQL and other long text.
+  `TestFailuresPrintWant` fails a message that omits a want… value its
+  condition compares with. A golden-file diff names its file and `-update`
+  instead.
+- Compare slices and maps of comparable values with `slices.Equal` and
+  `maps.Equal`, which check types at compile time. Use `reflect.DeepEqual`
+  for other values. velox does not take go-cmp, to keep the root module's
+  dependencies to its three drivers.
+
+velox departs from the guide on purpose in two places:
+
+- A constructor or option panics on API misuse, such as `WithFilter(nil)` or
+  an unknown dialect passed to `Open`, as `regexp.MustCompile` does. A failure
+  that depends on data or the database is an error.
+- A veloxgql adapter package registers itself in `init` when linked (decision
+  0173), as a `database/sql` driver does.
+
 ## Commits
 
 Name the area, then what changed: `migrate: a PostgreSQL unique constraint is

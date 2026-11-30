@@ -510,7 +510,7 @@ func TestThroughLoadChunksByOwner(t *testing.T) {
 		t.Errorf("queries %q, last args %v", e.Log, e.Args)
 	}
 	if want := "SELECT `id`, `org_id`, `name` FROM `tags` WHERE `id` IN (?, ?) ORDER BY `name` DESC"; e.Log[3] != want {
-		t.Errorf("target SQL %s", e.Log[3])
+		t.Errorf("target SQL %s\nwant %s", e.Log[3], want)
 	}
 
 	e = &fakeconn.Exec{Results: [][][]any{

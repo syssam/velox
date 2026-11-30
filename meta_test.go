@@ -135,7 +135,7 @@ func TestDescriptorEntityInfo(t *testing.T) {
 		t.Errorf("primary key %v", info.PrimaryKey)
 	}
 	if want := []IndexInfo{{Columns: []int{3, 4}, Unique: true}}; !reflect.DeepEqual(info.Indexes, want) {
-		t.Errorf("indexes %+v", info.Indexes)
+		t.Errorf("indexes %+v, want %+v", info.Indexes, want)
 	}
 	if i, ok := info.Column("order_code"); !ok || i != 4 {
 		t.Errorf("Column(order_code) = %d, %v", i, ok)

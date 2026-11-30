@@ -71,6 +71,25 @@ linters:
         - name: time-naming
         - name: increment-decrement
         - name: blank-imports
+        - name: indent-error-flow
+        - name: superfluous-else
+        - name: early-return
+        - name: if-return
+        - name: unreachable-code
+        - name: identical-branches
+        - name: use-any
+        - name: dot-imports
+        - name: redundant-import-alias
+        - name: import-alias-naming
+        - name: range
+        - name: var-declaration
+        - name: useless-break
+        - name: unconditional-recursion
+        - name: atomic
+        - name: waitgroup-by-value
+        - name: datarace
+        - name: string-of-int
+        - name: struct-tag
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

@@ -63,7 +63,7 @@ func TestWhereJSONArray(t *testing.T) {
 		f.Nullable, f.Pointer = true, true
 		f.Annotations = ann(t, c.ops)
 		if s, _ := load(t, model(entity("User", f))); !slices.Equal(fieldsOf(s, "UserWhereInput")[len(head()):], c.want) {
-			t.Errorf("nullable, %s: %v", name, fieldsOf(s, "UserWhereInput"))
+			t.Errorf("nullable, %s: %v, want %v", name, fieldsOf(s, "UserWhereInput")[len(head()):], c.want)
 		}
 	}
 }

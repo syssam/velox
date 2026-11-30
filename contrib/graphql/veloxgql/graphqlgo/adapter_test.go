@@ -242,7 +242,7 @@ type Tick { authors(first: Int): AuthorConnection }
 		b, _ := resp.MarshalJSON()
 		resp.Release()
 		if string(b) != want {
-			t.Errorf("event %d: %s", n, b)
+			t.Errorf("event %d: %s, want %s", n, b, want)
 		}
 		n++
 	}

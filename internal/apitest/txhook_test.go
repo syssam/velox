@@ -48,10 +48,10 @@ func TestTxAroundWrapsTheCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := []string{"a in", "b in", "b out", "a out"}; !reflect.DeepEqual(log, want) {
-		t.Errorf("hooks ran %q", log)
+		t.Errorf("hooks ran %q, want %q", log, want)
 	}
 	if want := []string{"BEGIN", touchSQL, "SAVEPOINT velox_1", touchSQL, "RELEASE SAVEPOINT velox_1", "COMMIT"}; !reflect.DeepEqual(e.Log, want) {
-		t.Errorf("sent %q", e.Log)
+		t.Errorf("sent %q, want %q", e.Log, want)
 	}
 	if len(seen) != 2 || seen[0] != seen[1] || seen[0] == nil || !reflect.DeepEqual(from, []any{"b", "b"}) {
 		t.Fatalf("statements saw %v with contexts from %v", seen, from)
@@ -116,7 +116,7 @@ func TestRetryExhaustedWithTxAround(t *testing.T) {
 		want = append(want, "BEGIN", touchSQL, "ROLLBACK")
 	}
 	if !reflect.DeepEqual(e.Log, want) {
-		t.Errorf("sent %q", e.Log)
+		t.Errorf("sent %q, want %q", e.Log, want)
 	}
 }
 

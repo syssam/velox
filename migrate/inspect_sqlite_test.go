@@ -283,7 +283,7 @@ func TestInspectSQLiteFilter(t *testing.T) {
 	// A key without its columns references the primary key.
 	want := []migrate.ForeignKey{{Columns: []string{"b_id"}, RefTable: migrate.TableRef{Name: "b"}, RefColumns: []string{"id"}}}
 	if !reflect.DeepEqual(s.Tables[0].ForeignKeys, want) {
-		t.Errorf("a's keys %+v", s.Tables[0].ForeignKeys)
+		t.Errorf("a's keys %+v, want %+v", s.Tables[0].ForeignKeys, want)
 	}
 	got := names(mustInspectSQLite(t, db, migrate.TableRef{Name: "missing"}, migrate.TableRef{Name: "a"}, migrate.TableRef{Schema: "main", Name: "a"},
 		migrate.TableRef{Name: "v"}, migrate.TableRef{Name: "sqlite_sequence"}, migrate.TableRef{Schema: "nowhere", Name: "b"}))

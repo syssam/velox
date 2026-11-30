@@ -22,7 +22,7 @@ func TestSameArg(t *testing.T) {
 		{map[string]int{}, map[string]int{}, false},
 	} {
 		if got := sameArg(c.a, c.b); got != c.want {
-			t.Errorf("sameArg(%v, %v) = %v", c.a, c.b, got)
+			t.Errorf("sameArg(%v, %v) = %v, want %v", c.a, c.b, got, c.want)
 		}
 	}
 }

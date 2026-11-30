@@ -256,11 +256,11 @@ func run(c config) (report, error) {
 	r.ColdBuildX = r.ColdBuildCPUS / r.RefCPUS
 	r.SchemaEditRebuildX = r.SchemaEditRebuildCPUS / r.RefCPUS
 
-	if fi, err := os.Stat(filepath.Join(bin, "s0")); err == nil {
-		r.ServiceBinaryMB = float64(fi.Size()) / (1 << 20)
-	} else {
+	fi, err := os.Stat(filepath.Join(bin, "s0"))
+	if err != nil {
 		return r, err
 	}
+	r.ServiceBinaryMB = float64(fi.Size()) / (1 << 20)
 	r.LinkPeakMB, err = buildcost.PeakMB(memFile)
 	return r, err
 }

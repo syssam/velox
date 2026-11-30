@@ -380,7 +380,7 @@ func TestInspectMySQLFilter(t *testing.T) {
 	}
 	want := []migrate.ForeignKey{{Name: "c_b", Columns: []string{"b_id"}, RefTable: migrate.TableRef{Name: "b"}, RefColumns: []string{"id"}, OnDelete: "CASCADE"}}
 	if !reflect.DeepEqual(c.Tables[0].ForeignKeys, want) {
-		t.Errorf("%s.c's keys %+v", other, c.Tables[0].ForeignKeys)
+		t.Errorf("%s.c's keys %+v, want %+v", other, c.Tables[0].ForeignKeys, want)
 	}
 }
 

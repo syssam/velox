@@ -148,7 +148,7 @@ type H[T any] struct{}
 	schemas := []*types.TypeName{obj("S")}
 	for n, want := range map[string]*types.TypeName{"ByPtr": obj("S"), "Deep": obj("S"), "Self": nil, "Level": nil} {
 		if got := embeddedSchema(obj(n).Type(), schemas); got != want {
-			t.Errorf("embeddedSchema(%s) = %v", n, got)
+			t.Errorf("embeddedSchema(%s) = %v, want %v", n, got, want)
 		}
 	}
 	if !declaresType(obj("G").Type()) || declaresType(obj("H").Type()) || declaresType(types.Typ[types.Int]) {

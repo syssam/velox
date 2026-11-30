@@ -76,7 +76,7 @@ func TestColumnsAndOmit(t *testing.T) {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	if want := `SELECT "id", "number" FROM "invoices"`; e.SQL != want {
-		t.Errorf("Columns SQL %s", e.SQL)
+		t.Errorf("Columns SQL %s\nwant %s", e.SQL, want)
 	}
 	row := invoiceRow(6)
 	e.Rows = [][]any{append(row[:8:8], row[9])}
@@ -85,7 +85,7 @@ func TestColumnsAndOmit(t *testing.T) {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	if want := `SELECT "id", "created_at", "updated_at", "org_id", "number", "total", "paid", "paid_at", "data" FROM "invoices"`; e.SQL != want {
-		t.Errorf("Omit SQL %s", e.SQL)
+		t.Errorf("Omit SQL %s\nwant %s", e.SQL, want)
 	}
 }
 
@@ -97,7 +97,7 @@ func TestCount(t *testing.T) {
 		t.Fatalf("%d, %v", n, err)
 	}
 	if want := `SELECT COUNT(*) FROM "invoices" WHERE "paid"`; e.SQL != want {
-		t.Errorf("SQL %s", e.SQL)
+		t.Errorf("SQL %s\nwant %s", e.SQL, want)
 	}
 }
 
@@ -396,7 +396,7 @@ func TestFirst(t *testing.T) {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	if want := `WHERE "paid" ORDER BY "id" DESC LIMIT 1`; !strings.HasSuffix(e.SQL, want) {
-		t.Errorf("SQL %s", e.SQL)
+		t.Errorf("SQL %s\nwant it to end with %s", e.SQL, want)
 	}
 	if len(e.Args) != 0 {
 		t.Errorf("args %v, want none", e.Args)
@@ -427,7 +427,7 @@ func TestExists(t *testing.T) {
 		t.Fatalf("%v, %v", ok, err)
 	}
 	if want := `SELECT 1 FROM "invoices" WHERE "paid" LIMIT 1`; e.SQL != want {
-		t.Errorf("SQL %s", e.SQL)
+		t.Errorf("SQL %s\nwant %s", e.SQL, want)
 	}
 	if len(e.Args) != 0 {
 		t.Errorf("args %v, want none", e.Args)

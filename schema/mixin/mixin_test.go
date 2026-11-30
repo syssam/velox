@@ -36,7 +36,7 @@ func TestTimeSchemaDefault(t *testing.T) {
 	fs := mixin.Time{}.Fields()
 	for _, f := range fs {
 		if d := f.Descriptor(); !maps.Equal(d.SchemaDefault, want) {
-			t.Errorf("%s: %v", d.Name, d.SchemaDefault)
+			t.Errorf("%s: %v, want %v", d.Name, d.SchemaDefault, want)
 		}
 	}
 	if len(fs) != 2 {

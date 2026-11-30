@@ -17,7 +17,7 @@ import (
 	"github.com/syssam/velox/contrib/graphql/veloxgql"
 	_ "github.com/syssam/velox/contrib/graphql/veloxgql/gqlgenx" // registers the gqlgen reader
 	"github.com/syssam/velox/contrib/graphql/veloxgql/gqlgraph"
-	gqlcore "github.com/syssam/velox/contrib/graphql/veloxgql/internal/gqlcore"
+	"github.com/syssam/velox/contrib/graphql/veloxgql/internal/gqlcore"
 	"github.com/syssam/velox/untyped"
 )
 

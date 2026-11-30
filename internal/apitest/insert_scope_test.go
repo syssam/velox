@@ -258,7 +258,7 @@ func TestUpsertOfAHiddenRow(t *testing.T) {
 	err := db.Insert(&tk).OnConflict(Tk.OrgID, Tk.Title).Update(Tk.Done).Exec(as("ann", 7))
 	wantPolicyError(t, err, velox.OpUpdate)
 	if want := "velox: testmodel.Ticket: update denied by policy: the existing row is hidden from this upsert"; err.Error() != want {
-		t.Errorf("got %q", err)
+		t.Errorf("got %q, want %q", err, want)
 	}
 	e.Affected = 1
 	if err := db.Insert(&tk).OnConflict(Tk.OrgID, Tk.Title).Update(Tk.Done).Exec(as("ann", 7)); err != nil {

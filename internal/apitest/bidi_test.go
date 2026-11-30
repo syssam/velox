@@ -225,7 +225,7 @@ func TestBidiLinks(t *testing.T) {
 			}
 		}
 		if want := `SELECT "node_id", "friend_id" FROM "bnode_friends" WHERE "node_id" = ANY($1) ORDER BY "node_id", "friend_id"`; e.Log[1] != want {
-			t.Errorf("join SQL %s", e.Log[1])
+			t.Errorf("join SQL %s\nwant %s", e.Log[1], want)
 		}
 	})
 	t.Run("updates refused", func(t *testing.T) {

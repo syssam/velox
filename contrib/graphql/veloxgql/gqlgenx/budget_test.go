@@ -242,10 +242,10 @@ func TestTimeout(t *testing.T) {
 	const want = `{"errors":[{"message":"request timed out: it ran over 200ms","extensions":{"code":"TIMEOUT"}}],"data":null}`
 	start := time.Now()
 	if got := post(t, context.Background(), h, `{ slow }`); got != want {
-		t.Errorf("a query: %s", got)
+		t.Errorf("a query: %s\nwant %s", got, want)
 	}
 	if got := post(t, context.Background(), h, `mutation { add(id: 1) }`); got != want {
-		t.Errorf("a mutation: %s", got)
+		t.Errorf("a mutation: %s\nwant %s", got, want)
 	}
 	if d := time.Since(start); d > 10*time.Second {
 		t.Errorf("took %v", d)
@@ -294,7 +294,7 @@ func TestTimeoutIsNotTooManyErrors(t *testing.T) {
 	const want = `{"errors":[{"message":"request timed out: it ran over 50ms","extensions":{"code":"TIMEOUT"}}],"data":null}`
 	for range 20 {
 		if got := post(t, context.Background(), h, aliases(200, "fail")); got != want {
-			t.Fatalf("%.300s", got)
+			t.Fatalf("%.300s\nwant %.300s", got, want)
 		}
 	}
 	if n := logged.Load(); n != 0 {

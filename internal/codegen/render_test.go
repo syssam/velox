@@ -216,7 +216,7 @@ func (e PostStatus) IsValid() bool {
 }
 `
 	if !strings.Contains(string(b), want) {
-		t.Errorf("post.go lacks PostStatus's methods:\n%s", b)
+		t.Errorf("post.go lacks PostStatus's methods:\n%s\nwant it to contain %s", b, want)
 	}
 }
 

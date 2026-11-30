@@ -519,7 +519,7 @@ func TestPageLimitIsASize(t *testing.T) {
 		}
 		for i := 1; i < len(got); i++ {
 			if want := unsafe.Add(unsafe.Pointer(got[i-1]), unsafe.Sizeof(*got[0])); unsafe.Pointer(got[i]) != want {
-				t.Errorf("Limit(%d) of %d rows: row %d is not next to row %d", c.limit, c.rows, i, i-1)
+				t.Errorf("Limit(%d) of %d rows: row %d is not next to row %d, got %p, want %p", c.limit, c.rows, i, i-1, got[i], want)
 				break
 			}
 		}

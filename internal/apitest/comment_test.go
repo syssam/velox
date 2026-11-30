@@ -40,7 +40,7 @@ func TestSQLCommentWithoutCallers(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := `SELECT "id" FROM "invoices" WHERE "number" = ? LIMIT 1 /*app='billing'*/`; e.SQL != want {
-		t.Errorf("sent %s", e.SQL)
+		t.Errorf("sent %s\nwant %s", e.SQL, want)
 	}
 }
 

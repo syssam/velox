@@ -151,7 +151,7 @@ func TestMarshalSchemaDefault(t *testing.T) {
 	u := marshal(t, User{}, Post{}).Schemas[1]
 	want := map[string]string{dialect.Postgres: "now()", dialect.MySQL: "CURRENT_TIMESTAMP(6)", dialect.SQLite: "(strftime('%Y-%m-%d %H:%M:%f000000+00:00','now'))"}
 	if got := u.Fields[0].SchemaDefault; !reflect.DeepEqual(got, want) {
-		t.Fatalf("created_at: %v", got)
+		t.Fatalf("created_at: %v, want %v", got, want)
 	}
 	b, err := json.Marshal(u.Fields[0])
 	if err != nil || !strings.Contains(string(b), `"schema_default":{`) {

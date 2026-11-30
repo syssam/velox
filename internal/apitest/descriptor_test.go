@@ -27,7 +27,7 @@ func TestDescriptorQueriesAndLoads(t *testing.T) {
 		t.Fatalf("books %+v %v", books, ok)
 	}
 	if want := `SELECT "id", "author_id", "title" FROM "books" WHERE "author_id" = ANY($1) ORDER BY "id"`; e.Log[1] != want {
-		t.Fatalf("relation SQL %s", e.Log[1])
+		t.Fatalf("relation SQL %s\nwant %s", e.Log[1], want)
 	}
 }
 
@@ -48,7 +48,7 @@ func TestDescriptorLoadsOne(t *testing.T) {
 		t.Fatalf("author %+v %v", a, ok)
 	}
 	if want := `SELECT "id", "org_id", "name", "email", "created_at" FROM "authors" WHERE "id" = ANY($1)`; !strings.HasPrefix(e.Log[1], want) {
-		t.Fatalf("relation SQL %s", e.Log[1])
+		t.Fatalf("relation SQL %s\nwant it to start with %s", e.Log[1], want)
 	}
 }
 

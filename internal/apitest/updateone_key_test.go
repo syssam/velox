@@ -147,7 +147,7 @@ func TestUpdateOneByKeyAffected(t *testing.T) {
 		`SELECT "id", "author_id", "title" FROM "s_posts" WHERE "id" = $1 LIMIT 2`,
 	}
 	if got := writes(e.Log); !slices.Equal(got, want) {
-		t.Errorf("statements: %q", got)
+		t.Errorf("statements: %q, want %q", got, want)
 	}
 
 	e = &fakeconn.Exec{Results: [][][]any{{}}}

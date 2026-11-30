@@ -60,7 +60,7 @@ func TestInPkg(t *testing.T) {
 		{"gopkg.in/yaml%2ev3.Marshal", "gopkg.in/yaml.v3", true},
 	} {
 		if got := inPkg(c.fn, c.pkg); got != c.want {
-			t.Errorf("inPkg(%q, %q) = %v", c.fn, c.pkg, got)
+			t.Errorf("inPkg(%q, %q) = %v, want %v", c.fn, c.pkg, got, c.want)
 		}
 	}
 }

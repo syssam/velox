@@ -49,10 +49,10 @@ func TestThroughLoadSharedAndEmpty(t *testing.T) {
 		t.Errorf("book 3: %v %v", tags, ok)
 	}
 	if want := `SELECT "book_id", "tag_id" FROM "book_tags" WHERE "book_id" = ANY($1) ORDER BY "book_id", "tag_id"`; e.Log[1] != want {
-		t.Errorf("join SQL %s", e.Log[1])
+		t.Errorf("join SQL %s\nwant %s", e.Log[1], want)
 	}
 	if want := `SELECT "id", "org_id", "name" FROM "tags" WHERE "id" = ANY($1) ORDER BY "id"`; e.Log[2] != want {
-		t.Errorf("target SQL %s", e.Log[2])
+		t.Errorf("target SQL %s\nwant %s", e.Log[2], want)
 	}
 	if want := []any{"{1,2}"}; !reflect.DeepEqual(e.Args, want) {
 		t.Errorf("target args %v, want %v", e.Args, want)
@@ -102,10 +102,10 @@ func TestThroughLoadAppliesTheOptions(t *testing.T) {
 		t.Errorf("tags %v", got)
 	}
 	if want := `SELECT "id", "org_id", "name" FROM "tags" WHERE "id" = ANY($1) AND "name" <> $2 ORDER BY "name" DESC`; e.Log[2] != want {
-		t.Errorf("target SQL %s", e.Log[2])
+		t.Errorf("target SQL %s\nwant %s", e.Log[2], want)
 	}
 	if want := []any{"{1,2}", "x"}; !reflect.DeepEqual(e.Args, want) {
-		t.Errorf("target args %v", e.Args)
+		t.Errorf("target args %v, want %v", e.Args, want)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestThroughLoadNested(t *testing.T) {
 		t.Fatalf("the tag's books %+v %v", books, ok)
 	}
 	if want := `SELECT "book_id", "tag_id" FROM "book_tags" WHERE "tag_id" = ANY($1) ORDER BY "book_id", "tag_id"`; e.Log[3] != want {
-		t.Errorf("nested join SQL %s", e.Log[3])
+		t.Errorf("nested join SQL %s\nwant %s", e.Log[3], want)
 	}
 }
 

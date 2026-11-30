@@ -459,6 +459,6 @@ func TestSweepLeftovers(t *testing.T) {
 		wantTree[m] = "mine"
 	}
 	if tree := treeFiles(t, dir); !reflect.DeepEqual(tree, wantTree) {
-		t.Errorf("%v", tree)
+		t.Errorf("%v, want %v", tree, wantTree)
 	}
 }

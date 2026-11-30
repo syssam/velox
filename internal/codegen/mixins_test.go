@@ -558,7 +558,7 @@ func TestRecvPtr(t *testing.T) {
 	}
 	for i, want := range []bool{false, false, true} {
 		if got := recvPtr(f.Decls[i].(*ast.FuncDecl)); got != want {
-			t.Errorf("decl %d: %v", i, got)
+			t.Errorf("decl %d: %v, want %v", i, got, want)
 		}
 	}
 }

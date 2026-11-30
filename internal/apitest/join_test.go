@@ -400,7 +400,7 @@ func TestJoinToADeniedTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := ` LEFT JOIN "invoices" AS "vxj1" ON "vxj1"."id" = "items"."invoice_id" AND 1 = 0 LIMIT 10`; !strings.Contains(e.Log[0], want) {
-		t.Errorf("no condition that matches nothing in %s", e.Log[0])
+		t.Errorf("no condition that matches nothing in %s\nwant it to contain %s", e.Log[0], want)
 	}
 	if inv, loaded := items[0].Edges.Invoice.Get(); !loaded || inv != nil {
 		t.Errorf("item 0: loaded %v, invoice %+v", loaded, inv)

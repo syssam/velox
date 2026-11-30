@@ -16,6 +16,7 @@ package doc.
 ## Invariants
 - None in non-test code. The invariants live in the tests: `TestPublicAPISnapshot` against `testdata/api.txt`, `TestCILocalMirrorsCI`, `TestCIComposeImagesMatchCI`, `TestReadmeQuickStart`, `TestHandlesFileIsCurrent`, `TestForAgentsDoc`, `TestCIChangesGroups` [api_test.go:TestPublicAPISnapshot] [ci_test.go:TestCILocalMirrorsCI] [ci_test.go:TestCIComposeImagesMatchCI] [readme_test.go:TestReadmeQuickStart] [handles_test.go:TestHandlesFileIsCurrent] [foragents_test.go:TestForAgentsDoc] [cichanges_test.go:TestCIChangesGroups].
 - `TestCIComposeImagesMatchCI` requires every pinned `postgres` and `mysql` image (tag and sha256 digest) of `scripts/docker-compose.ci.yml` to be one `ci.yml` pins, and a pinned image of each service to exist; it checks that a changed digest, a changed tag and a missing pin are each reported.
+- `TestFailuresPrintWant` requires a test failure whose condition compares with a want… value to print it; `TestFailuresWithoutWant` checks its detector [failmsg_test.go:TestFailuresPrintWant].
 - The compile-time API-shape tests are `TestSaveNamesAColumnAtCompileTime`, `TestGroupKeyAtCompileTime`, `TestValuesAtCompileTime` and `TestTypedHookAccessorsAtCompileTime` [save_compile_test.go:TestSaveNamesAColumnAtCompileTime] [save_compile_test.go:TestTypedHookAccessorsAtCompileTime].
 
 ## Side Effects

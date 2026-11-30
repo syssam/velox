@@ -75,14 +75,14 @@ func TestOfEdgeCases(t *testing.T) {
 		t.Fatalf("no owners: %v, %v", items, err)
 	}
 	if want := `SELECT ` + itemCols + ` FROM "items" WHERE 1 = 0 LIMIT 10`; e.SQL != want {
-		t.Errorf("no owners: %s", e.SQL)
+		t.Errorf("no owners: %s\nwant %s", e.SQL, want)
 	}
 	n, err := db.Update[testmodel.Item]().Set(It.Qty.Set(1)).Where(I.Items.Of()).Exec(ctx)
 	if err != nil || n != 0 {
 		t.Errorf("Update on no owners: %d, %v", n, err)
 	}
 	if want := `UPDATE "items" SET "qty" = $1 WHERE 1 = 0`; e.SQL != want {
-		t.Errorf("Update on no owners: %s", e.SQL)
+		t.Errorf("Update on no owners: %s\nwant %s", e.SQL, want)
 	}
 
 	if _, err := db.Query[testmodel.Item]().Where(I.Items.Of(&inv1, &inv1)).Limit(10).All(ctx); err != nil {

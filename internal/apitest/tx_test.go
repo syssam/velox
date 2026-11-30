@@ -34,7 +34,7 @@ func TestTxCommits(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := []string{"BEGIN", touchSQL, "COMMIT"}; !reflect.DeepEqual(e.Log, want) {
-		t.Errorf("%q", e.Log)
+		t.Errorf("%q, want %q", e.Log, want)
 	}
 }
 
@@ -244,7 +244,7 @@ func TestRetrySerializable(t *testing.T) {
 	}
 	want := []string{"BEGIN", touchSQL, "ROLLBACK", "BEGIN", touchSQL, "COMMIT"}
 	if !reflect.DeepEqual(e.Log, want) {
-		t.Errorf("%q", e.Log)
+		t.Errorf("%q, want %q", e.Log, want)
 	}
 	e = &fakeconn.Exec{Errs: []error{serialization}}
 	db = openFake(velox.Postgres, e)
