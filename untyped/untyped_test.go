@@ -129,3 +129,48 @@ func TestQueryDB(t *testing.T) {
 		t.Errorf("QueryDB of the zero TableQuery = %p, want nil", got)
 	}
 }
+
+// colIndex is the index of the column named name in Invoice's columns.
+func colIndex(t *testing.T, name string) int {
+	t.Helper()
+	for i, c := range untyped.TableOf[testmodel.Invoice]().Info().Columns {
+		if c.Name == name {
+			return i
+		}
+	}
+	t.Fatalf("Invoice has no column %q", name)
+	return -1
+}
+
+// TestQueryColumns: QueryColumns selects the columns given, by index, as
+// Query.Columns does by handle; none selects every column again, the bound
+// the query had is kept, and an index out of range fails the query, not the
+// caller.
+func TestQueryColumns(t *testing.T) {
+	ctx := testmodel.Org.With(context.Background(), int64(1)) // Invoice is confined to an organization
+	db := velox.Open(velox.SQLite, nil)
+	id, number := colIndex(t, "id"), colIndex(t, "number")
+	all := len(untyped.TableOf[testmodel.Invoice]().Info().Columns)
+
+	text, _, err := untyped.QueryColumns(db.Query[testmodel.Invoice](), id, number).Limit(3).SQL(ctx)
+	if err != nil || !strings.Contains(text, `SELECT "id", "number" FROM "invoices"`) || !strings.Contains(text, "LIMIT") {
+		t.Errorf("two columns and a limit: %q, %v", text, err)
+	}
+
+	narrow := untyped.QueryColumns(db.Query[testmodel.Invoice](), id)
+	text, _, err = untyped.QueryColumns(narrow).Limit(3).SQL(ctx)
+	if err != nil || !strings.Contains(text, `"total"`) {
+		t.Errorf("no columns after one: %q, %v; want every column", text, err)
+	}
+
+	for _, c := range []int{-1, all} {
+		_, _, err = untyped.QueryColumns(db.Query[testmodel.Invoice](), id, c).Limit(3).SQL(ctx)
+		if err == nil || !strings.Contains(err.Error(), "QueryColumns was given column") {
+			t.Errorf("column %d: %v, want the out-of-range error", c, err)
+		}
+	}
+
+	// A query with no DB has no entity to check the index against: the call
+	// does not panic, and the query still has none.
+	_ = untyped.QueryColumns(velox.Query[testmodel.Invoice]{}, id)
+}
