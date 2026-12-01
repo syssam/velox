@@ -48,6 +48,10 @@ trap 'chmod -R u+w "$tmp" 2>/dev/null || true; rm -rf "$tmp"' EXIT
   printf 'module example.com/warm\n\ngo %s\n\ntool (\n\tgithub.com/syssam/velox/cmd/velox-gen\n\tgithub.com/syssam/velox/contrib/graphql/cmd/velox-graphql\n)\n\nrequire (\n\tgithub.com/syssam/velox v0.0.0\n\tgithub.com/syssam/velox/contrib/graphql v0.0.0\n)\n\nreplace (\n\tgithub.com/syssam/velox => %s\n\tgithub.com/syssam/velox/contrib/graphql => %s\n)\n' \
     "$goline" "$tmp" "$tmp/contrib/graphql" > "$tmp/warm/go.mod"
   (cd "$tmp/warm" && net go mod tidy)
+  # And the root's whole graph: tidy in such an application resolves the
+  # tests of velox-gen's dependencies too (testify), which neither tidy above
+  # downloads. With an empty module cache TestThroughTheLoader fails without it.
+  (cd "$tmp" && net go mod download all)
   go vet ./...
   # CI unset: this job has no databases, and the mutation integration test's TestMain
   # fails a CI run without them. It runs on SQLite here.
