@@ -29,6 +29,13 @@ trap 'chmod -R u+w "$tmp" 2>/dev/null || true; rm -rf "$tmp"' EXIT
   cd "$tmp/contrib/graphql"
   net go get github.com/99designs/gqlgen@latest
   net go mod tidy
+  # The itests read this module's graph offline (go list -m) and build gqlc
+  # from graphql-go's go.sum, so every module of the graph must be in the
+  # cache, as the graphql job's download all puts it; tidy leaves out what
+  # no package of this module imports. With an empty module cache,
+  # TestGqlcBinds and TestAppResolvers fail without it.
+  net go mod download all
+  net go mod tidy # download all adds to go.sum what tidy leaves out
   # The itests build applications offline that require velox and this
   # module, with velox-gen and velox-graphql as tools: TestThroughTheLoader
   # (annotation_test.go) and app (cmd/velox-graphql/e2e_test.go) write their

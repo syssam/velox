@@ -223,6 +223,11 @@ jobs:
         if: needs.changes.outputs.graphql == 'true'
         working-directory: examples
         run: go test -race -count=1 -timeout 20m -coverprofile="$GITHUB_WORKSPACE/cover-examples-graphql.out" ./graphql/...
+      # The graphql job runs these too, on another machine, where the floors
+      # below cannot read its profile. A push runs every group.
+      - name: root's GraphQL tests, with coverage
+        if: needs.changes.outputs.graphql == 'true'
+        run: go test -race -count=1 -timeout 20m -coverpkg=./... -coverprofile=cover-root-graphql.out -run '^(TestGraphQLServiceLinksOnlyItsEntities|TestScaleHarnessSmallGraphQL)$' ./bench/scale
       - name: coverage floors
         if: github.event_name != 'pull_request'
         run: go run ./scripts/covfloor -floors scripts/coverage-floors.txt cover-root.out cover-root-graphql.out cover-examples.out cover-examples-graphql.out cover-examples-otel.out cover-veloxotel.out cover-graphql.out cover-veloxvet.out
