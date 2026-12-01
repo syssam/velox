@@ -45,8 +45,9 @@ func selects(q untyped.TableQuery, cols []int) []int {
 // ctx needs of t's type, as a connection or an edge narrows its own query: the
 // key and the foreign keys the type always reads, then the column of each
 // selected field. It is for a query the application writes itself, where
-// velox cannot see what its resolvers need, in a field that returns the type
-// or a connection to it, as the generated Paginate reads.
+// velox cannot see what its resolvers need, in a field that returns the type,
+// a connection to it, or an interface or a union that it belongs to, as the
+// generated Paginate reads, and as a federation subgraph's _entities needs.
 //
 // q is left as it is, reading every column, where the selection holds a field
 // that is none of the type's columns or edges, an application's own, or
@@ -56,14 +57,6 @@ func selects(q untyped.TableQuery, cols []int) []int {
 // did not select must not be narrowed.
 func Narrow[E any](ctx context.Context, q velox.Query[E], t *Type) velox.Query[E] {
 	fields, ok := selected(ctx, t.Name)
-	return narrowTo(q, t, fields, ok)
-}
-
-// NarrowIn is Narrow for a field that returns an interface or a union the type
-// belongs to, such as a federation subgraph's _entities: the fields its
-// fragments on the type select.
-func NarrowIn[E any](ctx context.Context, q velox.Query[E], t *Type) velox.Query[E] {
-	fields, ok := gqlcore.SelectedIn(ctx, t.Name)
 	return narrowTo(q, t, fields, ok)
 }
 

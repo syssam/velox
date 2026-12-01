@@ -17,6 +17,13 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- velox-graphql no longer writes `func (*E) NarrowIn`: `Narrow` reads a field
+  that returns an interface or a union, such as a federation subgraph's
+  `_entities`, when graphql-go says the type is one of its possible types.
+  `gqlgraph.NarrowIn` and `gqlcore.SelectedIn` go (ADR 0190). Replace
+  `NarrowIn` with `Narrow`. `veloxgql.GeneratedCodeIsVersion33` replaces
+  Version32. Needs a graphql-go with `Selection.Includes`. Under gqlgen,
+  `Narrow` reads such a field when a fragment names the type.
 - velox-graphql writes `func (*E) Narrow` and `NarrowIn` for each type: a query
   the application writes itself reads only the columns the field being
   resolved selects, as a connection's does. `NarrowIn` is for a field that

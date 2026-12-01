@@ -53,6 +53,17 @@ type Selection interface {
 	On(typ string) (fields []SelectedField, ok bool)
 }
 
+// Abstract is a Selection that knows its parent is an interface or a union,
+// as graphql-go's does, and gqlgen's by what the validator shows (its
+// Includes says). Without it the source cannot tell a field that returns typ
+// from one that returns another type with a field of the same name.
+type Abstract interface {
+	Selection
+	// Includes reports whether the parent is abstract and typ is one of its
+	// possible object types.
+	Includes(typ string) bool
+}
+
 // SelectedField is a field a Selection selects: its name, not its alias,
 // and its own sub-selection.
 type SelectedField struct {
@@ -161,6 +172,11 @@ func noWait() {}
 // and when the field returns neither typ nor a connection to it. The result
 // is computed once per field occurrence (Field.Key) and type per table.
 //
+// A field that returns an interface or a union, as a federation subgraph's
+// _entities returns the _Entity union, counts when its selection reports that
+// typ is one of its possible types (Abstract): the fields selected on typ are
+// those of the fragments on typ and on the interfaces it implements.
+//
 // ok is false too where the source cannot see what the objects' resolvers
 // read, so that the caller reads every column:
 //   - a field of the connection other than edges, pageInfo, totalCount and
@@ -168,7 +184,9 @@ func noWait() {}
 //     application's own, which may resolve from the nodes);
 //   - a selection the source cannot read (Field.Sel nil, or On's ok false),
 //     as gqlgen's without the server's schema and a fragment on an
-//     interface or a union.
+//     interface or a union;
+//   - a field that returns an interface or a union, where the source is not
+//     an Abstract one, which cannot say that typ is among its types.
 //
 // The result is shared: the caller must not change it.
 func Selected(ctx context.Context, typ string) (fields []string, ok bool) {
@@ -178,27 +196,6 @@ func Selected(ctx context.Context, typ string) (fields []string, ok bool) {
 	}
 	return f.Table.Selected(f.Key, typ, func() ([]string, bool) {
 		return computeSelected(f, typ)
-	})
-}
-
-// SelectedIn is Selected for a field the caller says returns an interface or a
-// union that the object type typ belongs to, as a federation subgraph's
-// _entities returns the _Entity union: the fields selected on typ by the
-// field's fragments, those on typ and on the interfaces it implements, and
-// without __typename. ok is false where the source cannot read the
-// selection, as Selected says, and the caller then reads every column.
-//
-// The caller's say-so matters: a field of another type, whose selection holds
-// a field named as typ's, would otherwise be read as typ's. The result is
-// computed once per field occurrence and type per table, apart from
-// Selected's.
-func SelectedIn(ctx context.Context, typ string) (fields []string, ok bool) {
-	f, ok := FieldOf(ctx)
-	if !ok || f.Key == nil || f.Sel == nil {
-		return nil, false
-	}
-	return f.Table.Selected(f.Key, "in "+typ, func() ([]string, bool) {
-		return selectedOn([]Selection{f.Sel}, typ)
 	})
 }
 
@@ -235,7 +232,11 @@ func computeSelected(f Field, typ string) ([]string, bool) {
 			}
 		}
 	default:
-		return nil, false
+		a, ok := f.Sel.(Abstract)
+		if !ok || !a.Includes(typ) {
+			return nil, false
+		}
+		objs = []Selection{f.Sel}
 	}
 	return selectedOn(objs, typ)
 }

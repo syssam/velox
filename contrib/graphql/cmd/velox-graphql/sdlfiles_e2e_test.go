@@ -11,8 +11,8 @@ import (
 // TestGqlcPerEntity is sdlfiles=entity and entities= end to end with gqlc
 // (ADR 0125). Tag's Query field is postTags, so gqlc names the argument
 // struct of Query.postTags and of Post.tags alike, PostTagsArgs: from the
-// one velox.graphql, which gqlc makes one Go package, the package declares
-// it twice and does not build. From
+// one velox.graphql, which gqlc makes one Go package, gqlc refuses and names
+// the two fields, as the package would declare it twice. From
 // velox.graphql and a file per entity, Query is in package velox and
 // Post.tags in package post, and the application's module builds. With
 // entities=Post the SDL is Post's alone, with the where inputs its own
@@ -54,11 +54,8 @@ func TestGqlcPerEntity(t *testing.T) {
 	}
 
 	gen("")
-	if out, err := run("tool", "gqlc", "-config", "gqlc.yaml"); err != nil {
-		t.Fatalf("gqlc over one velox.graphql: %v\n%s", err, out)
-	}
-	if out, err := run("vet", "./graph/velox"); err == nil || !strings.Contains(out, "PostTagsArgs redeclared") {
-		t.Fatalf("go vet over one velox.graphql: %v, want PostTagsArgs declared twice:\n%s", err, out)
+	if out, err := run("tool", "gqlc", "-config", "gqlc.yaml"); err == nil || !strings.Contains(out, `Post.tags and Query.postTags both generate "PostTagsArgs"`) {
+		t.Fatalf("gqlc over one velox.graphql: %v, want it to refuse PostTagsArgs generated twice:\n%s", err, out)
 	}
 
 	gen(",sdlfiles=entity")

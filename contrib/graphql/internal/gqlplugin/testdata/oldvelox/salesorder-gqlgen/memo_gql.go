@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion32
+const _ = veloxgql.GeneratedCodeIsVersion33
 
 // MemoConnection is the GraphQL type MemoConnection. Its fields run their
 // queries when gqlgen resolves them.
@@ -85,20 +85,14 @@ func (*Memo) PaginateQuery(
 
 // Narrow is q reading only the columns that the field being resolved selects of
 // Memo: the key and the foreign keys, and the column of each selected field. It
-// is for a query the application writes itself, in a field that returns Memo or
-// its connection. A selection that holds a field of the application's own, and
-// a query outside a field, read every column. A resolver or a directive that
-// reads a column the client did not select must not be narrowed: it sees the
-// zero value.
+// is for a query the application writes itself, in a field that returns Memo,
+// its connection, or an interface or a union that it belongs to, as a
+// federation subgraph's _entities does. A selection that holds a field of the
+// application's own, and a query outside a field, read every column. A resolver
+// or a directive that reads a column the client did not select must not be
+// narrowed: it sees the zero value.
 func (*Memo) Narrow(ctx context.Context, q velox.Query[Memo]) velox.Query[Memo] {
 	return gqlgraph.Narrow(ctx, q, &memoType)
-}
-
-// NarrowIn is Narrow for a field that returns an interface or a union that Memo
-// belongs to, such as a federation subgraph's _entities: it reads the fields
-// that the fragments on Memo select.
-func (*Memo) NarrowIn(ctx context.Context, q velox.Query[Memo]) velox.Query[Memo] {
-	return gqlgraph.NarrowIn(ctx, q, &memoType)
 }
 
 // newMemoConnection is PaginateQuery of the nodes from leads to: a query's, or

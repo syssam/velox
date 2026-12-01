@@ -17,41 +17,51 @@ import (
 // resolves, shout, which may read any column.
 const narrowSDL = `
 union Entity = Author | Post
+interface Node { id: ID! }
 type Query {
 	entities(ids: [ID!]!): [Entity]!
+	nodes(ids: [ID!]!): [Node!]!
 	posts(ids: [ID!]!): [Post!]!
+	other(ids: [ID!]!): [Post!]!
 }
-type Author { id: ID! name: String! }
-type Post { id: ID! title: String! shout: String! }
+type Author implements Node { id: ID! name: String! }
+type Post implements Node { id: ID! title: String! shout: String! }
 `
 
 // narrowServer serves narrowSDL on db. Its resolvers narrow their own
-// queries by the selection, as velox-graphql's generated Narrow and NarrowIn
-// do.
+// queries by the selection, as velox-graphql's generated Narrow does.
 func narrowServer(t *testing.T, db *velox.DB) server {
 	t.Helper()
 	type idsArgs struct{ IDs []int64 }
+	// both reads authors, then posts, as a federation subgraph's loader does.
+	both := func(ctx context.Context, _ graphql.Root, a idsArgs) ([]any, error) {
+		var out []any
+		aq := gqlgraph.Narrow(ctx, db.Query[author]().Where(idIn[author](a.IDs)).AllowUnbounded(), &authorType)
+		as, err := aq.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range as {
+			out = append(out, x)
+		}
+		pq := gqlgraph.Narrow(ctx, db.Query[post]().Where(idIn[post](a.IDs)).AllowUnbounded(), &postType)
+		ps, err := pq.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range ps {
+			out = append(out, x)
+		}
+		return out, nil
+	}
 	s, err := graphql.NewSchema(graphql.SDL(narrowSDL),
 		graphql.Query(
-			graphql.ResolveArgs("entities", func(ctx context.Context, _ graphql.Root, a idsArgs) ([]any, error) {
-				var out []any
-				aq := gqlgraph.NarrowIn(ctx, db.Query[author]().Where(idIn[author](a.IDs)).AllowUnbounded(), &authorType)
-				as, err := aq.All(ctx)
-				if err != nil {
-					return nil, err
-				}
-				for _, x := range as {
-					out = append(out, x)
-				}
-				pq := gqlgraph.NarrowIn(ctx, db.Query[post]().Where(idIn[post](a.IDs)).AllowUnbounded(), &postType)
-				ps, err := pq.All(ctx)
-				if err != nil {
-					return nil, err
-				}
-				for _, x := range ps {
-					out = append(out, x)
-				}
-				return out, nil
+			graphql.ResolveArgs("entities", both),
+			graphql.ResolveArgs("nodes", both),
+			// other narrows an Author query inside a field that returns Post.
+			graphql.ResolveArgs("other", func(ctx context.Context, _ graphql.Root, a idsArgs) ([]*post, error) {
+				_, err := gqlgraph.Narrow(ctx, db.Query[author]().Where(idIn[author](a.IDs)).AllowUnbounded(), &authorType).All(ctx)
+				return nil, err
 			}),
 			graphql.ResolveArgs("posts", func(ctx context.Context, _ graphql.Root, a idsArgs) ([]*post, error) {
 				return gqlgraph.Narrow(ctx, db.Query[post]().Where(idIn[post](a.IDs)).AllowUnbounded(), &postType).All(ctx)
@@ -98,11 +108,11 @@ func selectOf(stmts []string, table string) string {
 	return ""
 }
 
-// TestNarrowIn: a field that returns a union is read through the fragments on
+// TestNarrowUnion: a field that returns a union is read through the fragments on
 // each type, so a query the application writes reads only the columns they
 // select: the key, which is always read, and the columns of the selected
 // fields.
-func TestNarrowIn(t *testing.T) {
+func TestNarrowUnion(t *testing.T) {
 	for _, c := range []struct {
 		name, query    string
 		authors, posts string // the columns read
@@ -178,5 +188,36 @@ func TestNarrow(t *testing.T) {
 	st, _ = log.take()
 	if got := selectOf(st, "posts"); got != `"id", "author_id", "title"` {
 		t.Errorf("outside a field: posts read %s, want every column", got)
+	}
+}
+
+// TestNarrowOtherType: a field that returns another concrete type is not read
+// as the entity's, though it selects a field named as the entity's: every
+// column is read.
+func TestNarrowOtherType(t *testing.T) {
+	db, log := modelDB(t)
+	srv := narrowServer(t, db)
+	srv(t, withResolverDB(context.Background(), db), `{ other(ids: [1]) { id } }`, nil)
+	st, _ := log.take()
+	if got := selectOf(st, "authors"); got != `"id", "name"` {
+		t.Errorf("authors read %s, want every column (statements %q)", got, st)
+	}
+}
+
+// TestNarrowInterface: a field that returns an interface is read as a union
+// is: the fragments on the type, and on the interface it implements, select.
+func TestNarrowInterface(t *testing.T) {
+	db, log := modelDB(t)
+	srv := narrowServer(t, db)
+	out := srv(t, withResolverDB(context.Background(), db), `{ nodes(ids: [1, 11]) { __typename id ... on Post { title } } }`, nil)
+	st, _ := log.take()
+	if want := `{"data":{"nodes":[{"__typename":"Author","id":"1"},{"__typename":"Post","id":"11","title":"a1"}]}}`; out != want {
+		t.Errorf("response %s, want %s", out, want)
+	}
+	if got := selectOf(st, "authors"); got != `"id"` {
+		t.Errorf("authors read %s, want the key (statements %q)", got, st)
+	}
+	if got := selectOf(st, "posts"); got != `"id", "title"` {
+		t.Errorf("posts read %s, want the key and the title (statements %q)", got, st)
 	}
 }

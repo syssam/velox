@@ -96,6 +96,20 @@ func (sel *selection) On(typ string) ([]gqlcore.SelectedField, bool) {
 	return out, true
 }
 
+// Includes reports whether typ is one of the possible types of the field
+// sel is beneath, as far as the validator shows: a field of sel, through its
+// fragments, is selected on the object type typ, so a fragment on typ is
+// valid there and the field returns typ or an interface or a union that
+// holds it. It makes sel a gqlcore.Abstract without the server's schema.
+//
+// It is false where no selected field is on typ, though typ may be a
+// possible type: a selection of __typename and of fields on an interface
+// alone, or one with fragments on other types only. The caller then reads
+// every column, as for a field it cannot read.
+func (sel *selection) Includes(typ string) bool {
+	return objectDef(sel.oc, sel.sels, typ, map[string]bool{}) != nil
+}
+
 // collect is the fields sels selects on an object of the type typ, through
 // its fragments on typ and on each interface of typ: those the validator's
 // definition of typ lists, found on a field selected on it. A union is not

@@ -11,7 +11,7 @@ adapters are [`gqlgenx`](./gqlgenx/EGM.md) (gqlgen) and
 internals are in [`internal`](./internal/EGM.md).
 
 ## Interface
-- [doc.go:GeneratedCodeIsVersion32] Every generated file references this
+- [doc.go:GeneratedCodeIsVersion33] Every generated file references this
   constant, so generated code and the module fail to compile together when
   their versions differ.
 - [cursor.go:Cursor] [cursor.go:CursorTerm] The Cursor scalar: a GraphQL

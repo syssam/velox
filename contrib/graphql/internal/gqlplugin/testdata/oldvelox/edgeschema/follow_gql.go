@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion32
+const _ = veloxgql.GeneratedCodeIsVersion33
 
 // User is the edge user: the User it leads to, or nil. It is read in one query
 // with the same edge of every row on f's page.
@@ -104,19 +104,13 @@ func (*Follow) PaginateQuery(
 // Narrow is q reading only the columns that the field being resolved selects of
 // Follow: the key and the foreign keys, and the column of each selected field.
 // It is for a query the application writes itself, in a field that returns
-// Follow or its connection. A selection that holds a field of the application's
-// own, and a query outside a field, read every column. A resolver or a
-// directive that reads a column the client did not select must not be narrowed:
-// it sees the zero value.
+// Follow, its connection, or an interface or a union that it belongs to, as a
+// federation subgraph's _entities does. A selection that holds a field of the
+// application's own, and a query outside a field, read every column. A resolver
+// or a directive that reads a column the client did not select must not be
+// narrowed: it sees the zero value.
 func (*Follow) Narrow(ctx context.Context, q velox.Query[Follow]) velox.Query[Follow] {
 	return gqlgraph.Narrow(ctx, q, &followType)
-}
-
-// NarrowIn is Narrow for a field that returns an interface or a union that
-// Follow belongs to, such as a federation subgraph's _entities: it reads the
-// fields that the fragments on Follow select.
-func (*Follow) NarrowIn(ctx context.Context, q velox.Query[Follow]) velox.Query[Follow] {
-	return gqlgraph.NarrowIn(ctx, q, &followType)
 }
 
 // newFollowConnection is PaginateQuery of the nodes from leads to: a query's,

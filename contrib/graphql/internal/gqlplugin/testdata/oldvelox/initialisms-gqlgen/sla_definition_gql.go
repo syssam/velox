@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion32
+const _ = veloxgql.GeneratedCodeIsVersion33
 
 // Devices is the edge devices: a connection to the Device nodes it leads to.
 // Its queries batch with the same edge of every row on s's page.
@@ -108,19 +108,13 @@ func (*SLADefinition) PaginateQuery(
 // Narrow is q reading only the columns that the field being resolved selects of
 // SLADefinition: the key and the foreign keys, and the column of each selected
 // field. It is for a query the application writes itself, in a field that
-// returns SLADefinition or its connection. A selection that holds a field of
-// the application's own, and a query outside a field, read every column. A
-// resolver or a directive that reads a column the client did not select must
-// not be narrowed: it sees the zero value.
+// returns SLADefinition, its connection, or an interface or a union that it
+// belongs to, as a federation subgraph's _entities does. A selection that holds
+// a field of the application's own, and a query outside a field, read every
+// column. A resolver or a directive that reads a column the client did not
+// select must not be narrowed: it sees the zero value.
 func (*SLADefinition) Narrow(ctx context.Context, q velox.Query[SLADefinition]) velox.Query[SLADefinition] {
 	return gqlgraph.Narrow(ctx, q, &sLADefinitionType)
-}
-
-// NarrowIn is Narrow for a field that returns an interface or a union that
-// SLADefinition belongs to, such as a federation subgraph's _entities: it reads
-// the fields that the fragments on SLADefinition select.
-func (*SLADefinition) NarrowIn(ctx context.Context, q velox.Query[SLADefinition]) velox.Query[SLADefinition] {
-	return gqlgraph.NarrowIn(ctx, q, &sLADefinitionType)
 }
 
 // newSLADefinitionConnection is PaginateQuery of the nodes from leads to: a

@@ -8,7 +8,7 @@ require (
 	github.com/99designs/gqlgen v0.17.86
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
-	github.com/syssam/graphql-go v0.0.0-20261029022150-3e0050be7462
+	github.com/syssam/graphql-go v0.0.0-20261130181741-1a67ed02da81
 	github.com/syssam/velox v0.0.0-00010101000000-000000000000
 	github.com/vektah/gqlparser/v2 v2.5.59
 	golang.org/x/mod v0.41.0

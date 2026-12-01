@@ -100,7 +100,7 @@ func connArgs(t *sdl.Type) string {
 func (r *renderer) writeConnection(f *file, t *sdl.Type) error {
 	e, n := t.Entity, t.Name
 	what := "schema " + e.Name
-	names := []string{n + "Connection", n + "Edge", optType(t), e.Name + ".PaginateQuery", e.Name + ".Narrow", e.Name + ".NarrowIn", newConnImpl(t), typeVar(t)}
+	names := []string{n + "Connection", n + "Edge", optType(t), e.Name + ".PaginateQuery", e.Name + ".Narrow", newConnImpl(t), typeVar(t)}
 	if t.Order != nil {
 		names = append(names, withOrder(t))
 	}
@@ -495,19 +495,14 @@ func (r *renderer) writePaginate(f *file, t *sdl.Type) {
 	f.p("")
 }
 
-// writeNarrow writes the entity's Narrow and NarrowIn, which narrow a query the
+// writeNarrow writes the entity's Narrow, which narrows a query the
 // application writes to the columns the field being resolved selects of t.
 func (r *renderer) writeNarrow(f *file, t *sdl.Type) {
 	e, n := t.Entity, t.Name
 	ctx, impl, vlx := f.use("context", "context"), f.gqlgraph(), f.velox()
-	f.doc("", fmt.Sprintf("Narrow is q reading only the columns that the field being resolved selects of %s: the key and the foreign keys, and the column of each selected field. It is for a query the application writes itself, in a field that returns %[1]s or its connection. A selection that holds a field of the application's own, and a query outside a field, read every column. A resolver or a directive that reads a column the client did not select must not be narrowed: it sees the zero value.", n))
+	f.doc("", fmt.Sprintf("Narrow is q reading only the columns that the field being resolved selects of %s: the key and the foreign keys, and the column of each selected field. It is for a query the application writes itself, in a field that returns %[1]s, its connection, or an interface or a union that it belongs to, as a federation subgraph's _entities does. A selection that holds a field of the application's own, and a query outside a field, read every column. A resolver or a directive that reads a column the client did not select must not be narrowed: it sees the zero value.", n))
 	f.p("func (*%s) Narrow(ctx %s.Context, q %s.Query[%[1]s]) %[3]s.Query[%[1]s] {", e.Name, ctx, vlx)
 	f.p("	return %s.Narrow(ctx, q, &%s)", impl, typeVar(t))
-	f.p("}")
-	f.p("")
-	f.doc("", fmt.Sprintf("NarrowIn is Narrow for a field that returns an interface or a union that %s belongs to, such as a federation subgraph's _entities: it reads the fields that the fragments on %[1]s select.", n))
-	f.p("func (*%s) NarrowIn(ctx %s.Context, q %s.Query[%[1]s]) %[3]s.Query[%[1]s] {", e.Name, ctx, vlx)
-	f.p("	return %s.NarrowIn(ctx, q, &%s)", impl, typeVar(t))
 	f.p("}")
 	f.p("")
 }

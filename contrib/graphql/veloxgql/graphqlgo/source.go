@@ -110,6 +110,10 @@ func tableOf(oc *graphql.OperationContext) *gqlcore.Table {
 	return v.(*gqlcore.Table)
 }
 
+// Includes reports whether the field returns an interface or a union that
+// the object type typ belongs to. It makes selection a gqlcore.Abstract.
+func (s selection) Includes(typ string) bool { return s.s.Includes(typ) }
+
 // On is the fields s selects on an object of the type typ, each with its
 // sub-selection; a leaf's is nil.
 func (s selection) On(typ string) ([]gqlcore.SelectedField, bool) {

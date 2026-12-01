@@ -11,7 +11,9 @@ error presenter and quiet validation. The runtime it adapts to is
 ## Interface
 - [reader.go:reader] Registered with `gqlcore.Register` in `init`. It tells
   generated code which field a resolver resolves, what it selects
-  ([source.go:selection.On]), and the batch of its root field. A server
+  ([source.go:selection.On]), whether a type is among the possible types of
+  its parent ([source.go:selection.Includes]), and the batch of its root
+  field. A server
   links the package through what its gqlgen.yml binds (such as `Int64ID`)
   or by importing it (a blank import, or a call such as `Harden`).
   velox-graphql refuses a gqlgen.yml that binds none, or a package it finds
