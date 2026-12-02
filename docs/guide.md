@@ -277,6 +277,20 @@ func (Membership) Edges() []velox.Edge {
   them.
 - velox-gen warns when neither key edge declares `OnDelete`.
 
+`Through` takes the two columns from names, never from the order of the
+edges or the fields. The edge `To` declares has the owner's column first,
+`<owner type>_id`, and the target's second, `<target type>_id`. On a
+relation to its own schema both would be the same name, so the target's is
+the inverse edge's name in the singular: with `To("following", Fan.Type)`
+and `From("followers", Fan.Type).Ref("following")`, `following` is the
+pair `(fan_id, follower_id)`, and a row `(fan_id: A, follower_id: B)` is
+`A.following = B`. The column called `follower_id` holds the one followed,
+as in ent's `user_following`. On a relation to its own schema the key
+fields are matched by name alone: a name that pairs with none fails
+velox-gen (rule 67), but names that pair the other way round compile and
+give the edges the opposite direction. Name the fields after the columns,
+then read a row back to check which end is which.
+
 [ADR 0109](decisions/0109-edge-schemas.md) records the design. The
 [relations example](../examples/relations/README.md#many-to-many-through-an-edge-schema)
 runs it.
@@ -839,6 +853,26 @@ conn, err := db.Query[veloxgen.Post]().OrderBy(key.Desc().NullsLast()).
 	Paginate(ctx, after, first, before, last, veloxgen.WithPostOrder(orderBy))
 ```
 
+A distance is such a key. This orders places nearest first, in SQL, so a page
+needs no sort in Go and its cursor continues from the right row. `SIN`,
+`COS`, `RADIANS`, `ASIN` and `SQRT` are in PostgreSQL, MySQL and the SQLite
+driver velox uses (`modernc.org/sqlite`; another build of SQLite needs its
+math functions enabled), and the pages are the same on each
+(`TestOrderValuesDistance`):
+
+```go
+km := velox.Calc[veloxgen.Place](`2 * 6371 * ASIN(SQRT(
+	SIN(RADIANS(? - ?) / 2) * SIN(RADIANS(? - ?) / 2) +
+	COS(RADIANS(?)) * COS(RADIANS(?)) *
+	SIN(RADIANS(? - ?) / 2) * SIN(RADIANS(? - ?) / 2)))`,
+	Pl.Lat, lat, Pl.Lat, lat, lat, Pl.Lat, Pl.Lng, lng, Pl.Lng, lng)
+conn, err := db.Query[veloxgen.Place]().OrderBy(km.Asc()).
+	Paginate(ctx, after, first, before, last, veloxgen.WithPlaceOrder(orderBy))
+```
+
+Narrow the rows with a bounding box in `Where` first, so the database
+computes the distance for the rows in the box and not for the table.
+
 Outside GraphQL, `untyped.FromQuery(q).OrderValues()` reads the values
 (`rows.OrderValues(i)`) and `AfterValues(row, vals)` continues after a
 row. The expression must give the same value for a row each time it runs,
@@ -932,7 +966,10 @@ DB from outliving what it should:
 The query is read only: a write names its DB, as in
 `db.Update[veloxgen.Line]().Where(...)`. An entity no statement made, built
 by hand or decoded from JSON, has no DB: its `QueryX` fails each statement
-with `velox.ErrNoSource`, which names `db.Query`. `reflect.DeepEqual` and
+with `velox.ErrNoSource`, which names `db.Query`. So an entity is not
+what a cache holds: a copy revived from JSON or Redis cannot read its edges.
+Cache the data a caller needs, as a plain struct or the keys, and read the
+entity again where an edge is wanted. `reflect.DeepEqual` and
 go-cmp see the unexported field, as with ent; `veloxtest.Equal` compares
 two values and skips it ([ADR 0171](decisions/0171-entities-carry-their-source.md)).
 

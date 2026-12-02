@@ -203,6 +203,13 @@ with no inverse, is refused (rule 69). Declare the inverse,
 `edge.From("friended", User.Type).Ref("friends")`, and velox stores each
 link once, in one direction.
 
+**An edge schema's keys are told apart by name.** As in ent, a relation to
+its own schema takes its columns from the edge names: `To("following")`
+with the inverse `followers` is `(fan_id, follower_id)`, and `follower_id`
+holds the one followed. The order of the schema's edges or fields decides
+nothing. A key edge that binds the other way round compiles and reverses
+the edges ([guide](guide.md#edge-schemas)).
+
 **A tenant column on an edge schema is a plain column.** A scope mixin's
 Policy sets Read, which an edge schema cannot have. Keep the column, and
 make it Optional and set it in a hook, or give it a Default: a required
