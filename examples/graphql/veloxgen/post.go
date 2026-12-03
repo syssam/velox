@@ -43,6 +43,8 @@ type PostEdges struct {
 	Author velox.One[User] `json:"author,omitzero"`
 	// The labels on the post.
 	Tags velox.Many[Tag] `json:"tags,omitzero"`
+	// The posts of the post's author, the post among them.
+	AuthorPosts velox.Many[Post] `json:"author_posts,omitzero"`
 }
 
 // The positions of Post's columns, in the order of its table.
@@ -61,6 +63,7 @@ const (
 const (
 	postEdgeAuthor = iota
 	postEdgeTags
+	postEdgeAuthorPosts
 )
 
 // PostHandles is the type of Posts, the typed handles of Post's columns and relations.
@@ -87,6 +90,8 @@ type PostHandles struct {
 	Author velox.Rel[Post, User]
 	// Tags is the edge tags, to Tag: With loads it, Has and HasWith test it, and Add, Remove and Clear write it.
 	Tags velox.Rel[Post, Tag]
+	// AuthorPosts is the edge author_posts, to Post, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	AuthorPosts velox.Rel[Post, Post]
 }
 
 // Posts holds the typed handles of Post's columns and relations.
@@ -101,6 +106,7 @@ var Posts = PostHandles{
 	Keywords:    velox.JSONCol[Post, []string]{I: postColKeywords},
 	Author:      velox.Rel[Post, User]{I: postEdgeAuthor},
 	Tags:        velox.Rel[Post, Tag]{I: postEdgeTags},
+	AuthorPosts: velox.Rel[Post, Post]{I: postEdgeAuthorPosts},
 }
 
 var postMeta velox.MetaOnce[Post]
@@ -136,6 +142,7 @@ func postDescriptor() velox.Descriptor[Post] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[User]("author", postColAuthorID, userColID),
 			velox.EdgeThrough[PostTag, Tag]("tags", postColID, postTagColPostID, postTagColTagID, tagColID),
+			velox.Via(velox.EdgeThrough[User, Post]("author_posts", postColAuthorID, userColID, userColID, postColAuthorID), false),
 		},
 		Entities: veloxEntityTable,
 		Schema:   veloxschema.Post{},
@@ -166,6 +173,8 @@ func postDescriptor() velox.Descriptor[Post] {
 				return &x.Edges.Author
 			case postEdgeTags:
 				return &x.Edges.Tags
+			case postEdgeAuthorPosts:
+				return &x.Edges.AuthorPosts
 			}
 			return nil
 		},
@@ -208,6 +217,11 @@ func (p *Post) QueryAuthor() velox.Query[User] {
 
 // QueryTags queries the edge tags, to Tag, on the DB that read or wrote p.
 func (p *Post) QueryTags() velox.Query[Tag] { return velox.QueryEdge[Tag](p.source, p, Posts.Tags.I) }
+
+// QueryAuthorPosts queries the edge author_posts, to Post, on the DB that read or wrote p.
+func (p *Post) QueryAuthorPosts() velox.Query[Post] {
+	return velox.QueryEdge[Post](p.source, p, Posts.AuthorPosts.I)
+}
 
 // PostStatus is the type of Post's status field.
 type PostStatus string

@@ -459,6 +459,12 @@ func (w *writer) relTerm(t Term) {
 		} else {
 			w.relOwner(t, owner, outer, l.OwnerCol, false)
 		}
+		if len(l.JoinOn) > 0 {
+			saved := w.alias
+			w.alias = inner
+			w.joinOn(l.JoinOn)
+			w.alias = saved
+		}
 		w.str(")")
 		w.in = l.Target
 	}

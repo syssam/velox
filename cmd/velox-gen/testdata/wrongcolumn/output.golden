@@ -7,3 +7,6 @@ veloxschema/behaviour.go:31: m.Fill("priority", 300): column "priority" of Proje
 veloxschema/behaviour.go:34: m.Set("name", nil): column "name" of Project is not nullable: it takes no nil (Project.Hooks)
 veloxschema/behaviour.go:40: velox.HasEdge("owner"): Label has no relation "owner" (Label.Interceptors)
 veloxschema/behaviour.go:40: velox.FieldIsNull("text"): column "text" of Label is not nullable (Label.Interceptors)
+veloxschema/schema.go:26: velox.FieldEQ("titel", "x"): Issue, the target of Project's Via titled_issues, has no column "titel"; did you mean "title"? (Project.Edges)
+veloxschema/schema.go:27: velox.FieldEQ("title", 1): column "title" of Issue, the target of Project's Via numbered_issues, is a string, not an int (Project.Edges)
+veloxschema/schema.go:28: velox.HasEdge("siblings"): relation "siblings" of Issue, the target of Project's Via cousin_issues, is a Via; a Via's conditions name declared edges only (Project.Edges)

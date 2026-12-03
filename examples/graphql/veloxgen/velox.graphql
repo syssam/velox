@@ -75,6 +75,8 @@ type Post {
   author: User @goField(batched: true)
   """The labels on the post."""
   tags(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: LabelOrder, where: LabelWhereInput): LabelConnection! @goField(batched: true)
+  """The posts of the post's author, the post among them."""
+  authorPosts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
 }
 
 enum PostStatus {
@@ -317,6 +319,8 @@ type User {
   joinedAt: Time!
   """The posts the user wrote."""
   posts(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
+  """The posts the user wrote and published."""
+  published(after: Cursor, first: Int, before: Cursor, last: Int, orderBy: [PostOrder!], where: PostWhereInput): PostConnection! @goField(batched: true)
 }
 
 enum UserRole {

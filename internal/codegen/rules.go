@@ -74,5 +74,8 @@ var rules = map[int]rule{
 	67: {"an edge schema lacks the key edges or the unique index Through needs", "TestEdgeSchemaNonUniqueIndex"},
 	68: {"an edge through an edge schema has storage keys", "TestEdgeSchemaRules"},
 	69: {"Through is on a bidirectional edge", "TestEdgeSchemaRules"},
+	71: {"a Via names no edge, or its second names no edge of the first's target", "TestViaRules"},
+	72: {"a Via goes through a many-to-many edge", "TestViaRules"},
+	73: {"a Via of one edge has no Where", "TestViaRules"},
 	70: {"an edge schema narrows reads: a Read policy, interceptors or soft delete", "TestEdgeSchemaBehaviourRefused"},
 }

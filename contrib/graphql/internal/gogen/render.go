@@ -48,7 +48,7 @@ func RenderSurface(m *plugin.Model, s *sdl.Surface, outPath, outPkg string, cfg 
 	if outPkg == "" {
 		return nil, fmt.Errorf("velox-graphql: the request names no generated package")
 	}
-	r := newRenderer(m, outPath, outPkg)
+	r := newRenderer(sdl.WithVias(m), outPath, outPkg)
 	r.lenient, r.node, r.graphqlGo = cfg.LenientFilters(), cfg.NodeOn(), cfg.GraphQLGo
 	for _, t := range s.Types {
 		r.types[t.Name] = t

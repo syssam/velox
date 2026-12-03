@@ -248,10 +248,18 @@ type Edge struct {
 	Columns             []string
 	Symbols             []string
 	Through             *Through // the edge schema of a many-to-many edge; nil without one
-	Comment             string
-	Annotations         []Annotation
-	PC                  uintptr // the constructor's call, for PosOf
-	Errs                []error // every misuse of the builder, each a reason without the edge's name
+	// Via is the path of an edge.Via: the names of the edges it is derived
+	// from. It is nil for any other edge, and not nil, though maybe
+	// empty, for a Via.
+	Via []string
+	// Where are an edge.Via's conditions on its target, each a
+	// velox.Predicate. The package does not import velox, so they are held
+	// as any; velox reads them back by type.
+	Where       []any
+	Comment     string
+	Annotations []Annotation
+	PC          uintptr // the constructor's call, for PosOf
+	Errs        []error // every misuse of the builder, each a reason without the edge's name
 }
 
 // Through names the edge schema of a many-to-many edge: the schema whose

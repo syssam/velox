@@ -231,7 +231,7 @@ func relationFields(t reflect.Type, base unsafe.Pointer, v DescriptorView, cols 
 			}
 			bidiKeys = append(bidiKeys, bk)
 		}
-		rels[i] = &relation{Name: r.name, Many: strings.HasPrefix(rt.Name(), "Many["), Off: off, typ: rt, ownerCol: r.ownerCol, targetCol: r.targetCol, through: r.through}
+		rels[i] = &relation{Name: r.name, Many: strings.HasPrefix(rt.Name(), "Many["), Off: off, typ: rt, ownerCol: r.ownerCol, targetCol: r.targetCol, through: r.through, via: r.via}
 	}
 	return rels, bidiKeys, nil
 }
@@ -370,6 +370,12 @@ func SetEdgeBidi(e *EdgeDescriptor, t any) { e.bidi = t }
 
 // SetEdgeThrough makes e an edge through the join entity t.
 func SetEdgeThrough(e *EdgeDescriptor, t *Through) { e.through = t }
+
+// SetEdgeVia makes e a read-only edge.Via: through the join entity of
+// SetEdgeThrough for a Via of two edges, or keyed as EdgeTo for a Via of
+// one. filtered says the schema's Via has Where conditions, which bind
+// keeps on the relation (SetViaWhere).
+func SetEdgeVia(e *EdgeDescriptor, filtered bool) { e.via = &viaEdge{filtered: filtered} }
 
 // EdgeThroughOf is the join entity of e; nil when e has none.
 func EdgeThroughOf(e EdgeDescriptor) *Through { return e.through }

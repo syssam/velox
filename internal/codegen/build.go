@@ -33,6 +33,7 @@ func Build(m *loadjson.Model) (*Graph, error) {
 	b.resolveEdges()
 	b.edgeSchemas()
 	b.foreignKeys()
+	b.resolveVias()
 	b.onDeletes()
 	b.indexes()
 	b.prefixIndexNames()
@@ -73,9 +74,10 @@ type ruleError struct {
 type node struct {
 	ent     *Entity
 	schema  *loadjson.Schema
-	edges   []*edgeState // in the order of ent.Edges
-	link    []string     // an edge schema's two key columns: the assoc edge's owner's, then its target's
-	linkPos string       // the line of the edge that names it with Through
+	edges   []*edgeState     // in the order of ent.Edges
+	vias    []*loadjson.Edge // the schema's edge.Via edges, which resolveVias resolves
+	link    []string         // an edge schema's two key columns: the assoc edge's owner's, then its target's
+	linkPos string           // the line of the edge that names it with Through
 }
 
 // edgeState is an edge with what resolving it found.
@@ -248,7 +250,9 @@ func (n *node) declared(name string) *Field {
 // edges; the assoc edges no inverse claimed are resolved alone after them.
 func (b *builder) resolveEdges() {
 	for _, n := range b.nodes {
-		for _, le := range n.schema.Edges {
+		var edges []*loadjson.Edge
+		edges, n.vias = viaEdges(n.schema.Edges)
+		for _, le := range edges {
 			ed := &Edge{
 				Name: le.Name, GoName: plugin.GoName(le.Name), Target: le.Type, Unique: le.Unique, Required: le.Required,
 				Inverse: le.Inverse, Immutable: le.Immutable, Symbols: slices.Clone(le.Symbols),
@@ -989,6 +993,7 @@ func (b *builder) validate() {
 	for _, n := range b.nodes {
 		b.validateFields(n.ent)
 		b.validateEdges(n)
+		b.validateVias(n)
 		b.validateNames(n.ent)
 	}
 }

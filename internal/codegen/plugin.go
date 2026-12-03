@@ -72,6 +72,12 @@ func PluginModel(g *Graph, o *Out) *plugin.Model {
 				Through: ed.Through, Unfilled: unfilledNames(g, ed), Comment: ed.Comment, Annotations: ed.Annotations,
 			})
 		}
+		for _, v := range ge.Vias {
+			pe.Vias = append(pe.Vias, &plugin.Via{
+				Name: v.Name, GoName: v.GoName, Target: v.Target, Path: slices.Clone(v.Path), Unique: v.Unique,
+				Through: v.Through, Filtered: v.Where > 0, Comment: v.Comment, Annotations: v.Annotations,
+			})
+		}
 		m.Entities = append(m.Entities, pe)
 	}
 	return m

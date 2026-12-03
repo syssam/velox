@@ -52,7 +52,39 @@ func (l *lowerer) relations() {
 			}
 			s.out.Rels = append(s.out.Rels, r)
 		}
+		for _, v := range e.Vias {
+			if r := l.via(s, e, v); r != nil {
+				s.out.Rels = append(s.out.Rels, r)
+			}
+		}
 	}
+}
+
+// via lowers the edge.Via v of e: an EdgeTo keyed as its edge for a Via of
+// one edge, an EdgeThrough its middle entity for a Via of two, made a Via.
+func (l *lowerer) via(s *entState, e *Entity, v *Via) *OutRel {
+	at := viaLoc(v)
+	if reserved[v.GoName] {
+		s.fail(at, "its Go name %s is reserved: it is a method of the entity", v.GoName)
+	}
+	t := l.g.Entity(v.Target)
+	if t == nil {
+		s.fail(at, "type %s is not a schema of this package", v.Target)
+		return nil
+	}
+	r := &OutRel{GoName: v.GoName, Name: v.Name, Target: v.Target, Many: !v.Unique, Via: true, Comment: v.Comment}
+	owner, target := fieldIndex(e, v.Keys[0]), fieldIndex(t, v.Keys[len(v.Keys)-1])
+	tout := l.state[t.Name].out
+	if v.Through == "" {
+		r.Desc = fmt.Sprintf("velox.Via(velox.EdgeTo[%s](%q, %s, %s), %t)", t.Name, v.Name, colConst(s.out, owner), colConst(tout, target), v.Where > 0)
+		return r
+	}
+	mid := l.g.Entity(v.Through)
+	mout := l.state[mid.Name].out
+	jo, jt := fieldIndex(mid, v.Keys[1]), fieldIndex(mid, v.Keys[2])
+	r.Desc = fmt.Sprintf("velox.Via(velox.EdgeThrough[%s, %s](%q, %s, %s, %s, %s), %t)", mid.Name, t.Name, v.Name,
+		colConst(s.out, owner), colConst(mout, jo), colConst(mout, jt), colConst(tout, target), v.Where > 0)
+	return r
 }
 
 // through writes the expression of the many-to-many edge ed of e, making its

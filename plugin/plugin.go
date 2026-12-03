@@ -69,6 +69,7 @@ type Entity struct {
 	Comment     string   `json:"comment,omitempty"`      // the Comment annotation's text, for descriptions
 	Fields      []*Field `json:"fields"`                 // Fields[0] is the ID
 	Edges       []*Edge  `json:"edges"`
+	Vias        []*Via   `json:"vias,omitempty"`
 	// Indexes are the declared indexes, in declaration order (mixins'
 	// first); a field's Unique is no index here. A join entity has none: its
 	// PrimaryKey is what makes its rows unique.
@@ -188,6 +189,24 @@ type Edge struct {
 	// no input that adds links.
 	Unfilled    []string                   `json:"unfilled,omitempty"`
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"` // the edge's annotations by name, each the JSON of its value
+}
+
+// Via is an edge.Via of an entity: a read-only edge derived from declared
+// edges, with no column, table or index of its own. velox refuses every
+// write through it, so a plugin exposes it for reads only: in no create or
+// update input and with no edge setter.
+type Via struct {
+	Name   string   `json:"name"`             // the schema's name, e.g. "published_posts"
+	GoName string   `json:"go_name"`          // its Go name, e.g. "PublishedPosts"
+	Target string   `json:"target"`           // the target entity's Name
+	Path   []string `json:"path"`             // the edges it is derived from: one of the entity, or one of it and one of that edge's target
+	Unique bool     `json:"unique,omitempty"` // every edge of Path is to-one: the Via holds at most one row
+	// Through is the middle entity of a Via of two edges, the first edge's
+	// target; "" for a Via of one edge.
+	Through     string                     `json:"through,omitempty"`
+	Filtered    bool                       `json:"filtered,omitempty"` // it has Where conditions on its target, which velox applies to every read
+	Comment     string                     `json:"comment,omitempty"`
+	Annotations map[string]json.RawMessage `json:"annotations,omitempty"` // its annotations by name, each the JSON of its value
 }
 
 // EdgeKind is the kind of relation an edge stands for.

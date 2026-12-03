@@ -28,11 +28,13 @@ ConflictClause.Where []Predicate
 DateUnit is uint8
 EachClause.Column int
 EachClause.Join *EntityInfo
+EachClause.JoinOn []Predicate
 EachClause.JoinOwner int
 EachClause.JoinTarget int
 EachClause.Keys []any
 EachClause.Limit int
 EachClause.Target int
+EachClause.Via bool
 EdgeChange.Keys []any
 EdgeChange.Name string
 EdgeChange.Op EdgeOp
@@ -133,7 +135,7 @@ const EdgeClear
 const EdgePage
 const EdgeRemove
 const EdgeSet
-const GeneratedCodeIsVersion33
+const GeneratedCodeIsVersion34
 const LockForShare
 const LockForUpdate
 const LockNoWait
@@ -861,6 +863,7 @@ func UseTx(db *DB, tx *sql.Tx) (*DB, error)
 func ValidateSet[E any, PE Entity[E]](set ...Setter[E]) error
 func Validate[E any, PE Entity[E]](x PE, cs ...Column[E]) error
 func Value(db *DB, key any) any
+func Via(e EdgeDescriptor, filtered bool) EdgeDescriptor
 func WithAround(a Around) Option
 func WithCallerSkip(pkgPath ...string) Option
 func WithCallers() Option
@@ -1173,6 +1176,10 @@ func (b *InverseBuilder) Required() *InverseBuilder
 func (b *InverseBuilder) StorageKey(opts ...StorageOption) *InverseBuilder
 func (b *InverseBuilder) Through(name string, t any) *InverseBuilder
 func (b *InverseBuilder) Unique() *InverseBuilder
+func (b *ViaBuilder) Annotations(as ...schema.Annotation) *ViaBuilder
+func (b *ViaBuilder) Comment(s string) *ViaBuilder
+func (b *ViaBuilder) Descriptor() *desc.Edge
+func (b *ViaBuilder) Where(ps ...velox.Predicate) *ViaBuilder
 func Column(name string) StorageOption
 func Columns(to, from string) StorageOption
 func From(name string, t any) *InverseBuilder
@@ -1180,10 +1187,12 @@ func Symbol(s string) StorageOption
 func Symbols(to, from string) StorageOption
 func Table(name string) StorageOption
 func To(name string, t any) *AssocBuilder
+func Via(name string, path ...string) *ViaBuilder
 type Action string
 type AssocBuilder struct { }
 type InverseBuilder struct { }
 type StorageOption func(*desc.Edge)
+type ViaBuilder struct { }
 
 package schema/field
 BoolBuilder embeds common[*BoolBuilder]
@@ -1478,7 +1487,7 @@ func Snake(s string) string
 type Check struct { Kind string Args []json.RawMessage }
 type Edge struct { Name string GoName string Target string Ref string Kind EdgeKind Unique bool Required bool Inverse bool Immutable bool Field string FieldOn string OwnsKey bool Comment string Join string Through string Unfilled []string Annotations map[string]json.RawMessage }
 type EdgeKind string
-type Entity struct { Name string Label string Handles string Table string TableSchema string Join bool EdgeSchema bool Comment string Fields []*Field Edges []*Edge Indexes []*Index PrimaryKey []int Annotations map[string]json.RawMessage }
+type Entity struct { Name string Label string Handles string Table string TableSchema string Join bool EdgeSchema bool Comment string Fields []*Field Edges []*Edge Vias []*Via Indexes []*Index PrimaryKey []int Annotations map[string]json.RawMessage }
 type Enum struct { Type string Values []string Consts []string }
 type Field struct { Name string GoName string Column string Type string GoType string ElemType string PkgPath string Imports []string Kind string Pointer bool Nullable bool Optional bool Immutable bool Version bool Sensitive bool Unique bool AutoID bool Size int HasDefault bool Default json.RawMessage UpdateDefault bool Implicit string Enum string EnumValues []string Checks []Check SchemaType map[string]string Comment string Annotations map[string]json.RawMessage }
 type File struct { Path string Content string }
@@ -1488,6 +1497,7 @@ type Model struct { Version int SchemaPath string Entities []*Entity Enums []*En
 type Request struct { Protocol int Generator string OutPackage string OutPath string Options map[string]string Model *Model }
 type Response struct { Protocol int Files []File Warnings []string Error string }
 type Supports struct { Protocol, Model int }
+type Via struct { Name string GoName string Target string Path []string Unique bool Through string Filtered bool Comment string Annotations map[string]json.RawMessage }
 
 package generate
 func Run(ctx context.Context, dir string, cfg Config) (Result, error)

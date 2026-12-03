@@ -569,7 +569,7 @@ func (t Table) scopedKeyCheck(p, has Node) error {
 		return err
 	}
 	in := t.state().info
-	if l.Many || l.Join != nil || len(l.Target.PrimaryKey) != 1 || l.Target.PrimaryKey[0] != l.TargetCol || slices.Contains(in.PrimaryKey, l.OwnerCol) {
+	if l.Via || l.Many || l.Join != nil || len(l.Target.PrimaryKey) != 1 || l.Target.PrimaryKey[0] != l.TargetCol || slices.Contains(in.PrimaryKey, l.OwnerCol) {
 		return fmt.Errorf("velox: %s: ScopedKey of relation %s, which is not a to-one relation whose foreign key is %s's", in.Name, l.Name, in.Name)
 	}
 	switch p.Op {

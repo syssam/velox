@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/syssam/velox"
+	"github.com/syssam/velox/examples/graphql/veloxschema"
 )
 
 // User is the entity of schema User.
@@ -35,6 +36,8 @@ type User struct {
 type UserEdges struct {
 	// The posts the user wrote.
 	Posts velox.Many[Post] `json:"posts,omitzero"`
+	// The posts the user wrote and published.
+	Published velox.Many[Post] `json:"published,omitzero"`
 }
 
 // The positions of User's columns, in the order of its table.
@@ -50,6 +53,7 @@ const (
 // The positions of User's edges.
 const (
 	userEdgePosts = iota
+	userEdgePublished
 )
 
 // UserHandles is the type of Users, the typed handles of User's columns and relations.
@@ -69,6 +73,8 @@ type UserHandles struct {
 	PasswordHash velox.StringCol[User, string]
 	// Posts is the edge posts, to Post: With loads it, Has and HasWith test it, and Post.AuthorID, set on the Post, writes it.
 	Posts velox.Rel[User, Post]
+	// Published is the edge published, to Post, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	Published velox.Rel[User, Post]
 }
 
 // Users holds the typed handles of User's columns and relations.
@@ -80,6 +86,7 @@ var Users = UserHandles{
 	JoinedAt:     velox.TimeCol[User, time.Time]{I: userColJoinedAt},
 	PasswordHash: velox.StringCol[User, string]{I: userColPasswordHash},
 	Posts:        velox.Rel[User, Post]{I: userEdgePosts},
+	Published:    velox.Rel[User, Post]{I: userEdgePublished},
 }
 
 var userMeta velox.MetaOnce[User]
@@ -90,7 +97,7 @@ func (*User) VeloxMeta() *velox.Meta[User] { return userMeta.Load(userDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*User) VeloxKey(int64) {}
 
-// userDescriptor describes User to velox: its table, columns, edges and checks.
+// userDescriptor describes User to velox: its table, columns, edges, checks and behaviour.
 func userDescriptor() velox.Descriptor[User] {
 	return velox.Descriptor[User]{
 		Table: "users",
@@ -105,8 +112,10 @@ func userDescriptor() velox.Descriptor[User] {
 		PrimaryKey: []int{userColID},
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[Post]("posts", userColID, postColAuthorID),
+			velox.Via(velox.EdgeTo[Post]("published", userColID, postColAuthorID), true),
 		},
 		Entities: veloxEntityTable,
+		Schema:   veloxschema.User{},
 		FieldPtr: func(x *User, i int) any {
 			switch i {
 			case userColID:
@@ -125,8 +134,11 @@ func userDescriptor() velox.Descriptor[User] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *User, i int) any {
-			if i == userEdgePosts {
+			switch i {
+			case userEdgePosts:
 				return &x.Edges.Posts
+			case userEdgePublished:
+				return &x.Edges.Published
 			}
 			return nil
 		},
@@ -154,6 +166,11 @@ func (u User) GoString() string { return u.String() }
 // QueryPosts queries the edge posts, to Post, on the DB that read or wrote u.
 func (u *User) QueryPosts() velox.Query[Post] {
 	return velox.QueryEdge[Post](u.source, u, Users.Posts.I)
+}
+
+// QueryPublished queries the edge published, to Post, on the DB that read or wrote u.
+func (u *User) QueryPublished() velox.Query[Post] {
+	return velox.QueryEdge[Post](u.source, u, Users.Published.I)
 }
 
 // UserRole is the type of User's role field.

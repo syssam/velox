@@ -34,6 +34,9 @@ func TestEntitiesListsThePackage(t *testing.T) {
 	}
 	id := []string{"id"}
 	want := []row{
+		{"testmodel.Deployment", "deployments", id},
+		{"testmodel.EnvConfig", "env_configs", id},
+		{"testmodel.Environment", "environments", id},
 		{"testmodel.Event", "events", id},
 		{"testmodel.Invoice", "invoices", id},
 		{"testmodel.Item", "items", id},
@@ -42,6 +45,7 @@ func TestEntitiesListsThePackage(t *testing.T) {
 		{"testmodel.Paper", "papers", id},
 		{"testmodel.PaperTopic", "paper_topics", []string{"paper_id", "topic_id"}},
 		{"testmodel.Player", "players", id},
+		{"testmodel.Project", "projects", id},
 		{"testmodel.Remark", "remarks", id},
 		{"testmodel.Roster", "rosters", id},
 		{"testmodel.Sample", "samples", id},

@@ -275,7 +275,14 @@ func bind(info *EntityInfo, s any) error {
 	if err != nil {
 		return err
 	}
+	vias, err := bindVias(info, srcs)
+	if err != nil {
+		return err
+	}
 	if len(b.policies) == 0 && len(b.hooks) == 0 && len(b.interceptors) == 0 {
+		if vias {
+			return nil
+		}
 		return engine.NoBehaviour(info, s)
 	}
 	if err := bindInterceptors(info, b.interceptors); err != nil {
@@ -304,6 +311,49 @@ func behaviourSources(info *EntityInfo, s any) ([]any, error) {
 		return nil, err
 	}
 	return append(srcs, engine.Addr(s)), nil
+}
+
+// bindVias keeps on info's relations the Where conditions of each
+// edge.Via that srcs declare in their Edges, and reports whether there was
+// one. A condition that is not a Predicate, or a Via the generated code
+// does not know of, is the entity's *SchemaError.
+func bindVias(info *EntityInfo, srcs []any) (bool, error) {
+	found := false
+	var err error
+	rerr := engine.Recover(info, "Edges()", func() {
+		for _, x := range srcs {
+			es, ok := x.(interface{ Edges() []schema.Edge })
+			if !ok {
+				continue
+			}
+			for _, e := range es.Edges() {
+				if e == nil {
+					continue
+				}
+				d := e.Descriptor()
+				if d == nil || d.Via == nil || len(d.Where) == 0 {
+					continue
+				}
+				ps := make([]Predicate, len(d.Where))
+				for i, w := range d.Where {
+					p, ok := w.(Predicate)
+					if !ok {
+						err = &SchemaError{Entity: info.Name, Field: d.Name, Reason: fmt.Sprintf("the Via's Where condition %d is a %T, not a velox.Predicate", i, w)}
+						return
+					}
+					ps[i] = p
+				}
+				if err = engine.SetViaWhere(info, d.Name, ps); err != nil {
+					return
+				}
+				found = true
+			}
+		}
+	})
+	if rerr != nil {
+		return false, rerr
+	}
+	return found, err
 }
 
 // behaviour is what a schema and its mixins declare, in order.

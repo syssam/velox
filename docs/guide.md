@@ -425,7 +425,7 @@ A `//go:generate go run generate.go` line in another file of the package
 runs it.
 
 Generated code carries a version constant (today
-`velox.GeneratedCodeIsVersion33`). If you update velox and the shape of
+`velox.GeneratedCodeIsVersion34`). If you update velox and the shape of
 generated code has changed, the old `veloxgen` stops compiling until you run
 velox-gen again. [stability.md](stability.md) explains the rule.
 
@@ -1378,6 +1378,50 @@ The parent's Read policy is in the join's ON clause, so an inner join leaves
 out a row whose parent it hides, and a `LeftJoin` groups it under NULL.
 Aggregate a joined term (`velox.Joined(rel, x).Sum()`); an aggregate inside `Joined`
 is refused ([ADR 0143](decisions/0143-joined-terms-in-projections.md)).
+
+### Derived edges: Via
+
+`edge.Via` declares a read-only edge derived from edges the schema already
+has. It has no table, column or index, so a migration does not change. It
+takes one of two shapes:
+
+```go
+func (Project) Edges() []schema.Edge {
+	return []schema.Edge{
+		edge.To("environments", Environment.Type),
+		// Two edges: a has-many-through.
+		edge.Via("deployments", "environments", "deployments"),
+		// One edge, narrowed by Where.
+		edge.Via("live_environments", "environments").Where(velox.FieldEQ("live", true)),
+	}
+}
+```
+
+A Via of two edges names an edge of the schema and an edge of that edge's
+target. It reads the targets of the second edge for every row of the
+first, as Laravel's `hasManyThrough` does. A Via of one edge needs `Where`;
+without it, it would be the edge again. `Where` takes the conditions a
+Policy returns, by column and edge name (`velox.FieldEQ`, `velox.HasEdge`…),
+on the Via's target. velox-gen checks their names and values, as it checks
+a Policy's, and velox reads them from the schema's value when it runs.
+
+A Via is a relation handle like any other: `With` loads it, `LimitEach`,
+`LoadEach` and `CountEach` read it per owner, `Has` and `HasWith` filter
+by it, `Count`, `Sum`, `Avg`, `Min` and `Max` aggregate it, and `QueryX`
+reads it from an entity. `Join` reads a Via of one to-one edge; it refuses
+a Via of two edges. A Via is to one when each of its edges is, and to many
+otherwise.
+
+Every read through a Via applies the Read policy and the interceptors of
+the entity in the middle and of the target, and the Via's `Where`. A row
+reached through a middle row the reader may not see is left out, even when
+the reader may see the row itself. An edge setter on a Via (`Set`, `Add`,
+`Remove`, `Clear`) fails: write the edges it is derived from.
+
+velox-gen refuses a Via of no edge or of more than two, a Via through a
+many-to-many edge, and a Via of one edge without `Where`. A Via's `Where`
+cannot name another Via
+([ADR 0194](decisions/0194-via-edges.md)).
 
 ### Linking rows
 

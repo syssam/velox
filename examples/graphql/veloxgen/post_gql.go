@@ -58,6 +58,16 @@ func (p *Post) Tags(
 	return newLabelConnection(ctx, postType.Edge(p, postEdgeTags), after, first, before, last, orderBy, where)
 }
 
+// AuthorPosts is the edge author_posts: a connection to the Post nodes it leads
+// to. Its queries batch with the same edge of every row on p's page.
+func (p *Post) AuthorPosts(
+	ctx context.Context,
+	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
+	orderBy []*PostOrder, where *PostWhereInput,
+) (*PostConnection, error) {
+	return newPostConnection(ctx, postType.Edge(p, postEdgeAuthorPosts), after, first, before, last, orderBy, where)
+}
+
 // PostConnection is the GraphQL type PostConnection. Its fields run their
 // queries when gqlgen resolves them.
 type PostConnection struct {
@@ -188,7 +198,11 @@ var postType = gqlgraph.Type{
 		postColPublishedAt: "publishedAt",
 		postColKeywords:    "keywords",
 	},
-	Edges: []string{postEdgeAuthor: "author", postEdgeTags: "tags"},
+	Edges: []string{
+		postEdgeAuthor:      "author",
+		postEdgeTags:        "tags",
+		postEdgeAuthorPosts: "authorPosts",
+	},
 	WhereFields: []gqlgraph.WhereField{
 		{Name: "not", Kind: gqlgraph.WhereNot},
 		{Name: "and", Kind: gqlgraph.WhereAnd},

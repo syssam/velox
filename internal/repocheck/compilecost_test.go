@@ -317,7 +317,13 @@ var genericObjects = []struct {
 	// every package naming a Query instantiated (+41 KB for one variable of
 	// Query), and a velox.Source typed *engine.Source, which put engine's
 	// DB and its methods in each entity's export data (+25 KB).
-	{"entityDescriptor", "", entityDescSrc, 149504}, // measured 149392
+	//
+	// edge.Via (ADR 0194: EdgeDescriptor's via, Link's Via, Where and
+	// JoinOn, EachClause's Via and JoinOn) took entityDescriptor from 149406
+	// to 149862 bytes, entityDescUse from 815454 to 816036, entityDescHooks
+	// from 861102 to 861680 and entityDescMixin from 906536 to 907164, in
+	// the engine types an entity's package reaches; Rel did not change.
+	{"entityDescriptor", "", entityDescSrc, 150528}, // measured 149862
 	//
 	// Sum, Avg, Min and Max stay functions: a method of Query whose signature names
 	// NumberCol[E, V] puts that in the export data of every package that uses a

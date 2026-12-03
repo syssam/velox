@@ -4,24 +4,28 @@ package testmodel
 
 import "github.com/syssam/velox"
 
-const _ = velox.GeneratedCodeIsVersion33
+const _ = velox.GeneratedCodeIsVersion34
 
 // The names of the entities, as a velox.Filter's FilterEntity.Name gives them.
 const (
-	TypeEvent      = "Event"
-	TypeInvoice    = "Invoice"
-	TypeItem       = "Item"
-	TypeLedger     = "Ledger"
-	TypeLine       = "Line"
-	TypePaper      = "Paper"
-	TypePaperTopic = "PaperTopic"
-	TypePlayer     = "Player"
-	TypeRemark     = "Remark"
-	TypeRoster     = "Roster"
-	TypeSample     = "Sample"
-	TypeTeam       = "Team"
-	TypeTicket     = "Ticket"
-	TypeTopic      = "Topic"
+	TypeDeployment  = "Deployment"
+	TypeEnvConfig   = "EnvConfig"
+	TypeEnvironment = "Environment"
+	TypeEvent       = "Event"
+	TypeInvoice     = "Invoice"
+	TypeItem        = "Item"
+	TypeLedger      = "Ledger"
+	TypeLine        = "Line"
+	TypePaper       = "Paper"
+	TypePaperTopic  = "PaperTopic"
+	TypePlayer      = "Player"
+	TypeProject     = "Project"
+	TypeRemark      = "Remark"
+	TypeRoster      = "Roster"
+	TypeSample      = "Sample"
+	TypeTeam        = "Team"
+	TypeTicket      = "Ticket"
+	TypeTopic       = "Topic"
 )
 
 var veloxEntities velox.EntityTable
@@ -30,6 +34,9 @@ var veloxEntities velox.EntityTable
 func veloxEntityTable() *velox.EntityTable {
 	return veloxEntities.Load(func() []velox.EntityLink {
 		return []velox.EntityLink{
+			velox.LinkEntity[Deployment]("Deployment", "deployments"),
+			velox.LinkEntity[EnvConfig]("EnvConfig", "env_configs"),
+			velox.LinkEntity[Environment]("Environment", "environments"),
 			velox.LinkEntity[Event]("Event", "events"),
 			velox.LinkEntity[Invoice]("Invoice", "invoices"),
 			velox.LinkEntity[Item]("Item", "items"),
@@ -37,6 +44,7 @@ func veloxEntityTable() *velox.EntityTable {
 			velox.LinkEntity[Line]("Line", "line"),
 			velox.LinkEntity[Paper]("Paper", "papers"),
 			velox.LinkEntity[Player]("Player", "players"),
+			velox.LinkEntity[Project]("Project", "projects"),
 			velox.LinkEntity[Remark]("Remark", "remarks"),
 			velox.LinkEntity[Roster]("Roster", "rosters"),
 			velox.LinkEntity[Sample]("Sample", "samples"),

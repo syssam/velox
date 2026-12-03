@@ -675,7 +675,7 @@ func TestSensitiveFieldAbsent(t *testing.T) {
 			tag: __type(name: "Tag") { name }
 		}`,
 		want: `{"data": {
-			"user": {"fields": [{"name": "id"}, {"name": "name"}, {"name": "email"}, {"name": "role"}, {"name": "joinedAt"}, {"name": "posts"}, {"name": "initials"}]},
+			"user": {"fields": [{"name": "id"}, {"name": "name"}, {"name": "email"}, {"name": "role"}, {"name": "joinedAt"}, {"name": "posts"}, {"name": "published"}, {"name": "initials"}]},
 			"where": {"inputFields": [
 				{"name": "not"}, {"name": "and"}, {"name": "or"},
 				{"name": "id"}, {"name": "idNEQ"}, {"name": "idIn"}, {"name": "idNotIn"},
@@ -686,7 +686,7 @@ func TestSensitiveFieldAbsent(t *testing.T) {
 				{"name": "hasPosts"}, {"name": "hasPostsWith"}
 			]},
 			"order": {"enumValues": [{"name": "NAME"}, {"name": "JOINED_AT"}, {"name": "POSTS_COUNT"}]},
-			"post": {"fields": [{"name": "id"}, {"name": "authorID"}, {"name": "title"}, {"name": "status"}, {"name": "views"}, {"name": "publishedAt"}, {"name": "keywords"}, {"name": "author"}, {"name": "tags"}]},
+			"post": {"fields": [{"name": "id"}, {"name": "authorID"}, {"name": "title"}, {"name": "status"}, {"name": "views"}, {"name": "publishedAt"}, {"name": "keywords"}, {"name": "author"}, {"name": "tags"}, {"name": "authorPosts"}]},
 			"tag": null
 		}}`,
 	})

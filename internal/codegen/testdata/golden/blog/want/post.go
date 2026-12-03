@@ -36,6 +36,8 @@ type Post struct {
 type PostEdges struct {
 	// Author is the user who wrote the post.
 	Author velox.One[User] `json:"author,omitzero"`
+	// AuthorSpouse is the spouse of the post's author.
+	AuthorSpouse velox.One[User] `json:"author_spouse,omitzero"`
 }
 
 // The positions of Post's columns, in the order of its table.
@@ -54,6 +56,7 @@ const (
 // The positions of Post's edges.
 const (
 	postEdgeAuthor = iota
+	postEdgeAuthorSpouse
 )
 
 // PostHandles is the type of Posts, the typed handles of Post's columns and relations.
@@ -80,20 +83,23 @@ type PostHandles struct {
 	Visibility velox.Col[Post, schema.Visibility]
 	// Author is the edge author, to User: With loads it, Has and HasWith test it, and Set writes it.
 	Author velox.Rel[Post, User]
+	// AuthorSpouse is the edge author_spouse, to User, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	AuthorSpouse velox.Rel[Post, User]
 }
 
 // Posts holds the typed handles of Post's columns and relations.
 var Posts = PostHandles{
-	ID:          velox.NumberCol[Post, int64]{I: postColID},
-	AuthorID:    velox.NumberCol[Post, int64]{I: postColAuthorID},
-	Title:       velox.StringCol[Post, string]{I: postColTitle},
-	Slug:        velox.StringCol[Post, string]{I: postColSlug},
-	Status:      velox.Col[Post, PostStatus]{I: postColStatus},
-	PublishedAt: velox.NullTimeCol[Post, time.Time]{I: postColPublishedAt},
-	Tags:        velox.JSONCol[Post, []string]{I: postColTags},
-	Views:       velox.NumberCol[Post, int]{I: postColViews},
-	Visibility:  velox.Col[Post, schema.Visibility]{I: postColVisibility},
-	Author:      velox.Rel[Post, User]{I: postEdgeAuthor},
+	ID:           velox.NumberCol[Post, int64]{I: postColID},
+	AuthorID:     velox.NumberCol[Post, int64]{I: postColAuthorID},
+	Title:        velox.StringCol[Post, string]{I: postColTitle},
+	Slug:         velox.StringCol[Post, string]{I: postColSlug},
+	Status:       velox.Col[Post, PostStatus]{I: postColStatus},
+	PublishedAt:  velox.NullTimeCol[Post, time.Time]{I: postColPublishedAt},
+	Tags:         velox.JSONCol[Post, []string]{I: postColTags},
+	Views:        velox.NumberCol[Post, int]{I: postColViews},
+	Visibility:   velox.Col[Post, schema.Visibility]{I: postColVisibility},
+	Author:       velox.Rel[Post, User]{I: postEdgeAuthor},
+	AuthorSpouse: velox.Rel[Post, User]{I: postEdgeAuthorSpouse},
 }
 
 var postMeta velox.MetaOnce[Post]
@@ -130,6 +136,7 @@ func postDescriptor() velox.Descriptor[Post] {
 		PrimaryKey: []int{postColID},
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[User]("author", postColAuthorID, userColID),
+			velox.Via(velox.EdgeThrough[User, User]("author_spouse", postColAuthorID, userColID, userColUserSpouse, userColID), false),
 		},
 		Entities: veloxEntityTable,
 		Schema:   schema.Post{},
@@ -157,8 +164,11 @@ func postDescriptor() velox.Descriptor[Post] {
 			return nil
 		},
 		EdgeFieldPtr: func(x *Post, i int) any {
-			if i == postEdgeAuthor {
+			switch i {
+			case postEdgeAuthor:
 				return &x.Edges.Author
+			case postEdgeAuthorSpouse:
+				return &x.Edges.AuthorSpouse
 			}
 			return nil
 		},
@@ -212,6 +222,11 @@ func (p Post) GoString() string { return p.String() }
 // QueryAuthor queries the edge author, to User, on the DB that read or wrote p.
 func (p *Post) QueryAuthor() velox.Query[User] {
 	return velox.QueryEdge[User](p.source, p, Posts.Author.I)
+}
+
+// QueryAuthorSpouse queries the edge author_spouse, to User, on the DB that read or wrote p.
+func (p *Post) QueryAuthorSpouse() velox.Query[User] {
+	return velox.QueryEdge[User](p.source, p, Posts.AuthorSpouse.I)
 }
 
 // PostStatus is the type of Post's status field.

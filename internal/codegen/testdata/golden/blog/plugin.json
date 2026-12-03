@@ -286,6 +286,20 @@
           "comment": "Author is the user who wrote the post."
         }
       ],
+      "vias": [
+        {
+          "name": "author_spouse",
+          "go_name": "AuthorSpouse",
+          "target": "User",
+          "path": [
+            "author",
+            "spouse"
+          ],
+          "unique": true,
+          "through": "User",
+          "comment": "AuthorSpouse is the spouse of the post's author."
+        }
+      ],
       "indexes": [],
       "primary_key": [
         0
@@ -525,6 +539,17 @@
           "field": "user_spouse",
           "field_on": "User",
           "owns_key": true
+        }
+      ],
+      "vias": [
+        {
+          "name": "published_posts",
+          "go_name": "PublishedPosts",
+          "target": "Post",
+          "path": [
+            "posts"
+          ],
+          "filtered": true
         }
       ],
       "indexes": [

@@ -132,7 +132,8 @@ func (w *writer) reserved(cs []int) {
 // key, or a unique index, holds only them) is joined as it is. Any other may
 // hold a link twice; it is joined as SELECT DISTINCT over the two columns of
 // the owners' rows, so that a target is each owner's once, as a plain With
-// loads it, and takes one rank or one count.
+// loads it, and takes one rank or one count. The middle entity of an
+// edge.Via with Read conditions is joined so too, with its conditions.
 func (w *writer) eachFrom(st *Statement) {
 	c := st.Each
 	w.str(" FROM ")
@@ -142,7 +143,7 @@ func (w *writer) eachFrom(st *Statement) {
 		w.str(" JOIN ")
 		in := w.in
 		w.in = c.Join
-		if pairUnique(c.Join, c.JoinOwner, c.JoinTarget) {
+		if pairUnique(c.Join, c.JoinOwner, c.JoinTarget) && len(c.JoinOn) == 0 {
 			w.table()
 		} else {
 			w.str("(SELECT DISTINCT ")
@@ -153,6 +154,13 @@ func (w *writer) eachFrom(st *Statement) {
 			w.table()
 			w.str(" WHERE ")
 			w.eachKeys(c, func() { w.col(int32(c.JoinOwner)) })
+			outer := w.alias
+			w.alias = "" // the conditions name the join entity's table
+			for _, p := range c.JoinOn {
+				w.str(" AND ")
+				w.filterPred(p.n)
+			}
+			w.alias = outer
 			w.str(")")
 			keysWritten = true
 		}

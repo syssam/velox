@@ -339,6 +339,10 @@ func eachKey(k []byte, d Dialect, c *EachClause) []byte {
 		k = binary.AppendUvarint(k, uint64(c.JoinOwner))
 		k = binary.AppendUvarint(k, uint64(c.JoinTarget))
 		k = binary.AppendUvarint(k, uint64(c.Target))
+		k = binary.AppendUvarint(k, uint64(len(c.JoinOn)))
+		for _, p := range c.JoinOn {
+			k = nodeKey(k, d, p.n)
+		}
 	} else {
 		k = append(k, 0)
 	}
@@ -404,6 +408,14 @@ func nodeKey(k []byte, d Dialect, n Node) []byte {
 		k = appendInts(k, n.V.([]int))
 		k = binary.AppendUvarint(k, uint64(inLen(len(n.W.([][]any)))))
 	case OpExists:
+		if l, ok := n.V.(Link); ok && l.Via {
+			// A Via's middle entity's Read conditions, which the scope
+			// set, inside the EXISTS on it.
+			k = binary.AppendUvarint(k, uint64(len(l.JoinOn)))
+			for _, c := range l.JoinOn {
+				k = nodeKey(k, d, c)
+			}
+		}
 		if n.Col < 0 {
 			// A ColRef's EXISTS: the outer entity does not fix its target
 			// or columns, so they are keyed. It is resolved before

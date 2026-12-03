@@ -21,6 +21,17 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   with every NOT NULL column no setter names filled with a value that passes
   its validators, and a new row for each required to-one relation. A hook's
   `Fill`, such as a scope's, replaces a generated value (ADR 0193).
+- `edge.Via(name, path...)` declares a read-only edge derived from declared
+  edges: one edge narrowed by `Where`, or two edges, a has-many-through as
+  Laravel's `hasManyThrough`. It has no table, column or index. With,
+  LoadEach, CountEach, Has, HasWith, the relation's aggregates, QueryX and
+  Join (one to-one edge only) read it, under the Read policies and
+  interceptors of the entity in the middle and of the target; an edge
+  setter on it fails. velox-gen checks the edge names and the `Where`
+  conditions, and refuses a many-to-many hop, a path of more than two
+  edges and one edge without `Where` (ADR 0194). New: `edge.Via`,
+  `edge.ViaBuilder`, `velox.Via`, `plugin.Via`, `plugin.Entity.Vias`.
+  `velox.GeneratedCodeIsVersion34` replaces Version33.
 - velox-graphql no longer writes `func (*E) NarrowIn`: `Narrow` reads a field
   that returns an interface or a union, such as a federation subgraph's
   `_entities`, when graphql-go says the type is one of its possible types.

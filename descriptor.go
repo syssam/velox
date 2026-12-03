@@ -242,6 +242,25 @@ func EdgeThrough[J, T any, PJ Entity[J], PT Entity[T]](name string, ownerCol, jo
 	return r
 }
 
+// Via is e, an EdgeTo or an EdgeThrough, made the relation of an
+// edge.Via: read-only, derived from declared edges. For generated code.
+// Through EdgeThrough, J is the middle entity of a Via of two edges, whose
+// rows are read under J's own Read policy, interceptors and WithFilter
+// filters in every read; J may have them, unlike a many-to-many
+// relation's join entity. Its field may be a One[T]. Every edge setter of
+// the relation fails the statement.
+//
+// filtered says the schema's Via has Where conditions. velox reads them
+// from the Descriptor's Schema, as it reads the schema's policies, and
+// adds them to every read of the relation: With, LoadEach, CountEach,
+// Has and HasWith, the relation's aggregates, Join and Of. A filtered
+// relation whose conditions are not on the Schema is refused when it
+// resolves.
+func Via(e EdgeDescriptor, filtered bool) EdgeDescriptor {
+	engine.SetEdgeVia(&e, filtered)
+	return e
+}
+
 // LinkEntity is the entity T of an EntityTable. For generated code. name is
 // its name in the schema and table its table:
 //

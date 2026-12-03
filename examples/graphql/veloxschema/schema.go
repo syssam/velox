@@ -35,12 +35,15 @@ func (User) Fields() []velox.Field {
 	}
 }
 
-// Edges returns Posts, the inverse of Post.Author. WhereEdge gives the where
-// input hasPosts and hasPostsWith; OrderField orders users by their number
-// of posts, POSTS_COUNT, counting only the posts the reader may see.
+// Edges returns Posts, the inverse of Post.Author, and Published, the
+// posts narrowed to published ones by an edge.Via. WhereEdge gives the
+// where input hasPosts and hasPostsWith; OrderField orders users by their
+// number of posts, POSTS_COUNT, counting only the posts the reader may see.
+// Published is a read-only field, in no input.
 func (User) Edges() []velox.Edge {
 	return []velox.Edge{
 		edge.To("posts", Post.Type).Comment("The posts the user wrote.").Annotations(graphql.WhereEdge(), graphql.OrderField("POSTS_COUNT")),
+		edge.Via("published", "posts").Where(velox.FieldEQ("status", "published")).Comment("The posts the user wrote and published."),
 	}
 }
 
@@ -69,14 +72,16 @@ func (Post) Fields() []velox.Field {
 	}
 }
 
-// Edges returns Author, and Tags, a many-to-many edge through the join table
-// post_tags. Neither input has authorID: the createPost resolver sets the
+// Edges returns Author, Tags, a many-to-many edge through the join table
+// post_tags, and AuthorPosts, the posts of its author, an edge.Via of two
+// edges. Neither input has authorID: the createPost resolver sets the
 // author to the viewer, so a client cannot post as another user, and no
 // update re-assigns a post to another author.
 func (Post) Edges() []velox.Edge {
 	return []velox.Edge{
 		edge.From("author", User.Type).Ref("posts").Unique().Required().Field("author_id").Comment("The user who wrote the post.").Annotations(graphql.Skip(graphql.SkipMutationCreateInput, graphql.SkipMutationUpdateInput)),
 		edge.To("tags", Tag.Type).Comment("The labels on the post.").Annotations(graphql.WhereEdge()),
+		edge.Via("author_posts", "author", "posts").Comment("The posts of the post's author, the post among them."),
 	}
 }
 

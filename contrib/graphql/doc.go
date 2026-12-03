@@ -50,6 +50,12 @@
 // Directives. One on an element it does not apply to makes the generator
 // fail, naming the schema and the element.
 //
+// An edge.Via is a field of its type, as an edge is: a connection or a list
+// when it is to many, a nullable object when it is to one. It is read only,
+// so it is in no create or update input, and velox-graphql writes no
+// has<Edge> filter and no order by it: WhereEdge, OrderField and OrderVia on
+// a Via, and WhereInputEdges naming one, make the generator fail.
+//
 // A cursor holds the type's name, so renaming the type with Type changes
 // every cursor that clients hold, and a connection refuses a cursor of the
 // old name with veloxgql.ErrBadCursor. An ID is the key alone, as in entgql,

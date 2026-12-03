@@ -379,7 +379,7 @@ func (sc *Scoper) Node(n Node) (Node, bool, error) {
 		if l, err = existsLink(n); err != nil {
 			return n, false, err
 		}
-		if l.Join != nil {
+		if l.Join != nil && !l.Via {
 			if err := sc.joinFree(l.Join); err != nil {
 				return n, false, err
 			}
@@ -415,6 +415,16 @@ func (sc *Scoper) Node(n Node) (Node, bool, error) {
 		if kids, err = sc.readKids(n, l, kids); err != nil {
 			return n, false, err
 		}
+		if l.Via && l.Join != nil {
+			// The middle entity of a Via is read under its own Read
+			// conditions, inside its EXISTS.
+			if l.JoinOn, err = sc.joinOn(l.Join); err != nil {
+				return n, false, err
+			}
+			if len(l.JoinOn) > 0 {
+				n.V, resolved = l, true // n is a copy
+			}
+		}
 	}
 	if kids == nil {
 		return n, resolved, nil
@@ -436,17 +446,44 @@ func (sc *Scoper) readKids(n Node, l Link, kids []Node) ([]Node, error) {
 	if err != nil {
 		return nil, sc.inExists(l.Target, err)
 	}
-	if read.n.Op == opZero {
+	if read.n.Op == opZero && len(l.Where) == 0 {
 		return kids, nil
 	}
 	if kids == nil {
-		kids = make([]Node, len(n.Kids), len(n.Kids)+1)
+		kids = make([]Node, len(n.Kids), len(n.Kids)+1+len(l.Where))
 		copy(kids, n.Kids)
 	}
-	for _, c := range conjuncts(NewPredicate(read.n)) {
+	for _, c := range conjuncts(read) {
 		kids = append(kids, c.n)
 	}
+	// A Via's own conditions on the target, scoped as the caller's are.
+	for _, w := range l.Where {
+		nk, _, err := sc.Node(w)
+		if err != nil {
+			return nil, sc.inExists(l.Target, err)
+		}
+		kids = append(kids, nk)
+	}
 	return kids, nil
+}
+
+// joinOn returns the row condition of j, the middle entity of an
+// edge.Via, as the nodes an EXISTS or a join on j adds: nil for none. An
+// error names j, as an EXISTS's target's does.
+func (sc *Scoper) joinOn(j *EntityInfo) ([]Node, error) {
+	on, err := sc.target(j)
+	if err != nil {
+		return nil, sc.inExists(j, err)
+	}
+	cs := conjuncts(on)
+	if len(cs) == 0 {
+		return nil, nil
+	}
+	out := make([]Node, len(cs))
+	for i, c := range cs {
+		out[i] = c.n
+	}
+	return out, nil
 }
 
 // exprNode is Node of the OpExpr n: with its relations' aggregates scoped
@@ -623,8 +660,23 @@ func (db *DB) scope(ctx context.Context, st *Statement) error {
 	sc := Scoper{Ctx: ctx, Entity: in.Name, Skip: db.bypass, Filters: db.Cfg.Filters, db: db, Reads: st.Op == OpSelect && !st.Writable}
 	// LimitEach, LoadEach and CountEach join a many-to-many relation's join
 	// entity, which reads it through its two sides as Has does.
-	if st.Each != nil && st.Each.Join != nil {
-		if err := sc.joinFree(st.Each.Join); err != nil {
+	// A Via's middle entity is joined under its own Read conditions.
+	switch c := st.Each; {
+	case c != nil && c.Join != nil && c.Via:
+		on, err := sc.joinOn(c.Join)
+		if err != nil {
+			return err
+		}
+		if len(on) > 0 {
+			ec := *c
+			ec.JoinOn = make([]Predicate, len(on))
+			for i, n := range on {
+				ec.JoinOn[i] = NewPredicate(n)
+			}
+			st.Each = &ec
+		}
+	case c != nil && c.Join != nil:
+		if err := sc.joinFree(c.Join); err != nil {
 			return err
 		}
 	}
@@ -806,6 +858,18 @@ func (sc *Scoper) scopeJoins(st *Statement) error {
 			return err
 		}
 		joins[i].On = conjuncts(read)
+		// A Via's own conditions on the target, scoped as the caller's are.
+		for _, w := range joins[i].Link.Where {
+			nk, _, err := sc.Node(w)
+			if err != nil {
+				err = sc.inExists(t, err)
+				if e, ok := errors.AsType[*existsError](err); ok {
+					e.join = true
+				}
+				return err
+			}
+			joins[i].On = append(joins[i].On, NewPredicate(nk))
+		}
 	}
 	st.Joins = joins
 	return nil

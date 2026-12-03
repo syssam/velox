@@ -298,6 +298,7 @@ func (w *writer) exists(n Node) {
 	owner, outer, depth := w.in, w.alias, w.depth
 	if l.Join != nil {
 		w.subquery(l.Join, l.JoinOwner, owner, l.OwnerCol, castNone)
+		w.joinOn(l.JoinOn)
 		w.str(" AND ")
 		w.subquery(l.Target, l.TargetCol, l.Join, l.JoinTarget, castNone)
 	} else {
@@ -312,6 +313,15 @@ func (w *writer) exists(n Node) {
 	}
 	w.str(")")
 	w.in, w.alias, w.depth = owner, outer, depth
+}
+
+// joinOn writes on, the Read conditions of a Via's middle entity, each
+// after AND, on the table the EXISTS or join being written reads.
+func (w *writer) joinOn(on []Node) {
+	for _, k := range on {
+		w.str(" AND ")
+		w.filterPred(k)
+	}
 }
 
 // linkCast is the cast of l's correlation: castOwner for Link.TextKey,

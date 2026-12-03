@@ -26,6 +26,7 @@ type Entity struct {
 	TableSchema string                     `json:"table_schema,omitempty"`
 	Fields      []*Field                   `json:"fields"` // Fields[0] is the ID; then the model's order; then implicit foreign keys
 	Edges       []*Edge                    `json:"edges"`
+	Vias        []*Via                     `json:"vias,omitempty"` // the edge.Via edges, in declaration order, after Edges in the generated code
 	Indexes     []*Index                   `json:"indexes,omitempty"`
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
 	EdgeSchema  bool                       `json:"edge_schema,omitempty"` // a many-to-many relation's links are its rows, as edge.Through names it
@@ -82,6 +83,28 @@ type Edge struct {
 	Comment     string                     `json:"comment,omitempty"`
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
 	Pos         string                     `json:"-"` // the file:line that declares the edge, for errors
+}
+
+// Via is an edge.Via of an entity: a read-only edge derived from declared
+// edges, with no column, table or index.
+type Via struct {
+	Name   string   `json:"name"`
+	GoName string   `json:"go_name"`
+	Target string   `json:"target"`
+	Path   []string `json:"path"`             // the edges it is derived from: one of the entity, or one of it and one of that edge's target
+	Unique bool     `json:"unique,omitempty"` // every edge of Path is to-one
+	Where  int      `json:"where,omitempty"`  // the number of its Where conditions, which velox reads from the schema
+	// Through is the middle entity of a Via of two edges: the first edge's
+	// target. "" for a Via of one edge.
+	Through string `json:"through,omitempty"`
+	// Keys are the fields that key it, by name: the entity's and the
+	// target's for a Via of one edge; for two, the entity's, then the
+	// middle entity's that equals it, the middle entity's that the
+	// target's equals, and the target's.
+	Keys        []string                   `json:"keys"`
+	Comment     string                     `json:"comment,omitempty"`
+	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
+	Pos         string                     `json:"-"` // the file:line that declares it, for errors
 }
 
 // MarshalJSON encodes f without a position: the embedded loadjson.Field's Pos

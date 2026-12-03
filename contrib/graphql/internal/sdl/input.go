@@ -132,7 +132,7 @@ func (g *graph) inputFields(o *object, typ string, create bool) ([]gqlField, []I
 		gos = append(gos, add...)
 	}
 	for i := range e.Edges {
-		if o.eanns[i].Skip&skip != 0 {
+		if o.eanns[i].Skip&skip != 0 || isVia(e, i) {
 			continue
 		}
 		add, err := g.edgeInputs(o, i, create)

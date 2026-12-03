@@ -145,6 +145,7 @@ func build(m *plugin.Model, cfg Config) (*graph, error) {
 	if err := cfg.checkOptions(); err != nil {
 		return nil, err
 	}
+	m = WithVias(m)
 	g := newGraph(m)
 	g.cfg = cfg
 	ents := slices.SortedStableFunc(slices.Values(m.Entities), func(a, b *plugin.Entity) int { return cmp.Compare(a.Name, b.Name) })
@@ -291,6 +292,9 @@ func (g *graph) objectOf(e *plugin.Entity, fks map[string]bool) (*object, error)
 	}
 	for _, name := range a.WhereInputEdges {
 		i := slices.IndexFunc(e.Edges, func(ed *plugin.Edge) bool { return ed.Name == name })
+		if i >= 0 && isVia(e, i) {
+			return nil, fmt.Errorf("%s: graphql.WhereInputEdges(%q): it is a Via, which velox-graphql writes no filter by", where, name)
+		}
 		if i < 0 {
 			return nil, fmt.Errorf("%s: graphql.WhereInputEdges(%q): the schema has no such edge", where, name)
 		}
@@ -369,13 +373,16 @@ func (g *graph) fieldAnnotations(o *object, where string) ([]graphql.Annotation,
 // edgeAnnotations returns the checked annotations of e's edges, by index.
 func edgeAnnotations(e *plugin.Entity, where string) ([]graphql.Annotation, error) {
 	var anns []graphql.Annotation
-	for _, ed := range e.Edges {
+	for i, ed := range e.Edges {
 		ew := where + ", edge " + ed.Name
 		ea, err := decode(ed.Annotations, ew)
 		if err != nil {
 			return nil, err
 		}
 		ea.WhereEdge = ea.WhereEdge || ea.WhereInput
+		if err := viaRefused(e, i, ea); err != nil {
+			return nil, err
+		}
 		if err := ownDirective(ea.Directives, ew); err != nil {
 			return nil, err
 		}

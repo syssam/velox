@@ -42,7 +42,7 @@ func eachRefused(st *Statement) string {
 // n, without its keys.
 func makeEachClause(l Link, n int) EachClause {
 	if l.Join != nil {
-		return EachClause{Join: l.Join, JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Target: l.TargetCol, Limit: n}
+		return EachClause{Join: l.Join, JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Target: l.TargetCol, Limit: n, Via: l.Via}
 	}
 	return EachClause{Column: l.TargetCol, Limit: n}
 }
@@ -129,7 +129,7 @@ func planEach(fn string, q EachQuery, owner *EntityInfo, ownerErr error, sp Load
 			return p, err
 		}
 	}
-	p.St.Where = slices.Clip(append(p.St.Where, sp.Where...))
+	p.St.Where = slices.Clip(append(append(p.St.Where, sp.Where...), viaWhere(l)...))
 	return p, nil
 }
 

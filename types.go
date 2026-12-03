@@ -239,6 +239,10 @@ type ConflictClause = engine.ConflictClause
 //	Join *EntityInfo
 //	JoinOwner, JoinTarget int
 //	Target int
+//	// Via says Join is the middle entity of an edge.Via, which is joined
+//	// under its Read conditions: the scope sets JoinOn to them.
+//	Via bool
+//	JoinOn []Predicate
 //	// Limit is the most rows per owner, in the statement's OrderBy; 0 is no
 //	// limit, and is always 0 on a Count.
 //	Limit int

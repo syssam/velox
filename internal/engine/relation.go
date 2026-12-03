@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"unsafe"
@@ -37,9 +38,16 @@ type EdgeDescriptor struct {
 	targetCol int      // an index into the target's Columns
 	through   *Through // EdgeThrough's join entity; nil for any other relation
 	bidi      any      // EdgeBidi made it: the reflect.Type of T, which must be the owner; nil otherwise
+	via       *viaEdge // SetEdgeVia made it an edge.Via; nil otherwise
 	// holders are the reflect.Types of One[T] and Many[T] for the target T:
 	// the types the relation's field may have.
 	holders [2]any
+}
+
+// viaEdge marks a relation as an edge.Via: read-only, and, through a join
+// entity, read under that entity's Read conditions.
+type viaEdge struct {
+	filtered bool // the schema's Via has Where conditions
 }
 
 // relation is a relation field of an entity, resolved on first use.
@@ -56,9 +64,13 @@ type relation struct {
 	ownerCol  int
 	targetCol int
 	through   *Through // EdgeThrough's join entity; nil for any other relation
-	once      sync.Once
-	link      Link
-	err       error
+	via       *viaEdge // an edge.Via; nil otherwise
+	// where are an edge.Via's Where conditions, by name, as bind found
+	// them on the schema (SetViaWhere); nil until then.
+	where []Predicate
+	once  sync.Once
+	link  Link
+	err   error
 }
 
 // Link is a resolved relation: owner.Columns[ownerCol] equals
@@ -88,6 +100,18 @@ type Link struct {
 	// adds none of the target's Read conditions inside the EXISTS (ADR
 	// 0157), and Statement.RawReasons reports it.
 	Raw string
+	// Via says the relation is an edge.Via: it is read-only, and a Via
+	// through a join entity reads that entity's rows under its Read
+	// conditions (JoinOn), which a many-to-many relation's join entity
+	// cannot have.
+	Via bool
+	// Where are an edge.Via's conditions on the target, resolved against
+	// it. Every read of the relation adds them to the target's.
+	Where []Node
+	// JoinOn are the join entity's Read conditions, its interceptors',
+	// filters' and policy's, that the scope adds inside an EXISTS on a Via
+	// through it; nil for any other relation.
+	JoinOn []Node
 }
 
 // RelTarget is a relation's target as the use site names it: the getter of
@@ -145,6 +169,12 @@ func (r *relation) build(owner *EntityInfo, use RelTarget) (Link, error) {
 		return fail("its key names column %d of %s, which has %d", r.targetCol, t.Name, len(t.Columns))
 	}
 	l.OwnerCol, l.TargetCol = r.ownerCol, r.targetCol
+	if r.via != nil {
+		var err error
+		if l, err = r.buildVia(owner, l); err != nil {
+			return fail("%v", err)
+		}
+	}
 	if r.through != nil {
 		return r.buildThrough(owner, l, fail)
 	}
@@ -154,10 +184,73 @@ func (r *relation) build(owner *EntityInfo, use RelTarget) (Link, error) {
 	return l, nil
 }
 
+// buildVia marks l, the link of an edge.Via, as one, with the Via's Where
+// conditions resolved against its target. A filtered Via whose conditions
+// bind did not find on the schema is refused, so that the relation never
+// reads rows its Where leaves out.
+func (r *relation) buildVia(owner *EntityInfo, l Link) (Link, error) {
+	l.Via = true
+	if !r.via.filtered {
+		return l, nil
+	}
+	if len(r.where) == 0 {
+		return l, fmt.Errorf("its Where conditions were not found on %s's schema value, the Descriptor's Schema; run go tool velox-gen", owner.Name)
+	}
+	for i, p := range r.where {
+		if err := viaNamesNoVia(l.Target, p.n); err != nil {
+			return l, fmt.Errorf("condition %d of its Where: %w", i, err)
+		}
+		n, err := resolveNamed(l.Target, p.n)
+		if err == nil {
+			err = PredErr(n)
+		}
+		if err != nil {
+			return l, fmt.Errorf("condition %d of its Where, on %s: %w", i, l.Target.Name, err)
+		}
+		l.Where = append(l.Where, n)
+	}
+	return l, nil
+}
+
+// viaNamesNoVia refuses a Via's condition n on entity in that names an
+// edge.Via by HasEdge or HasEdgeWith, at any depth: a Via's conditions name
+// declared edges only, so that resolving them never waits on a Via's own.
+func viaNamesNoVia(in *EntityInfo, n Node) error {
+	if n.Op != opNamedEdge {
+		for _, k := range n.Kids {
+			if err := viaNamesNoVia(in, k); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	name := nodeName(n)
+	i := slices.IndexFunc(in.rels, func(r *relation) bool { return r.Name == name })
+	if i < 0 {
+		return nil // resolving it reports the name
+	}
+	if in.rels[i].via != nil {
+		return fmt.Errorf("it names the Via edge %s.%s; a Via's conditions name declared edges only", in.Name, name)
+	}
+	// Without a table or a target, resolving the condition reports why.
+	target, ok := viaTarget(in, in.rels[i])
+	if !ok {
+		return nil
+	}
+	for _, k := range n.Kids {
+		if err := viaNamesNoVia(target, k); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // buildThrough resolves a many-to-many relation, l with its owner's and
-// target's columns checked, by adding the join entity and its columns.
+// target's columns checked, by adding the join entity and its columns. A
+// Via through a join entity (l.Via) may be to-one, and its join entity
+// may have Read conditions, which apply to every read through it.
 func (r *relation) buildThrough(owner *EntityInfo, l Link, fail func(string, ...any) (Link, error)) (Link, error) {
-	if !r.Many {
+	if !r.Many && !l.Via {
 		return fail("a many-to-many relation needs a Many field")
 	}
 	j, err := r.through.Join()
@@ -168,12 +261,13 @@ func (r *relation) buildThrough(owner *EntityInfo, l Link, fail func(string, ...
 	// which are scoped, while a query of their own would need a condition: the two
 	// could disagree. So a join entity, or an edge schema, cannot have a Read
 	// policy or an interceptor. Its Insert and Write policies apply only to
-	// writes of its rows, which they may check.
+	// writes of its rows, which they may check. A Via reads the middle
+	// entity's rows under their Read conditions in every read instead.
 	kind, aKind := linksKind(j)
-	if j.policy.reads() {
+	if j.policy.reads() && !l.Via {
 		return fail("its %s %s has a Read policy; %s is read through its two sides, whose Read policies apply, and cannot have one of its own", kind, j.Name, aKind)
 	}
-	if len(j.filters) > 0 {
+	if len(j.filters) > 0 && !l.Via {
 		return fail("its %s %s has interceptors; %s is read through its two sides, whose interceptors apply, and cannot have its own", kind, j.Name, aKind)
 	}
 	for _, c := range [...]int{r.through.OwnerCol, r.through.TargetCol} {
@@ -332,20 +426,28 @@ func OfNode(ref RelRef, where []Predicate, err error, ps []unsafe.Pointer) Node 
 		}
 	}
 	n := Node{Op: OpIn, Col: int32(l.TargetCol), V: keys, W: l.Target}
-	if l.Join != nil {
+	switch {
+	case l.Join != nil && l.Via:
+		// An EXISTS on the middle entity of a Via, correlated with the
+		// target's column: the scope adds the middle entity's Read
+		// conditions inside it, as it adds them to any EXISTS's target.
+		n = Node{Op: OpExists, Col: -1, V: Link{Target: l.Join, OwnerCol: l.TargetCol, TargetCol: l.JoinTarget},
+			Kids: []Node{{Op: OpIn, Col: int32(l.JoinOwner), V: keys, W: l.Join}}}
+	case l.Join != nil:
 		// The target's own scope applies to the statement that holds the
 		// condition.
 		n = Node{Op: OpThrough, Col: int32(l.TargetCol), V: l.Join, W: l.JoinTarget,
 			Kids: []Node{{Op: OpIn, Col: int32(l.JoinOwner), V: keys, W: l.Join}}}
 	}
-	if len(where) == 0 {
+	if len(where) == 0 && len(l.Where) == 0 {
 		return n
 	}
-	kids := make([]Node, 0, 1+len(where))
+	kids := make([]Node, 0, 1+len(where)+len(l.Where))
 	kids = append(kids, n)
 	for _, p := range where {
 		kids = append(kids, p.n)
 	}
+	kids = append(kids, l.Where...) // a Via's own conditions on the target
 	return Group(OpAnd, kids)
 }
 
@@ -356,4 +458,31 @@ func RelOffset(in *EntityInfo, i int32) (uintptr, error) {
 		return 0, fmt.Errorf("velox: %s: has no relation %d; run go tool velox-gen", in.Name, i)
 	}
 	return in.rels[i].Off, nil
+}
+
+// SetViaWhere keeps ps, the Where conditions of the edge.Via named name on
+// in's schema, on its relation, whose link resolves them against its
+// target. bind calls it while it builds in's metadata. A name that is not
+// a Via the generated code says has Where is the entity's *SchemaError.
+func SetViaWhere(in *EntityInfo, name string, ps []Predicate) error {
+	i := slices.IndexFunc(in.rels, func(r *relation) bool { return r.Name == name })
+	switch {
+	case i < 0:
+		return &SchemaError{Entity: in.Name, Field: name, Reason: "the schema declares the Via edge, which the generated code does not have; run go tool velox-gen"}
+	case in.rels[i].via == nil || !in.rels[i].via.filtered:
+		return &SchemaError{Entity: in.Name, Field: name, Reason: "the schema's Via has Where conditions the generated code does not know of; run go tool velox-gen"}
+	}
+	in.rels[i].where = ps
+	return nil
+}
+
+// viaTarget is the target of in's relation r, found through in's entity
+// table; false when in has no table or the table no such target.
+func viaTarget(in *EntityInfo, r *relation) (*EntityInfo, bool) {
+	t, err := in.entityTable()
+	if err != nil {
+		return nil, false
+	}
+	target, ok, err := t.target(targetName(r.typ.(reflect.Type)))
+	return target, ok && err == nil
 }

@@ -167,6 +167,9 @@ func (g *graph) whereOf(o *object) error {
 		}
 	}
 	for i := range e.Edges {
+		if isVia(e, i) {
+			continue // read only, and filtered by the edges it is derived from
+		}
 		if err := g.whereEdge(o, fs, i); err != nil {
 			return err
 		}

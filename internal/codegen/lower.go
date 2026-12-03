@@ -108,7 +108,8 @@ func (l *lowerer) schemaNames() {
 
 // schemaValue sets the Schema of ge's entity, the value its Descriptor names
 // for velox to read its behaviour from, when the schema or a mixin it lists
-// declares a Policy, Hooks or Interceptors method. It is a pointer when the
+// declares a Policy, Hooks or Interceptors method, or an edge.Via with
+// Where conditions, which velox reads from it too. It is a pointer when the
 // schema implements schema.Interface through one. It reports whether it
 // set it, which the file reads from the schema package.
 func (l *lowerer) schemaValue(ge *Entity) bool {
@@ -118,7 +119,8 @@ func (l *lowerer) schemaValue(ge *Entity) bool {
 	}
 	e := s.out
 	b := e.Bound
-	if !b.Policy && !b.Hooks && !b.Interceptors && len(l.cfg.Mixins[ge.Name]) == 0 {
+	where := slices.ContainsFunc(ge.Vias, func(v *Via) bool { return v.Where > 0 })
+	if !b.Policy && !b.Hooks && !b.Interceptors && len(l.cfg.Mixins[ge.Name]) == 0 && !where {
 		return false
 	}
 	e.Schema = l.out.SchemaName + "." + e.Name + "{}"

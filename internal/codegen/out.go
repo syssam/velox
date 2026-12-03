@@ -145,6 +145,9 @@ type OutRel struct {
 	Writes  string
 	Desc    string // the velox.EdgeTo or velox.EdgeThrough expression
 	Comment string // the edge's documentation, from the schema
+	// Via says the relation is an edge.Via: read-only, derived from
+	// declared edges. Its handle's doc says so, and Writes is "".
+	Via bool
 }
 
 // OutIndex is an index, by the indexes of its columns in the entity's fields.
@@ -183,4 +186,4 @@ const privacyPkg = "github.com/syssam/velox/privacy"
 // the velox.GeneratedCodeIsVersionN guard in every generated file.
 // testdata/golden/shape.txt records it with a hash of the golden code's
 // shape, and a test fails when the shape changes and it does not.
-const GeneratedCodeVersion = 33
+const GeneratedCodeVersion = 34

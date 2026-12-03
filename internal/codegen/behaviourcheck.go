@@ -42,7 +42,10 @@ func (ck *behaviourCheck) check(r edgeRoot, u use) {
 		return
 	}
 	who := e.Name
-	if r.mixin {
+	switch {
+	case r.via != "":
+		who += ", the target of " + r.via + ","
+	case r.mixin:
 		who += ", which lists " + r.typ + ","
 	}
 	if u.kind != useMutation {
@@ -62,7 +65,10 @@ func (ck *behaviourCheck) check(r edgeRoot, u use) {
 	}
 	switch u.kind {
 	case useEdge:
-		if e.Edge(u.name) == nil {
+		switch {
+		case viaOf(e, u.name) != nil && r.via != "":
+			refuse(u.call, "relation %q of %s is a Via; a Via's conditions name declared edges only", u.name, who)
+		case e.Edge(u.name) == nil && viaOf(e, u.name) == nil:
 			refuse(u.call, "%s has no relation %q%s", who, u.name, suggest(u.name, edgeNamesOf(e)))
 		}
 		return
@@ -123,11 +129,13 @@ func (ck *behaviourCheck) reach(e *Entity, who string, chain []string) (*Entity,
 			who = fmt.Sprintf("%s, the subquery of %s's FieldInSelect,", e.Name, owner.Name)
 			continue
 		}
-		ed := e.Edge(name)
-		if ed == nil {
-			return nil, ""
+		target := ""
+		if ed := e.Edge(name); ed != nil {
+			target = ed.Target
+		} else if v := viaOf(e, name); v != nil {
+			target = v.Target
 		}
-		if e = ck.g.Entity(ed.Target); e == nil {
+		if e = ck.g.Entity(target); e == nil {
 			return nil, ""
 		}
 		who = fmt.Sprintf("%s, the target of %s's relation %s,", e.Name, owner.Name, name)
@@ -241,9 +249,12 @@ func columnsOf(e *Entity) []string {
 
 // edgeNamesOf are the names of e's relations.
 func edgeNamesOf(e *Entity) []string {
-	names := make([]string, len(e.Edges))
+	names := make([]string, len(e.Edges), len(e.Edges)+len(e.Vias))
 	for i, ed := range e.Edges {
 		names[i] = ed.Name
+	}
+	for _, v := range e.Vias {
+		names = append(names, v.Name)
 	}
 	return names
 }

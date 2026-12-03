@@ -5,6 +5,7 @@ package schema
 import (
 	"regexp"
 
+	"github.com/syssam/velox"
 	"github.com/syssam/velox/schema"
 	"github.com/syssam/velox/schema/edge"
 	"github.com/syssam/velox/schema/field"
@@ -36,6 +37,7 @@ func (User) Edges() []schema.Edge {
 		edge.To("groups", Group.Type),
 		edge.To("friends", User.Type),
 		edge.To("spouse", User.Type).Unique(),
+		edge.Via("published_posts", "posts").Where(velox.FieldEQ("status", "published")),
 	}
 }
 

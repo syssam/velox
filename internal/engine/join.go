@@ -36,12 +36,25 @@ func resolveJoins(st *Statement) error {
 		if err != nil {
 			return err
 		}
-		if l.Many || l.Join != nil {
-			return fmt.Errorf("velox: %s: %s is a to-many relation, and Join reads a to-one relation; load it with With, or test it with Has or HasWith", st.Entity.Name, l.Name)
+		if err := JoinRefused(st.Entity.Name, l); err != nil {
+			return err
 		}
 		joins[i].Link = l
 	}
 	st.Joins = joins
+	return nil
+}
+
+// JoinRefused is why entity cannot join the relation l, nil when it can:
+// a to-many relation, or a Via through another entity, would read every
+// owner once for each row it joins.
+func JoinRefused(entity string, l Link) error {
+	switch {
+	case l.Via && l.Join != nil && !l.Many:
+		return fmt.Errorf("velox: %s: %s is a Via through another entity, which Join does not read; load it with With, or test it with Has or HasWith", entity, l.Name)
+	case l.Many || l.Join != nil:
+		return fmt.Errorf("velox: %s: %s is a to-many relation, and Join reads a to-one relation; load it with With, or test it with Has or HasWith", entity, l.Name)
+	}
 	return nil
 }
 

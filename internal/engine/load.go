@@ -107,6 +107,19 @@ func keyOf(v any) (any, bool) {
 	return v, true
 }
 
+// viaWhere is l's Via conditions on its target as Predicates, nil for a
+// relation that is no edge.Via or has none.
+func viaWhere(l Link) []Predicate {
+	if len(l.Where) == 0 {
+		return nil
+	}
+	out := make([]Predicate, len(l.Where))
+	for i, n := range l.Where {
+		out[i] = NewPredicate(n)
+	}
+	return out
+}
+
 // throughChunk is one statement of throughChunks: the distinct target keys of
 // a run of whole owners.
 type throughChunk struct{ Keys, Owners []any }
@@ -483,6 +496,9 @@ func loadOne(ctx context.Context, db *DB, pin Target, owner *EntityInfo, ptrs []
 	if sp.Joined {
 		return loadJoined(ctx, db, pin, t, r, ptrs, sp, maxRows)
 	}
+	if len(l.Where) > 0 {
+		sp.Where = append(slices.Clip(sp.Where), viaWhere(l)...) // a Via's own conditions on the target
+	}
 	if infoKit(owner) == nil || infoKit(t) == nil || (l.Join != nil && infoKit(l.Join) == nil) {
 		return fmt.Errorf("velox: %s: relation %s: the entities have no scan plan; run go tool velox-gen", owner.Name, r.Name)
 	}
@@ -579,7 +595,9 @@ func loadOne(ctx context.Context, db *DB, pin Target, owner *EntityInfo, ptrs []
 // a chunk holds one key.
 func fetchThrough(ctx context.Context, db *DB, pin Target, owner *EntityInfo, r *relation, l Link, sp LoadSpec, keys []any, maxRows int, set func(own any, rows []int)) ([]any, []unsafe.Pointer, error) {
 	j := l.Join
-	if err := joinUnfiltered(ctx, db, db.Cfg.Filters, j); err != nil {
+	// A Via's middle entity is read in a statement of its own, which its
+	// Read conditions scope; a many-to-many relation's join entity has none.
+	if err := joinUnfiltered(ctx, db, db.Cfg.Filters, j); err != nil && !l.Via {
 		return nil, nil, &loadError{Owner: owner.Name, Rel: r.Name, Err: err}
 	}
 	_, rows, err := fetch(ctx, db, pin, j, []int{l.JoinOwner, l.JoinTarget}, LoadSpec{}, keys, maxRows, nil)
@@ -702,7 +720,7 @@ func fetchEach(ctx context.Context, db *DB, pin Target, l Link, sp LoadSpec, key
 	t := l.Target
 	order, per := fetchPlan(db, t, sp)
 	order = tieBreak(t, order)
-	ec := &EachClause{Join: l.Join, JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Target: l.TargetCol, Limit: sp.Each}
+	ec := &EachClause{Join: l.Join, JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Target: l.TargetCol, Limit: sp.Each, Via: l.Via}
 	var parts, owners []any
 	err := byChunks(len(keys), per, func(lo, hi int) error {
 		part, own, err := fetchPart(ctx, db, pin, t, nil, sp, order, keys[lo:hi], maxRows, ec)

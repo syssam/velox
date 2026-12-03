@@ -7,7 +7,7 @@ package loadjson
 import "encoding/json"
 
 // Version is the version of the Model's JSON format.
-const Version = 9
+const Version = 10
 
 // SchemaPath is the import path of the schema DSL package. velox-gen uses it
 // to find the schemas of a package by their embedding of schema.Schema.
@@ -155,7 +155,14 @@ type Edge struct {
 	Position    Position                   `json:"position"`
 	Inline      bool                       `json:"inline,omitempty"`        // an inverse declared with To(...).From(...)
 	NonUniqueFK bool                       `json:"non_unique_fk,omitempty"` // sqlschema.NonUniqueFK: a to-one edge meant as many-to-one, whose key is not unique
-	Pos         string                     `json:"pos,omitempty"`           // file:line of the constructor's call
+	// Via is an edge.Via's path, the edges it is derived from; nil for any
+	// other edge. Type and TypePkg are then empty: velox-gen infers the
+	// target from the path.
+	Via []string `json:"via,omitempty"`
+	// Where is the number of an edge.Via's Where conditions, which only
+	// velox reads, from the schema, when the program runs.
+	Where int    `json:"where,omitempty"`
+	Pos   string `json:"pos,omitempty"` // file:line of the constructor's call
 }
 
 // Through names the edge schema of a many-to-many edge, and the name of the

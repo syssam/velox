@@ -34,5 +34,6 @@ func (Post) Edges() []schema.Edge {
 	return []schema.Edge{
 		edge.From("author", User.Type).Ref("posts").Unique().Required().Field("author_id").
 			Comment("Author is the user who wrote the post."),
+		edge.Via("author_spouse", "author", "spouse").Comment("AuthorSpouse is the spouse of the post's author."),
 	}
 }

@@ -42,6 +42,9 @@ type EdgeSet struct {
 	Keys []any
 }
 
+// errViaWrite is why an edge setter of an edge.Via is refused.
+const errViaWrite = "it is a Via edge, derived from declared edges and read-only; write the edges it is derived from"
+
 // EdgeAssignment is the Assignment that holds the edge setter op of keys on
 // the relation ref.
 func EdgeAssignment(ref RelRef, op EdgeOp, keys []any) Assignment {
@@ -151,6 +154,9 @@ func planSetKey(owner *EntityInfo, e *EdgeSet) (Assignment, keyCheck, error) {
 	fail := func(format string, args ...any) (Assignment, keyCheck, error) {
 		return Assignment{}, keyCheck{}, fmt.Errorf("velox: %s: edge %s: "+format, append([]any{owner.Name, l.Name}, args...)...)
 	}
+	if l.Via {
+		return fail("%s", errViaWrite)
+	}
 	t := l.Target
 	ownKey := len(owner.PrimaryKey) == 1 && owner.PrimaryKey[0] == l.OwnerCol
 	if l.Join != nil || ownKey || len(t.PrimaryKey) != 1 || t.PrimaryKey[0] != l.TargetCol {
@@ -251,6 +257,9 @@ func resolveEdge(owner *EntityInfo, ref RelRef) (edgeWrite, error) {
 	}
 	fail := func(format string, args ...any) (edgeWrite, error) {
 		return edgeWrite{}, fmt.Errorf("velox: %s: edge %s: "+format, append([]any{owner.Name, l.Name}, args...)...)
+	}
+	if l.Via {
+		return fail("%s", errViaWrite)
 	}
 	w := edgeWrite{owner: owner, link: l, target: InfoTable(l.Target)}
 	if l.Join != nil {

@@ -457,10 +457,12 @@ func entityHandles(w *writer, e *OutEntity) {
 		w.p("%s %s", f.GoName, f.Handle)
 	}
 	for _, r := range e.Rels {
-		switch r.Writes {
-		case "Set":
+		switch {
+		case r.Via:
+			w.p("// %s is the edge %s, to %s, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.", r.GoName, r.Name, r.Target)
+		case r.Writes == "Set":
 			w.p("// %s is the edge %s, to %s: With loads it, Has and HasWith test it, and Set writes it.", r.GoName, r.Name, r.Target)
-		case "Add":
+		case r.Writes == "Add":
 			w.p("// %s is the edge %s, to %s: With loads it, Has and HasWith test it, and Add, Remove and Clear write it.", r.GoName, r.Name, r.Target)
 		default:
 			w.p("// %s is the edge %s, to %s: With loads it, Has and HasWith test it, and %s, set on the %[3]s, writes it.", r.GoName, r.Name, r.Target, r.Writes)

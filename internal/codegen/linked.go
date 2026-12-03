@@ -88,7 +88,16 @@ func (c *Cache) CheckBehaviour(dir, pattern string, g *Graph, bound map[string]B
 			}
 		}
 	}
-	if len(roots) == 0 {
+	var vias []edgeRoot
+	for _, e := range g.Entities {
+		for _, r := range viaRoots(g, e) {
+			vias = append(vias, r)
+			if !slices.Contains(pkgs, r.pkg) {
+				pkgs = append(pkgs, r.pkg)
+			}
+		}
+	}
+	if len(roots) == 0 && len(vias) == 0 {
 		return nil, nil
 	}
 	pattern = strings.TrimSpace(pattern)
@@ -114,6 +123,11 @@ func (c *Cache) CheckBehaviour(dir, pattern string, g *Graph, bound map[string]B
 			ck.check(r, u)
 		}
 	}
+	for _, r := range vias {
+		if err := ck.checkVias(r); err != nil {
+			return nil, err
+		}
+	}
 	if len(ck.errs) > 0 {
 		return ck.warningList(), errors.Join(byLine(dedupe(ck.errs))...)
 	}
@@ -125,6 +139,9 @@ func (c *Cache) CheckBehaviour(dir, pattern string, g *Graph, bound map[string]B
 type edgeRoot struct {
 	entity, pkg, typ, method string
 	mixin                    bool
+	// via names the edge.Via whose Where conditions the method gives, as
+	// "User's Via published_posts"; entity is then the Via's target.
+	via string
 }
 
 // dedupe drops the errors whose text an earlier one has: one call is

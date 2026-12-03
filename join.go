@@ -56,8 +56,8 @@ func (q Query[E]) join[T any](r Rel[E, T], left bool) Query[E] {
 	if err != nil {
 		return fail(err)
 	}
-	if l.Many || l.Join != nil {
-		return fail(fmt.Errorf("velox: %s: %s is a to-many relation, and Join reads a to-one relation; load it with With, or test it with Has or HasWith", q.meta.Info.Name, l.Name))
+	if err := engine.JoinRefused(q.meta.Info.Name, l); err != nil {
+		return fail(err)
 	}
 	// The handle says how to join, not how to load: only its With applies.
 	if r.err != nil {

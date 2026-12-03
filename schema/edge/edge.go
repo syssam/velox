@@ -5,8 +5,11 @@
 //	edge.To("posts", Post.Type)
 //	edge.From("author", User.Type).Ref("posts").Unique()
 //
-// The package imports only the descriptors, the schema package and the
-// standard library.
+// Via declares a read-only edge derived from declared ones: a filtered
+// edge, or an edge through another schema's edge.
+//
+// The package imports the descriptors, the schema package, velox, whose
+// Predicate Via's Where takes, and the standard library.
 package edge
 
 import (
@@ -14,6 +17,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/syssam/velox"
 	"github.com/syssam/velox/schema"
 	"github.com/syssam/velox/schema/internal/desc"
 )
@@ -252,3 +256,68 @@ func (b *InverseBuilder) Annotations(as ...schema.Annotation) *InverseBuilder {
 // Descriptor returns the edge's descriptor: for an inverse declared inline, the
 // edge declared with To, whose Ref is the inverse.
 func (b *InverseBuilder) Descriptor() *desc.Edge { return b.root }
+
+// ViaBuilder builds an edge declared with Via.
+type ViaBuilder struct{ d *desc.Edge }
+
+// Via declares the read-only edge name of the schema that lists it,
+// derived from the edges path names. It has no column, table or index.
+//
+// With one name, it is the schema's own edge path[0] narrowed by Where: a
+// named filtered edge, such as an author's published posts. Without Where
+// it would only repeat the edge, and velox-gen refuses it.
+//
+//	edge.Via("published_posts", "posts").Where(velox.FieldEQ("published", true))
+//
+// With two names, path[0] is an edge of the schema and path[1] an edge of
+// path[0]'s target: the edge reads path[1]'s targets of every path[0]
+// target, as Laravel's hasManyThrough does. Where is optional, and narrows
+// the final target. Neither edge may be many-to-many.
+//
+//	edge.Via("deployments", "environments", "deployments")
+//
+// The edge is to-one when both edges are, and to-many otherwise. A path of
+// no edge or of more than two is refused.
+func Via(name string, path ...string) *ViaBuilder {
+	d := &desc.Edge{Name: name, Via: append([]string{}, path...), PC: desc.Caller()}
+	switch {
+	case len(path) == 0:
+		d.Errs = append(d.Errs, errors.New("Via needs the edges it is derived from: one edge to filter, or two to go through"))
+	case len(path) > 2:
+		d.Errs = append(d.Errs, fmt.Errorf("Via goes through at most two edges, not %d", len(path)))
+	}
+	for i, p := range path {
+		if p == "" {
+			d.Errs = append(d.Errs, fmt.Errorf("edge %d of Via has no name", i))
+		}
+	}
+	return &ViaBuilder{d: d}
+}
+
+// Where narrows the edge's targets to the rows that meet every condition.
+// The conditions name the target's columns and edges by their names, as a
+// schema's Policy conditions do: velox.FieldEQ("published", true),
+// velox.HasEdge("tags"). velox-gen checks the constant names and values,
+// and velox applies the conditions to every read of the edge. The zero
+// Predicate is refused.
+func (b *ViaBuilder) Where(ps ...velox.Predicate) *ViaBuilder {
+	for _, p := range ps {
+		if velox.IsZero(p) {
+			b.d.Errs = append(b.d.Errs, fmt.Errorf("condition %d of Where is the zero Predicate", len(b.d.Where)))
+		}
+		b.d.Where = append(b.d.Where, p)
+	}
+	return b
+}
+
+// Comment sets the edge's documentation.
+func (b *ViaBuilder) Comment(s string) *ViaBuilder { b.d.Comment = s; return b }
+
+// Annotations attaches annotations to the edge.
+func (b *ViaBuilder) Annotations(as ...schema.Annotation) *ViaBuilder {
+	b.d.Annotations = append(b.d.Annotations, as...)
+	return b
+}
+
+// Descriptor returns the edge's descriptor.
+func (b *ViaBuilder) Descriptor() *desc.Edge { return b.d }

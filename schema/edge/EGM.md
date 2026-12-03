@@ -2,8 +2,10 @@
 
 ## Overview
 Builders for relations: `To` (owning side) and `From` (inverse), with
-storage, foreign-key action and edge-schema (`Through`) options. Misuse is
-recorded on the descriptor's `Errs`, not panicked.
+storage, foreign-key action and edge-schema (`Through`) options, and `Via`,
+a read-only edge derived from declared edges. Misuse is recorded on the
+descriptor's `Errs`, not panicked. The package imports the root package
+for `velox.Predicate`, which `Via`'s `Where` takes.
 
 ## Interface
 - `[edge.go:To]` `To(name, t any) *AssocBuilder` and `[edge.go:From]`
@@ -13,6 +15,9 @@ recorded on the descriptor's `Errs`, not panicked.
   `StorageKey`, `OnDelete`, `Through`, `Comment`, `Annotations`, `From`,
   `Descriptor`.
 - `[edge.go:InverseBuilder]`: `Ref` plus the same options.
+- `[edge.go:Via]` `Via(name string, path ...string) *ViaBuilder`, with
+  `Where`, `Comment`, `Annotations` and `Descriptor`; nothing that stores
+  an edge (ADR 0194).
 - `[edge.go:StorageOption]` constructors `Table`, `Column`, `Columns`,
   `Symbol`, `Symbols`.
 - `[edge.go:Action]` with `Cascade`, `SetNull`, `Restrict`, `NoAction`.
@@ -22,7 +27,9 @@ recorded on the descriptor's `Errs`, not panicked.
   error and leaves `Type` unset (`[edge.go:typ]`, `[edge.go:newEdge]`).
 - An `OnDelete` outside the four actions records an error
   (`[edge.go:setOnDelete]`). `Through` needs a name and a valid type
-  (`[edge.go:setThrough]`).
+  (`[edge.go:setThrough]`). `Via` needs one or two non-empty edge names,
+  and `Where` refuses the zero `Predicate` (`[edge.go:Via]`,
+  `[edge.go:ViaBuilder.Where]`).
 - An inline `To(...).From(name)` puts the inverse in the root edge's `Ref`;
   `Descriptor` returns the root (`[edge.go:AssocBuilder.From]`).
 - Enforced by velox-gen: `Table` only on many-to-many edges; `SetNull` needs a

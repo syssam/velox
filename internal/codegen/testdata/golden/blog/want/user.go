@@ -50,6 +50,8 @@ type UserEdges struct {
 	Friends velox.Many[User] `json:"friends,omitzero"`
 	// Spouse holds the edge spouse, to User, loaded by With(Users.Spouse).
 	Spouse velox.One[User] `json:"spouse,omitzero"`
+	// PublishedPosts holds the edge published_posts, to Post, loaded by With(Users.PublishedPosts).
+	PublishedPosts velox.Many[Post] `json:"published_posts,omitzero"`
 }
 
 // The positions of User's columns, in the order of its table.
@@ -76,6 +78,7 @@ const (
 	userEdgeGroups
 	userEdgeFriends
 	userEdgeSpouse
+	userEdgePublishedPosts
 )
 
 // UserHandles is the type of Users, the typed handles of User's columns and relations.
@@ -120,28 +123,31 @@ type UserHandles struct {
 	Friends velox.Rel[User, User]
 	// Spouse is the edge spouse, to User: With loads it, Has and HasWith test it, and Set writes it.
 	Spouse velox.Rel[User, User]
+	// PublishedPosts is the edge published_posts, to Post, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	PublishedPosts velox.Rel[User, Post]
 }
 
 // Users holds the typed handles of User's columns and relations.
 var Users = UserHandles{
-	ID:           velox.NumberCol[User, int64]{I: userColID},
-	CreatedAt:    velox.TimeCol[User, time.Time]{I: userColCreatedAt},
-	UpdatedAt:    velox.TimeCol[User, time.Time]{I: userColUpdatedAt},
-	CreatedBy:    velox.StringCol[User, string]{I: userColCreatedBy},
-	OrgID:        velox.NumberCol[User, int64]{I: userColOrgID},
-	Name:         velox.StringCol[User, string]{I: userColName},
-	Email:        velox.StringCol[User, string]{I: userColEmail},
-	Role:         velox.Col[User, UserRole]{I: userColRole},
-	Nickname:     velox.StringCol[User, string]{I: userColNickname},
-	Bio:          velox.NullStringCol[User, string]{I: userColBio},
-	Age:          velox.NumberCol[User, int]{I: userColAge},
-	PasswordHash: velox.StringCol[User, string]{I: userColPasswordHash},
-	Score:        velox.NullNumberCol[User, float64]{I: userColScore},
-	UserSpouse:   velox.NullNumberCol[User, int64]{I: userColUserSpouse},
-	Posts:        velox.Rel[User, Post]{I: userEdgePosts},
-	Groups:       velox.Rel[User, Group]{I: userEdgeGroups},
-	Friends:      velox.Rel[User, User]{I: userEdgeFriends},
-	Spouse:       velox.Rel[User, User]{I: userEdgeSpouse},
+	ID:             velox.NumberCol[User, int64]{I: userColID},
+	CreatedAt:      velox.TimeCol[User, time.Time]{I: userColCreatedAt},
+	UpdatedAt:      velox.TimeCol[User, time.Time]{I: userColUpdatedAt},
+	CreatedBy:      velox.StringCol[User, string]{I: userColCreatedBy},
+	OrgID:          velox.NumberCol[User, int64]{I: userColOrgID},
+	Name:           velox.StringCol[User, string]{I: userColName},
+	Email:          velox.StringCol[User, string]{I: userColEmail},
+	Role:           velox.Col[User, UserRole]{I: userColRole},
+	Nickname:       velox.StringCol[User, string]{I: userColNickname},
+	Bio:            velox.NullStringCol[User, string]{I: userColBio},
+	Age:            velox.NumberCol[User, int]{I: userColAge},
+	PasswordHash:   velox.StringCol[User, string]{I: userColPasswordHash},
+	Score:          velox.NullNumberCol[User, float64]{I: userColScore},
+	UserSpouse:     velox.NullNumberCol[User, int64]{I: userColUserSpouse},
+	Posts:          velox.Rel[User, Post]{I: userEdgePosts},
+	Groups:         velox.Rel[User, Group]{I: userEdgeGroups},
+	Friends:        velox.Rel[User, User]{I: userEdgeFriends},
+	Spouse:         velox.Rel[User, User]{I: userEdgeSpouse},
+	PublishedPosts: velox.Rel[User, Post]{I: userEdgePublishedPosts},
 }
 
 var userMeta velox.MetaOnce[User]
@@ -152,7 +158,7 @@ func (*User) VeloxMeta() *velox.Meta[User] { return userMeta.Load(userDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*User) VeloxKey(int64) {}
 
-// userDescriptor describes User to velox: its table, columns, edges and checks.
+// userDescriptor describes User to velox: its table, columns, edges, checks and behaviour.
 func userDescriptor() velox.Descriptor[User] {
 	fds := veloxschema.FieldDescriptors(&schema.User{}, "created_by")
 	d0 := fds[0].Validators[0].(func(string) error)
@@ -198,8 +204,10 @@ func userDescriptor() velox.Descriptor[User] {
 			velox.EdgeThrough[UserGroup, Group]("groups", userColID, userGroupColUserID, userGroupColGroupID, groupColID),
 			velox.EdgeThrough[UserFriend, User]("friends", userColID, userFriendColUserID, userFriendColFriendID, userColID),
 			velox.EdgeBidi[User]("spouse", userColUserSpouse, userColID),
+			velox.Via(velox.EdgeTo[Post]("published_posts", userColID, postColAuthorID), true),
 		},
 		Entities: veloxEntityTable,
+		Schema:   schema.User{},
 		FieldPtr: func(x *User, i int) any {
 			switch i {
 			case userColID:
@@ -243,6 +251,8 @@ func userDescriptor() velox.Descriptor[User] {
 				return &x.Edges.Friends
 			case userEdgeSpouse:
 				return &x.Edges.Spouse
+			case userEdgePublishedPosts:
+				return &x.Edges.PublishedPosts
 			}
 			return nil
 		},
@@ -325,6 +335,11 @@ func (u *User) QueryFriends() velox.Query[User] {
 // QuerySpouse queries the edge spouse, to User, on the DB that read or wrote u.
 func (u *User) QuerySpouse() velox.Query[User] {
 	return velox.QueryEdge[User](u.source, u, Users.Spouse.I)
+}
+
+// QueryPublishedPosts queries the edge published_posts, to Post, on the DB that read or wrote u.
+func (u *User) QueryPublishedPosts() velox.Query[Post] {
+	return velox.QueryEdge[Post](u.source, u, Users.PublishedPosts.I)
 }
 
 // UserRole is the type of User's role field.

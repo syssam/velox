@@ -255,6 +255,21 @@ DB that read `u`, so it needs a `Limit` like any read
 ([decision 0171](decisions/0171-entities-carry-their-source.md)). `A.Posts.Has()` and
 `HasWith` filter by a relation in a `Where`.
 
+**`edge.Via` is an edge derived from others, which ent has no word for.**
+ent reads a project's deployments through its environments with
+`QueryEnvironments().QueryDeployments()`, and has no edge for them, so
+`WithX` cannot load them for a page of projects. velox's
+`edge.Via("deployments", "environments", "deployments")` is that edge, as
+Laravel's `hasManyThrough` is: `With`, `Has`, `HasWith`, `Count` and
+`QueryDeployments` read it, under the Read policies of Environment and
+Deployment. `edge.Via("live", "environments").Where(velox.FieldEQ("live",
+true))` is one edge narrowed by conditions, as a Laravel relation with a
+`where` is. A Via has no column, so a migration does not change, and it
+is read only: write the edges it is derived from. It is not ent's
+`edge.Through`, which names an edge schema of a many-to-many edge; a Via
+cannot go through a many-to-many edge, and has at most two edges
+([decision 0194](decisions/0194-via-edges.md)).
+
 ## Queries and writes
 
 | ent | velox |

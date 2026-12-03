@@ -3,6 +3,7 @@
 package schema
 
 import (
+	"github.com/syssam/velox"
 	"github.com/syssam/velox/schema"
 	"github.com/syssam/velox/schema/edge"
 	"github.com/syssam/velox/schema/field"
@@ -21,7 +22,14 @@ func (Project) Fields() []schema.Field {
 	return []schema.Field{field.String("name"), field.Int8("priority")}
 }
 
-func (Project) Edges() []schema.Edge { return []schema.Edge{edge.To("issues", Issue.Type)} }
+func (Project) Edges() []schema.Edge {
+	return []schema.Edge{
+		edge.To("issues", Issue.Type),
+		edge.Via("titled_issues", "issues").Where(velox.FieldEQ("titel", "x")),
+		edge.Via("numbered_issues", "issues").Where(velox.FieldEQ("title", 1)),
+		edge.Via("cousin_issues", "issues").Where(velox.HasEdge("siblings")),
+	}
+}
 
 type Issue struct{ schema.Schema }
 
@@ -32,7 +40,10 @@ func (Issue) Fields() []schema.Field {
 }
 
 func (Issue) Edges() []schema.Edge {
-	return []schema.Edge{edge.From("project", Project.Type).Ref("issues").Unique().Required().Field("project_id")}
+	return []schema.Edge{
+		edge.From("project", Project.Type).Ref("issues").Unique().Required().Field("project_id"),
+		edge.Via("siblings", "project", "issues"),
+	}
 }
 
 type Label struct{ schema.Schema }

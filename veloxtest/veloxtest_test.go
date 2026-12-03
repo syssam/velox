@@ -29,6 +29,7 @@ import (
 var schemas = []schema.Interface{
 	ts.Event{}, ts.Invoice{}, ts.Item{}, ts.Ledger{}, ts.Line{}, ts.Paper{}, ts.Topic{},
 	ts.Remark{}, ts.Player{}, ts.Team{}, ts.Roster{}, ts.Sample{}, ts.Ticket{},
+	ts.Project{}, ts.Environment{}, ts.EnvConfig{}, ts.Deployment{},
 }
 
 // TestOpen: Open gives each call a SQLite database of its own with the

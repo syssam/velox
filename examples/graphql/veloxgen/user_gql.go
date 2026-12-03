@@ -50,6 +50,16 @@ func (u *User) Posts(
 	return newPostConnection(ctx, userType.Edge(u, userEdgePosts), after, first, before, last, orderBy, where)
 }
 
+// Published is the edge published: a connection to the Post nodes it leads to.
+// Its queries batch with the same edge of every row on u's page.
+func (u *User) Published(
+	ctx context.Context,
+	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
+	orderBy []*PostOrder, where *PostWhereInput,
+) (*PostConnection, error) {
+	return newPostConnection(ctx, userType.Edge(u, userEdgePublished), after, first, before, last, orderBy, where)
+}
+
 // UserConnection is the GraphQL type UserConnection. Its fields run their
 // queries when gqlgen resolves them.
 type UserConnection struct {
@@ -179,7 +189,7 @@ var userType = gqlgraph.Type{
 		userColRole:     "role",
 		userColJoinedAt: "joinedAt",
 	},
-	Edges: []string{userEdgePosts: "posts"},
+	Edges: []string{userEdgePosts: "posts", userEdgePublished: "published"},
 	WhereFields: []gqlgraph.WhereField{
 		{Name: "not", Kind: gqlgraph.WhereNot},
 		{Name: "and", Kind: gqlgraph.WhereAnd},
