@@ -6,6 +6,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -200,7 +201,7 @@ func newConfig(opts []Option) *config {
 func CheckColumns(st *Statement) error { return checkColumns(st, "a Rewrite hook set") }
 
 // checkColumns is CheckColumns, whose errors say who names a column: "a
-// Rewrite hook set".
+// Rewrite hook set", "a column handle names" or "a statement names".
 func checkColumns(st *Statement, who string) error {
 	if err := checkClauseColumns(st, who); err != nil {
 		return err
@@ -210,7 +211,7 @@ func checkColumns(st *Statement, who string) error {
 	}
 	for _, r := range st.Rows {
 		if len(r) != len(st.Columns) {
-			return fmt.Errorf("velox: %s: a Rewrite hook made a row of %d values for %d columns", st.Entity.Name, len(r), len(st.Columns))
+			return fmt.Errorf("velox: %s: %s made a row of %d values for %d columns", st.Entity.Name, actor(who), len(r), len(st.Columns))
 		}
 	}
 	if err := checkConds(st, who, st.Where); err != nil {
@@ -278,7 +279,7 @@ func checkConflict(st *Statement, who string) error {
 		return nil
 	}
 	if len(cf.Columns) == 0 {
-		return fmt.Errorf("velox: %s: a Rewrite hook left an upsert with no conflict columns", st.Entity.Name)
+		return fmt.Errorf("velox: %s: %s left an upsert with no conflict columns", st.Entity.Name, actor(who))
 	}
 	if err := badColumns(st, who, cf.Columns); err != nil {
 		return err
@@ -461,4 +462,12 @@ type paramsError struct {
 
 func (e *paramsError) Error() string {
 	return fmt.Sprintf("velox: %s: the statement has %d parameters; %s allows %d", e.entity, e.N, e.d, e.Max)
+}
+
+// actor is who without its verb: "a Rewrite hook set" is "a Rewrite hook".
+func actor(who string) string {
+	if i := strings.LastIndexByte(who, ' '); i > 0 {
+		return who[:i]
+	}
+	return who
 }

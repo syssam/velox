@@ -401,20 +401,18 @@ func (mu *MutationState) fail(err error) error {
 	return err
 }
 
-// column is the index of the column of the given name, or -1 after
-// recording the misuse of a name the entity has no column of.
-func (mu *MutationState) column(what, name string) int {
+// column is the index of the column of the given name. A name the entity
+// has no column of is a misuse: column records it and returns it.
+func (mu *MutationState) column(what, name string) (int, error) {
 	in := mu.entity()
 	if in == nil {
-		mu.Record(fmt.Errorf("%s(%q): the mutation has no entity", what, name))
-		return -1
+		return -1, mu.fail(fmt.Errorf("%s(%q): the mutation has no entity", what, name))
 	}
 	i, ok := in.names[name]
 	if !ok {
-		mu.Record(fmt.Errorf("%s(%q): no column %q", what, name, name))
-		return -1
+		return -1, mu.fail(fmt.Errorf("%s(%q): no column %q", what, name, name))
 	}
-	return int(i)
+	return int(i), nil
 }
 
 // SetByName sets the column of the given name: in every row of an insert,
@@ -422,38 +420,35 @@ func (mu *MutationState) column(what, name string) int {
 // condition's value is, and nil sets NULL on a nullable column. On a delete
 // it is a misuse. A misuse is recorded, and returned.
 func (mu *MutationState) SetByName(name string, v any) error {
-	i := mu.column("Set", name)
-	if i < 0 {
-		return mu.Err
+	i, err := mu.column("Set", name)
+	if err != nil {
+		return err
 	}
 	return mu.set(fmt.Sprintf("Set(%q", name), i, v)
 }
 
 // columnAt checks that the mutation is of entity want, a typed handle's,
 // and that want has a column at index i, and returns i; else it records the
-// misuse and returns -1.
-func (mu *MutationState) columnAt(what string, want *EntityInfo, i int32) int {
+// misuse and returns it.
+func (mu *MutationState) columnAt(what string, want *EntityInfo, i int32) (int, error) {
 	in := mu.entity()
 	switch {
 	case in == nil:
-		mu.Record(fmt.Errorf("%s: the mutation has no entity", what))
-		return -1
+		return -1, mu.fail(fmt.Errorf("%s: the mutation has no entity", what))
 	case in != want:
-		mu.Record(fmt.Errorf("%s: a column of %s, on a mutation of %s", what, want.Name, in.Name))
-		return -1
+		return -1, mu.fail(fmt.Errorf("%s: a column of %s, on a mutation of %s", what, want.Name, in.Name))
 	case i < 0 || int(i) >= len(in.Columns):
-		mu.Record(fmt.Errorf("%s: no column %d, the entity has %d columns", what, i, len(in.Columns)))
-		return -1
+		return -1, mu.fail(fmt.Errorf("%s: no column %d, the entity has %d columns", what, i, len(in.Columns)))
 	}
-	return int(i)
+	return int(i), nil
 }
 
 // SetAt is SetByName of the column at index i of entity want, a typed
 // handle's Assign; what names the handle's method in a misuse.
 func (mu *MutationState) SetAt(what string, want *EntityInfo, i int32, v any) error {
-	c := mu.columnAt(what, want, i)
-	if c < 0 {
-		return mu.Err
+	c, err := mu.columnAt(what, want, i)
+	if err != nil {
+		return err
 	}
 	return mu.set(what+"("+want.Columns[c].Name, c, v)
 }
@@ -495,9 +490,9 @@ func (mu *MutationState) set(call string, i int, v any) error {
 // insert whose column holds its Go zero value, as SetByName sets it. On an
 // update or a delete it is a misuse.
 func (mu *MutationState) FillByName(name string, v any) error {
-	i := mu.column("Fill", name)
-	if i < 0 {
-		return mu.Err
+	i, err := mu.column("Fill", name)
+	if err != nil {
+		return err
 	}
 	return mu.fill(fmt.Sprintf("Fill(%q", name), i, v)
 }
@@ -505,9 +500,9 @@ func (mu *MutationState) FillByName(name string, v any) error {
 // FillAt is FillByName of the column at index i of entity want, a typed
 // handle's Fill; what names the handle's method in a misuse.
 func (mu *MutationState) FillAt(what string, want *EntityInfo, i int32, v any) error {
-	c := mu.columnAt(what, want, i)
-	if c < 0 {
-		return mu.Err
+	c, err := mu.columnAt(what, want, i)
+	if err != nil {
+		return err
 	}
 	return mu.fill(what+"("+want.Columns[c].Name, c, v)
 }
@@ -541,8 +536,8 @@ func (mu *MutationState) fill(call string, i int, v any) error {
 // the column, or assigns it with Add or Sub, and on a delete. On an insert
 // it is a misuse: an insert's values are its rows'.
 func (mu *MutationState) ValueByName(name string) (any, bool) {
-	i := mu.column("Value", name)
-	if i < 0 {
+	i, err := mu.column("Value", name)
+	if err != nil {
 		return nil, false
 	}
 	return mu.value(fmt.Sprintf("Value(%q", name), i)
@@ -551,8 +546,8 @@ func (mu *MutationState) ValueByName(name string) (any, bool) {
 // ValueAt is ValueByName of the column at index i of entity want, a typed
 // handle's Value; what names the handle's method in a misuse.
 func (mu *MutationState) ValueAt(what string, want *EntityInfo, i int32) (any, bool) {
-	c := mu.columnAt(what, want, i)
-	if c < 0 {
+	c, err := mu.columnAt(what, want, i)
+	if err != nil {
 		return nil, false
 	}
 	return mu.value(what+"("+want.Columns[c].Name, c)
@@ -624,8 +619,8 @@ func (mu *MutationState) ColumnNames() []string {
 // to NULL: a SetNull, a Set of nil, or a Save of a nil field. It is false on
 // an insert and a delete. A name the entity has no column of is a misuse.
 func (mu *MutationState) ClearedByName(name string) bool {
-	i := mu.column("Cleared", name)
-	if i < 0 || mu.St == nil || mu.op() != OpUpdate {
+	i, err := mu.column("Cleared", name)
+	if err != nil || mu.St == nil || mu.op() != OpUpdate {
 		return false
 	}
 	v, ok := Assigned(mu.St, i)

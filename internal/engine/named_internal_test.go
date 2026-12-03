@@ -164,3 +164,43 @@ func TestMutationByNameMisuse(t *testing.T) {
 		t.Errorf("Set(raw, nil): %v, %v", err, st.Set)
 	}
 }
+
+// TestMutationMisuseReturnsOwnError: each misuse returns its own error,
+// though the mutation records only the first.
+func TestMutationMisuseReturnsOwnError(t *testing.T) {
+	info := kindsInfo(t)
+	mu := MutationState{Op: OpInsert, In: info, Rows: []unsafe.Pointer{unsafe.Pointer(new(kinds))}}
+	first := mu.SetByName("nope1", 1)
+	for name, err := range map[string]error{
+		"SetByName":  mu.SetByName("nope2", 1),
+		"FillByName": mu.FillByName("nope2", 1),
+		"SetAt":      mu.SetAt("Assign", info, 999, 1),
+		"FillAt":     mu.FillAt("Fill", info, 999, 1),
+	} {
+		if err == nil || err == first {
+			t.Errorf("%s after a first misuse = %v, want its own error, not %v", name, err, first)
+		}
+	}
+	if mu.Err != first {
+		t.Errorf("recorded %v, want the first misuse %v", mu.Err, first)
+	}
+}
+
+// TestCheckColumnsNamesItsSource: a bad row or upsert is blamed on the code
+// that built the statement, not always on a Rewrite hook.
+func TestCheckColumnsNamesItsSource(t *testing.T) {
+	info := kindsInfo(t)
+	for who, want := range map[string]string{
+		"a Rewrite hook set": "a Rewrite hook made a row",
+		"a statement names":  "a statement made a row",
+	} {
+		st := &Statement{Op: OpInsert, Entity: info, Columns: []int{0}, Rows: [][]any{{1, 2}}}
+		if err := checkColumns(st, who); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("checkColumns(%q) = %v, want %q", who, err, want)
+		}
+		st = &Statement{Op: OpInsert, Entity: info, Conflict: &ConflictClause{}}
+		if err := checkColumns(st, who); err == nil || !strings.Contains(err.Error(), actor(who)+" left an upsert") {
+			t.Errorf("checkColumns(%q) of an upsert = %v, want it to name %q", who, err, actor(who))
+		}
+	}
+}
