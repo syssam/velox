@@ -9,10 +9,11 @@ package dberr
 
 import (
 	"fmt"
-	"github.com/syssam/velox/veloxtype"
 	"reflect"
 	"strconv"
 	"strings"
+
+	"github.com/syssam/velox/veloxtype"
 )
 
 // PgConnClosed, PgTxClosed and PgTxCommitRollback are the text of pgx's
@@ -36,7 +37,7 @@ func Constraint(entity string, err error) *veloxtype.ConstraintError {
 	} else {
 		if n, msg, ok := MySQLError(err); ok {
 			kind, name = mysqlKind(n, msg)
-		} else if code, msg, ok := SQLiteError(err); ok {
+		} else if code, msg, ok := sqliteError(err); ok {
 			kind, name = sqliteKind(code, msg)
 		}
 	}
@@ -54,7 +55,7 @@ type PgErr struct{ Code, ConstraintName, ColumnName string }
 // pgx version. A driver's fields of other names read as empty.
 func PgErrorOf(err error) (PgErr, bool) {
 	var pg PgErr
-	found := Walk(err, func(e error) bool {
+	found := walk(err, func(e error) bool {
 		s, ok := e.(interface{ SQLState() string })
 		if ok {
 			pg = PgErr{s.SQLState(), stringField(e, "ConstraintName"), stringField(e, "ColumnName")}
@@ -83,7 +84,7 @@ func stringField(e error, name string) string {
 
 // PgConnectError reports a *pgconn.ConnectError of any pgx version in err's tree.
 func PgConnectError(err error) bool {
-	return Walk(err, func(e error) bool {
+	return walk(err, func(e error) bool {
 		t := reflect.TypeOf(e)
 		if t.Kind() != reflect.Pointer || t.Elem().Name() != "ConnectError" {
 			return false
@@ -94,7 +95,8 @@ func PgConnectError(err error) bool {
 }
 
 // Locked reports a lock that could not be taken without waiting: PostgreSQL's
-// lock_not_available (55P03) or MySQL's 3572, NOWAIT's failure.
+// lock_not_available (55P03), from NOWAIT or from lock_timeout expiring, or
+// MySQL's 3572, NOWAIT's failure.
 func Locked(err error) bool {
 	if pg, ok := PgErrorOf(err); ok {
 		return pg.Code == "55P03"
@@ -117,12 +119,12 @@ func pgKind(pg PgErr) (veloxtype.ConstraintKind, string) {
 	return 0, ""
 }
 
-// Walk calls f on err and on each error it wraps, depth-first through both
+// walk calls f on err and on each error it wraps, depth-first through both
 // Unwrap() error and Unwrap() []error, in errors.As's order, until f returns
 // true, and reports whether it did. A nil pointer is skipped and not
 // unwrapped, and the walk goes on past it: it is no driver's error, and its
 // methods (Error, Unwrap, Timeout) could panic on it.
-func Walk(err error, f func(error) bool) bool {
+func walk(err error, f func(error) bool) bool {
 	if err == nil {
 		return false
 	}
@@ -132,12 +134,12 @@ func Walk(err error, f func(error) bool) bool {
 	if f(err) {
 		return true
 	}
-	switch u := err.(type) { //nolint:errorlint // Walk is the unwrapping errors.Is does.
+	switch u := err.(type) { //nolint:errorlint // walk is the unwrapping errors.Is does.
 	case interface{ Unwrap() error }:
-		return Walk(u.Unwrap(), f)
+		return walk(u.Unwrap(), f)
 	case interface{ Unwrap() []error }:
 		for _, e := range u.Unwrap() {
-			if Walk(e, f) {
+			if walk(e, f) {
 				return true
 			}
 		}
@@ -152,8 +154,8 @@ func Is(err, target error) bool {
 		return err == nil
 	}
 	canEq := reflect.TypeOf(target).Comparable()
-	return Walk(err, func(e error) bool {
-		if canEq && e == target { //nolint:errorlint // e is one error of the tree Walk unwraps.
+	return walk(err, func(e error) bool {
+		if canEq && e == target { //nolint:errorlint // e is one error of the tree walk unwraps.
 			return true
 		}
 		x, ok := e.(interface{ Is(error) bool })
@@ -161,13 +163,13 @@ func Is(err, target error) bool {
 	})
 }
 
-// DriverError returns the first error in err's tree (see walk) whose type is a
+// driverError returns the first error in err's tree (see walk) whose type is a
 // pointer to the named type pkg.name. Matching the package path and not only
 // the type's name keeps a look-alike type in another package from being taken
 // for the driver's.
-func DriverError(err error, pkg, name string) error {
+func driverError(err error, pkg, name string) error {
 	var found error
-	Walk(err, func(e error) bool {
+	walk(err, func(e error) bool {
 		if t := reflect.TypeOf(e); t.Kind() == reflect.Pointer && t.Elem().PkgPath() == pkg && t.Elem().Name() == name {
 			found = e
 			return true
@@ -181,7 +183,7 @@ func DriverError(err error, pkg, name string) error {
 // this text: the sentinel of a package velox does not import, recognized by its
 // type and text.
 func DriverSentinel(err error, text string) bool {
-	return Walk(err, func(e error) bool {
+	return walk(err, func(e error) bool {
 		t := reflect.TypeOf(e)
 		return t.Kind() == reflect.Pointer && t.Elem().PkgPath() == "errors" && t.Elem().Name() == "errorString" && e.Error() == text
 	})
@@ -190,7 +192,7 @@ func DriverSentinel(err error, text string) bool {
 // MySQLError reads a go-sql-driver/mysql error, whose text is
 // "Error 1062 (23000): Duplicate entry 'a' for key 'p.p_code_uq'".
 func MySQLError(err error) (int, string, bool) {
-	e := DriverError(err, "github.com/go-sql-driver/mysql", "MySQLError")
+	e := driverError(err, "github.com/go-sql-driver/mysql", "MySQLError")
 	if e == nil {
 		return 0, "", false
 	}
@@ -234,15 +236,15 @@ func mysqlKind(n int, msg string) (veloxtype.ConstraintKind, string) {
 	return 0, ""
 }
 
-// SQLiteError reads a SQLite error of modernc.org/sqlite or
+// sqliteError reads a SQLite error of modernc.org/sqlite or
 // github.com/mattn/go-sqlite3 as SQLite's extended result code and the
 // error's text, which ends with the constraint's subject. modernc's
 // *Error has a Code method and the text "constraint failed: UNIQUE
 // constraint failed: p.code (2067)". mattn's Error is a struct, used by
 // value, whose ExtendedCode field holds the code and whose text is "UNIQUE
 // constraint failed: p.code".
-func SQLiteError(err error) (int, string, bool) {
-	e := DriverError(err, "modernc.org/sqlite", "Error")
+func sqliteError(err error) (int, string, bool) {
+	e := driverError(err, "modernc.org/sqlite", "Error")
 	if c, ok := e.(interface{ Code() int }); ok {
 		return c.Code(), e.Error(), true
 	}
@@ -255,7 +257,7 @@ func SQLiteError(err error) (int, string, bool) {
 func codeFields(err error, pkg, name string) (int, string, bool) {
 	var code int
 	var msg string
-	found := Walk(err, func(e error) bool {
+	found := walk(err, func(e error) bool {
 		v := reflect.ValueOf(e)
 		if v.Kind() == reflect.Pointer {
 			if v.IsNil() {
@@ -343,7 +345,7 @@ func DriverCode(err error) (string, bool) {
 	if n, _, ok := MySQLError(err); ok {
 		return strconv.Itoa(n), true
 	}
-	if code, _, ok := SQLiteError(err); ok {
+	if code, _, ok := sqliteError(err); ok {
 		return strconv.Itoa(code), true
 	}
 	return "", false
@@ -360,7 +362,7 @@ func Retryable(err error) bool {
 	if n, _, ok := MySQLError(err); ok {
 		return n == 1213 || n == 1205
 	}
-	if code, _, ok := SQLiteError(err); ok {
+	if code, _, ok := sqliteError(err); ok {
 		return code&0xff == 5 || code&0xff == 6 // SQLITE_BUSY, SQLITE_LOCKED and their extended codes
 	}
 	return false
@@ -397,7 +399,7 @@ func RolledBack(err error) bool {
 	if n, _, ok := MySQLError(err); ok {
 		return n == 1213 || n == 3101
 	}
-	if code, _, ok := SQLiteError(err); ok {
+	if code, _, ok := sqliteError(err); ok {
 		return code&0xff == 5 || code&0xff == 6 || code&0xff == 19 // SQLITE_BUSY, SQLITE_LOCKED, SQLITE_CONSTRAINT
 	}
 	return false
@@ -407,8 +409,8 @@ func RolledBack(err error) bool {
 // type T, or that an As method gives as T, which is not a nil pointer.
 func As[T error](err error) (T, bool) {
 	var found T
-	ok := Walk(err, func(e error) bool {
-		if t, ok := e.(T); ok { //nolint:errorlint // e is one error of the tree Walk unwraps.
+	ok := walk(err, func(e error) bool {
+		if t, ok := e.(T); ok { //nolint:errorlint // e is one error of the tree walk unwraps.
 			found = t
 			return true
 		}

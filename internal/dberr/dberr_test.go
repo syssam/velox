@@ -271,7 +271,7 @@ func TestRolledBackSQLite(t *testing.T) {
 	}
 
 	err := commit("INSERT INTO c VALUES (1, 2)")
-	if code, _, _ := SQLiteError(err); code != 787 || !RolledBack(err) || count() != 0 {
+	if code, _, _ := sqliteError(err); code != 787 || !RolledBack(err) || count() != 0 {
 		t.Errorf("deferred foreign key at COMMIT: %v (code %d), RolledBack %v, %d rows", err, code, RolledBack(err), count())
 	}
 
@@ -285,7 +285,7 @@ func TestRolledBackSQLite(t *testing.T) {
 	}
 	err = commit("INSERT INTO c VALUES (2, 1)")
 	_ = rtx.Rollback()
-	if code, _, _ := SQLiteError(err); code&0xff != 5 || !RolledBack(err) || count() != 0 {
+	if code, _, _ := sqliteError(err); code&0xff != 5 || !RolledBack(err) || count() != 0 {
 		t.Errorf("SQLITE_BUSY at COMMIT: %v (code %d), RolledBack %v, %d rows", err, code, RolledBack(err), count())
 	}
 }
