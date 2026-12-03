@@ -669,6 +669,9 @@ func (q TableQuery) Select(ts ...Term) TableQuery {
 
 // GroupBy is Query.GroupBy. It needs Select.
 func (q TableQuery) GroupBy(ts ...Term) TableQuery {
+	if q.t.err != nil {
+		return q
+	}
 	if q.st.Project == nil {
 		return q.fail(fmt.Errorf("velox: %s: GroupBy needs Select: it groups the terms Select reads", q.t.info.Name))
 	}
@@ -680,6 +683,9 @@ func (q TableQuery) GroupBy(ts ...Term) TableQuery {
 
 // Having is Query.Having. It needs Select.
 func (q TableQuery) Having(ps ...Predicate) TableQuery {
+	if q.t.err != nil {
+		return q
+	}
 	if q.st.Project == nil {
 		return q.fail(fmt.Errorf("velox: %s: Having needs Select: it filters the groups Select reads", q.t.info.Name))
 	}
@@ -698,10 +704,11 @@ func (q TableQuery) Having(ps ...Predicate) TableQuery {
 // by position.
 func (q TableQuery) Rows(ctx context.Context) RawRows {
 	return ProjectRows(ctx, q.e, func() (Statement, error) {
+		if err := q.check(); err != nil {
+			return Statement{}, err
+		}
 		name := q.t.info.Name
 		switch {
-		case q.check() != nil:
-			return Statement{}, q.check()
 		case q.st.Project == nil:
 			return Statement{}, fmt.Errorf("velox: %s: Rows reads a projection: add Select", name)
 		case len(q.loads) > 0:

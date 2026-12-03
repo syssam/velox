@@ -3,6 +3,7 @@ package apitest
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/syssam/velox"
@@ -90,6 +91,21 @@ func TestTableQueryRefusals(t *testing.T) {
 	runAll("the zero Table", zero)
 	runAll("the zero Table, after After", zero.After(&testmodel.Item{}))
 	runAll("the zero Table, after Join", zero.Join(int(It.Invoice.I), invTable))
+	// Rows reads a projection; GroupBy and Having need one. On the zero
+	// Table each fails, as All does, and none panics.
+	for name, rq := range map[string]untyped.TableQuery{
+		"Rows":    zero,
+		"GroupBy": zero.GroupBy(),
+		"Having":  zero.Having(),
+	} {
+		var err error
+		for _, e := range rq.Rows(ctx) {
+			err = e
+		}
+		if err == nil || !strings.Contains(err.Error(), "zero Table") {
+			t.Errorf("the zero Table: %s: Rows gave %v, want the zero Table's error", name, err)
+		}
+	}
 	q := untyped.Query(db, itTable).Limit(1)
 	runAll("a column out of range", q.Columns(99))
 	runAll("After of nil", q.After(nil))
