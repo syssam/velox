@@ -335,8 +335,7 @@ func TestForeignKeyPlain(t *testing.T) {
 	db := velox.Open(velox.SQLite, raw, velox.WithFilter(hideOwnerFilter), velox.WithAround(l.around))
 	tru, fls := new(true), new(false)
 	one, two := int64(1), int64(2)
-	ownerEdge, ownerCol := int(children.Owner.I), int(children.OwnerID.I)
-	target := gqlgraph.TableType[owner]("Owner")
+	ownerCol := int(children.OwnerID.I)
 	all := []int64{1, 2, 3, 4, 5, 6, 7}
 	for _, c := range []struct {
 		name    string
@@ -360,7 +359,7 @@ func TestForeignKeyPlain(t *testing.T) {
 		typ := gqlgraph.TableType[child]("Child")
 		typ.LenientFilters = c.lenient
 		f := gqlgraph.NewFilter(context.Background(), typ)
-		gqlgraph.EdgeIDField(f, "ownerID", ownerCol, ownerEdge, target, c.o)
+		gqlgraph.EdgeIDField(f, "ownerID", ownerCol, c.o)
 		p, err := f.Pred()
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)

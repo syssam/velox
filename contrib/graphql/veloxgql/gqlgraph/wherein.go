@@ -107,7 +107,7 @@ type WhereField struct {
 	// and WhereArray.
 	Ops WhereOp
 	// Col is the column's index, and Edge the relation's, as velox-gen
-	// numbers them; Target is the relation's target, for WhereEdgeID,
+	// numbers them. Edge and Target, the relation's target, are for
 	// WhereHas and WhereHasWith.
 	Col, Edge int
 	Target    func() untyped.Table

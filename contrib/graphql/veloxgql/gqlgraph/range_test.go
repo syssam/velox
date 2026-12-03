@@ -83,7 +83,7 @@ func TestFirstWhereErrorStays(t *testing.T) {
 	}
 	f = gqlgraph.NewFilter(context.Background(), gqlgraph.TableType[dial]("Dial"))
 	yes := true
-	gqlgraph.EdgeIDField(f, "dialID", 0, 0, gqlgraph.TableType[dial]("Dial"), gqlgraph.Ops[int64]{In: make([]int64, veloxgql.DefaultLimits().MaxFilterWidth+1), NotNil: &yes})
+	gqlgraph.EdgeIDField(f, "dialID", 0, gqlgraph.Ops[int64]{In: make([]int64, veloxgql.DefaultLimits().MaxFilterWidth+1), NotNil: &yes})
 	if _, err := f.Pred(); err == nil || !strings.Contains(err.Error(), "DialWhereInput.dialIDIn:") {
 		t.Errorf("a refused ID list, then NotNil: %v, want the list's error", err)
 	}

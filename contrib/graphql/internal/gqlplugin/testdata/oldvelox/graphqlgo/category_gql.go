@@ -9,7 +9,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // Children is the edge children: the Category nodes it leads to, in key order.
 // It is read in one query with the same edge of every row on c's page, and

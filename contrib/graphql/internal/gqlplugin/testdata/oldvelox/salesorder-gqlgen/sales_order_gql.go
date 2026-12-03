@@ -11,7 +11,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // SalesOrderEntryStatus is SalesOrderStatus, under the name graphql.Type gives the GraphQL enum.
 type SalesOrderEntryStatus = SalesOrderStatus

@@ -9,7 +9,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // Users is the edge users: the User nodes it leads to, in key order. It is read
 // in one query with the same edge of every row on g's page, and fails on more

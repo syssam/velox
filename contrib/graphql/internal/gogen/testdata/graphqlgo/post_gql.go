@@ -11,7 +11,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // MarshalGQL writes e as its value of the GraphQL enum PostStatus.
 func (e PostStatus) MarshalGQL(w io.Writer) {
@@ -224,7 +224,7 @@ var postType = gqlgraph.Type{
 		{Name: "and", Kind: gqlgraph.WhereAnd},
 		{Name: "or", Kind: gqlgraph.WhereOr},
 		{Name: "id", Kind: gqlgraph.WhereID, Ops: gqlgraph.OpsEquality | gqlgraph.OpsOrder, Col: postColID},
-		{Name: "authorID", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality, Col: postColAuthorID, Edge: postEdgeAuthor, Target: untyped.TableOf[User]},
+		{Name: "authorID", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality, Col: postColAuthorID},
 		{Name: "title", Ops: gqlgraph.OpsEquality | gqlgraph.OpsText, Col: postColTitle},
 		{Name: "slug", Ops: gqlgraph.OpsEquality, Col: postColSlug},
 		{Name: "status", Ops: gqlgraph.OpsEquality, Col: postColStatus},

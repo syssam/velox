@@ -12,7 +12,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // UsingPredicateGQL is the field using_predicate as JSON, the GraphQL scalar it
 // is: the field's resolver may return it.
@@ -194,8 +194,8 @@ var deviceType = gqlgraph.Type{
 		{Name: "hasApiAccess", Ops: gqlgraph.OpEQ | gqlgraph.OpNEQ, Col: deviceColHasAPIAccess},
 		{Name: "dnsRecordName", Ops: gqlgraph.OpsEquality | gqlgraph.OpsText | gqlgraph.OpsNull, Col: deviceColDNSRecordName},
 		{Name: "slaBreachAt", Ops: gqlgraph.OpsEquality | gqlgraph.OpsOrder | gqlgraph.OpsNull, Col: deviceColSLABreachAt},
-		{Name: "apiKeyId", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality, Col: deviceColAPIKeyID, Edge: deviceEdgeAPIKey, Target: untyped.TableOf[APIKey]},
-		{Name: "slaDefinitionId", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality | gqlgraph.OpsNull, Col: deviceColSLADefinitionID, Edge: deviceEdgeSLADefinition, Target: untyped.TableOf[SLADefinition]},
+		{Name: "apiKeyId", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality, Col: deviceColAPIKeyID},
+		{Name: "slaDefinitionId", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality | gqlgraph.OpsNull, Col: deviceColSLADefinitionID},
 		{Name: "hasApiKey", Kind: gqlgraph.WhereHas, Edge: deviceEdgeAPIKey, Target: untyped.TableOf[APIKey]},
 		{Name: "hasApiKeyWith", Kind: gqlgraph.WhereHasWith, Edge: deviceEdgeAPIKey, Target: untyped.TableOf[APIKey]},
 	},

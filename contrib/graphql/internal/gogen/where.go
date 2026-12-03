@@ -179,9 +179,9 @@ func (r *renderer) whereField(f *file, t *sdl.Type, ws []sdl.WhereField) (string
 			}
 		}
 		if w.Edge >= 0 {
-			// A foreign key: its target's Read policy holds of it, as of the edge.
-			ed := e.Edges[w.Edge]
-			return fmt.Sprintf("Name: %q, Kind: %s.WhereEdgeID, Ops: %s, Col: %s, Edge: %s, Target: %s.TableOf[%s]", base, impl, ops, col, edgeConst(e, ed), f.untyped(), tt.Entity.Name), nil
+			// A foreign key: the column's predicates alone, with IsNil and
+			// NotNil (ADR 0156).
+			return fmt.Sprintf("Name: %q, Kind: %s.WhereEdgeID, Ops: %s, Col: %s", base, impl, ops, col), nil
 		}
 		return fmt.Sprintf("Name: %q, Kind: %s.WhereID, Ops: %s, Col: %s", base, impl, ops, col), nil
 	}

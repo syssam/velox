@@ -9,7 +9,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // Groups is the edge groups: the Group nodes it leads to, in key order. It is
 // read in one query with the same edge of every row on u's page, and fails on

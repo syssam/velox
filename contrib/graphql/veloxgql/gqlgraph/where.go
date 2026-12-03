@@ -29,7 +29,7 @@ import (
 //		gqlgraph.Or(f, "or", w.Or, (*AccountWhereInput).predicate)
 //		gqlgraph.IDField(f, "id", userColID, gqlgraph.Ops[int64]{EQ: w.ID, In: w.IDIn})
 //		gqlgraph.Field(f, "displayName", userColName, gqlgraph.Ops[string]{EQ: w.DisplayName, In: w.DisplayNameIn})
-//		gqlgraph.EdgeIDField(f, "teamID", userColTeamID, userEdgeTeam, &teamType, gqlgraph.Ops[int64]{EQ: w.TeamID})
+//		gqlgraph.EdgeIDField(f, "teamID", userColTeamID, gqlgraph.Ops[int64]{EQ: w.TeamID})
 //		gqlgraph.Has(f, "hasPosts", w.HasPosts, userEdgePosts, untyped.TableOf[Post]())
 //		gqlgraph.HasWith(f, "hasPostsWith", w.HasPostsWith, (*PostWhereInput).Predicate, userEdgePosts, untyped.TableOf[Post]())
 //		return f.Pred()
@@ -546,13 +546,12 @@ func IDField[V any](f *Filter, field string, col int, o Ops[V]) {
 }
 
 // EdgeIDField is IDField of a foreign key, on column col, which holds the
-// keys of target's type through the relation edge, and its IsNil and
-// NotNil. Each predicate is the column's alone, as SQL and entgql have
-// them: the type shows the foreign key, so scoping its predicates to what
-// the reader may see of the target would hide nothing, and would add an
-// EXISTS (ADR 0156). has<Edge> and has<Edge>With test the edge through the
-// target's policies.
-func EdgeIDField[V any](f *Filter, field string, col, _ int, _ *Type, o Ops[V]) {
+// keys of an edge's target, and its IsNil and NotNil. Each predicate is
+// the column's alone, as SQL and entgql have them: the type shows the
+// foreign key, so scoping its predicates to what the reader may see of the
+// target would hide nothing, and would add an EXISTS (ADR 0156).
+// has<Edge> and has<Edge>With test the edge through the target's policies.
+func EdgeIDField[V any](f *Filter, field string, col int, o Ops[V]) {
 	edgeIDs(f, field, col, o)
 }
 

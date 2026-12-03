@@ -510,7 +510,7 @@ func TestGoTypes(t *testing.T) {
 		// A nullable field's predicates test for NULL too.
 		` {Name: "at", Ops: gqlgraph.OpsNull | gqlgraph.OpLT, Col: eventColAt}, `,
 		` {Name: "ref", Ops: gqlgraph.OpNEQ, Col: eventColRef}, `,
-		` {Name: "ownerID", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality | gqlgraph.OpsNull, Col: eventColOwnerID, Edge: eventEdgeOwner, Target: untyped.TableOf[Owner]}, `,
+		` {Name: "ownerID", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpsEquality | gqlgraph.OpsNull, Col: eventColOwnerID}, `,
 		` {Name: "hasOwner", Kind: gqlgraph.WhereHas, Edge: eventEdgeOwner, Target: untyped.TableOf[Owner]}, `,
 		` {Name: "hasOwnerWith", Kind: gqlgraph.WhereHasWith, Edge: eventEdgeOwner, Target: untyped.TableOf[Owner]}, `,
 	} {
@@ -740,7 +740,7 @@ func TestGeneratedFilesCarryTheGuard(t *testing.T) {
 			t.Fatalf("%s: no files", label)
 		}
 		for name, src := range files {
-			if n := strings.Count(src, "const _ = veloxgql.GeneratedCodeIsVersion33\n"); n != 1 {
+			if n := strings.Count(src, "const _ = veloxgql.GeneratedCodeIsVersion34\n"); n != 1 {
 				t.Errorf("%s: %s has the guard %d times, want once", label, name, n)
 			}
 			if !strings.Contains(src, `"github.com/syssam/velox/contrib/graphql/veloxgql"`) {

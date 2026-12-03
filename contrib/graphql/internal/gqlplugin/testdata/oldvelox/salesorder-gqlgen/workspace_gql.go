@@ -9,7 +9,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // WorkspaceConnection is the GraphQL type WorkspaceConnection. Its fields run
 // their queries when gqlgen resolves them.

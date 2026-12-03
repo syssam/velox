@@ -17,6 +17,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- `gqlgraph.EdgeIDField(f, field, col, o)` no longer takes the edge and its
+  target, which it never read. velox-graphql no longer writes `Edge` and
+  `Target` in a `WhereEdgeID` entry of `WhereFields`.
+  `veloxgql.GeneratedCodeIsVersion34` replaces Version33.
 - `veloxtest.Create[E](t, ctx, db, setters...)` inserts a row for a test
   with every NOT NULL column no setter names filled with a value that passes
   its validators, and a new row for each required to-one relation. A hook's

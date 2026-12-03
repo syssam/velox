@@ -235,7 +235,7 @@ var childInType = func() *gqlgraph.Type {
 	c := gqlgraph.TableType[child]("Child")
 	c.WhereFields = []gqlgraph.WhereField{
 		{Name: "title", Ops: gqlgraph.OpEQ | gqlgraph.OpEqualFold | gqlgraph.OpContainsFold, Col: int(children.Title.I)},
-		{Name: "ownerID", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpEQ | gqlgraph.OpIn | gqlgraph.OpsNull, Col: int(children.OwnerID.I), Edge: int(children.Owner.I), Target: untyped.TableOf[owner]},
+		{Name: "ownerID", Kind: gqlgraph.WhereEdgeID, Ops: gqlgraph.OpEQ | gqlgraph.OpIn | gqlgraph.OpsNull, Col: int(children.OwnerID.I)},
 		{Name: "editorID", Ops: gqlgraph.OpsNull, Col: int(children.EditorID.I)},
 	}
 	return c
@@ -266,7 +266,7 @@ func (w *childIn) predicate(ctx context.Context) (velox.Predicate, error) {
 		return f.Pred()
 	}
 	gqlgraph.Field(f, "title", int(children.Title.I), gqlgraph.Ops[string]{EQ: w.Title, EqualFold: w.TitleEqualFold, ContainsFold: w.TitleContainsFold})
-	gqlgraph.EdgeIDField(f, "ownerID", int(children.OwnerID.I), int(children.Owner.I), gqlgraph.TableType[owner]("Owner"), gqlgraph.Ops[int64]{
+	gqlgraph.EdgeIDField(f, "ownerID", int(children.OwnerID.I), gqlgraph.Ops[int64]{
 		EQ: w.OwnerID, In: w.OwnerIDIn, IsNil: w.OwnerIDIsNil, NotNil: w.OwnerIDNotNil,
 	})
 	gqlgraph.Field(f, "editorID", int(children.EditorID.I), gqlgraph.Ops[int64]{IsNil: w.EditorIDIsNil, NotNil: w.EditorIDNotNil})

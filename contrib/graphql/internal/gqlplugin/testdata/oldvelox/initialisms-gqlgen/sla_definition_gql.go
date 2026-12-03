@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion33
+const _ = veloxgql.GeneratedCodeIsVersion34
 
 // Devices is the edge devices: a connection to the Device nodes it leads to.
 // Its queries batch with the same edge of every row on s's page.
