@@ -27,7 +27,7 @@ func (f *allowFlag) String() string { return "" }
 func (f *allowFlag) Set(s string) error {
 	as, err := migrate.ParseAllow(s)
 	if err != nil {
-		return errors.New(strings.TrimPrefix(err.Error(), "migrate: "))
+		return libError{err}
 	}
 	*f = append(*f, as...)
 	return nil
@@ -277,10 +277,10 @@ const foreignKeysUsage = "with a new directory: false writes no foreign key and 
 // and dirState's state of abs. On a failure it reports the exit code and
 // false; a stale directory is staleCode 3 with check, and -foreign-keys
 // that disagrees with an existing directory's velox.json is exit 2.
-func (c *migrateCmd) diffDir(dir, abs string, dialect velox.Dialect, fk *bool, check bool) (*migrate.Dir, int, int, bool) {
+func (c *migrateCmd) diffDir(dir, abs string, dialect velox.Dialect, fk *bool, check bool) (d *migrate.Dir, state dirKind, code int, ok bool) {
 	state, err := dirState(abs)
 	if err != nil {
-		return nil, 0, c.fail(1, err), false
+		return nil, noDir, c.fail(1, err), false
 	}
 	if state != migrationDir {
 		if dialect == 0 {
@@ -289,11 +289,11 @@ func (c *migrateCmd) diffDir(dir, abs string, dialect velox.Dialect, fk *bool, c
 				how = "is not a migration directory yet"
 			}
 			_, _ = fmt.Fprintf(c.stderr, "velox-gen: migrate diff: %s %s; name its dialect with -dialect to start it\n", filepath.Clean(*c.dir), how)
-			return nil, 0, 2, false
+			return nil, noDir, 2, false
 		}
-		d, err := migrate.NewDir(migrate.Config{Dialect: dialect, NoForeignKeys: fk != nil && !*fk})
+		d, err = migrate.NewDir(migrate.Config{Dialect: dialect, NoForeignKeys: fk != nil && !*fk})
 		if err != nil {
-			return nil, 0, c.fail(1, err), false
+			return nil, noDir, c.fail(1, err), false
 		}
 		return d, state, 0, true
 	}
@@ -301,17 +301,17 @@ func (c *migrateCmd) diffDir(dir, abs string, dialect velox.Dialect, fk *bool, c
 	if check {
 		staleCode = 3
 	}
-	d, code, ok := c.readDir(dir, staleCode)
+	d, code, ok = c.readDir(dir, staleCode)
 	if !ok {
-		return nil, 0, code, false
+		return nil, noDir, code, false
 	}
 	if dialect != 0 && dialect != d.Config.Dialect {
 		_, _ = fmt.Fprintf(c.stderr, "velox-gen: migrate diff: -dialect %s disagrees with %s, which says %s\n", dialect, c.path("velox.json"), d.Config.Dialect)
-		return nil, 0, 2, false
+		return nil, noDir, 2, false
 	}
 	if fk != nil && *fk == d.Config.NoForeignKeys {
 		_, _ = fmt.Fprintln(c.stderr, foreignKeysDisagree(*fk, c.path("velox.json")))
-		return nil, 0, 2, false
+		return nil, noDir, 2, false
 	}
 	return d, state, 0, true
 }
@@ -400,7 +400,7 @@ func (c *migrateCmd) replayed(fsys fs.FS, dialect velox.Dialect, dsn, who, fails
 		if ctx.Err() != nil {
 			return bc.fail(1, ctx.Err())
 		}
-		return bc.fail(1, fmt.Errorf("%s: applied to %s, %s", fails, where, strings.TrimPrefix(err.Error(), "migrate: ")))
+		return bc.fail(1, fmt.Errorf("%s: applied to %s, %w", fails, where, libError{err}))
 	}
 	return 0
 }

@@ -34,7 +34,7 @@ func runMigrateSQL(args []string, dir string, env []string, stdout, stderr io.Wr
 		return 2
 	}
 	fail := func(err error) int {
-		_, _ = fmt.Fprintf(stderr, "velox-gen: migrate sql: %s\n", strings.TrimPrefix(err.Error(), "migrate: "))
+		_, _ = fmt.Fprintf(stderr, "velox-gen: migrate sql: %s\n", libError{err})
 		return 1
 	}
 

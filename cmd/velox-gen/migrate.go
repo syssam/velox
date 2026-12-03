@@ -71,11 +71,11 @@ type migrateCmd struct {
 
 // newMigrateCmd is the subcommand name with its -dir flag.
 func newMigrateCmd(name string, stderr io.Writer) *migrateCmd {
-	fs := newFlagSet("migrate "+name, stderr)
+	flags := newFlagSet("migrate "+name, stderr)
 	return &migrateCmd{
 		name:   name,
-		fs:     fs,
-		dir:    fs.String("dir", defaultMigrations, "the migration directory"),
+		fs:     flags,
+		dir:    flags.String("dir", defaultMigrations, "the migration directory"),
 		stderr: stderr,
 	}
 }
@@ -83,9 +83,21 @@ func newMigrateCmd(name string, stderr io.Writer) *migrateCmd {
 // fail prints err as "velox-gen: migrate <name>: <text>", without the
 // library's "migrate: ", and returns code.
 func (c *migrateCmd) fail(code int, err error) int {
-	_, _ = fmt.Fprintf(c.stderr, "velox-gen: migrate %s: %s\n", c.name, strings.TrimPrefix(err.Error(), "migrate: "))
+	_, _ = fmt.Fprintf(c.stderr, "velox-gen: migrate %s: %s\n", c.name, libError{err})
 	return code
 }
+
+// libError is an error of package migrate, whose text starts with
+// "migrate: ", shown without it. Every error type of the package starts so:
+// *migrate.Error, *migrate.BlockedError, *migrate.SumError and the errors it
+// wraps with fmt.Errorf. An error of velox-gen's own keeps its text.
+type libError struct{ err error }
+
+// Error is the text of the error without "migrate: ".
+func (e libError) Error() string { return strings.TrimPrefix(e.err.Error(), "migrate: ") }
+
+// Unwrap is the error of package migrate.
+func (e libError) Unwrap() error { return e.err }
 
 // stopped is code, or, when a signal arrived while the command wrote, 130,
 // after it says so.
@@ -163,15 +175,18 @@ func (c *migrateCmd) inDir(err error) error {
 // migrationFile is a migration file's name in an error's text.
 var migrationFile = regexp.MustCompile(`\b[0-9]{4,}_[a-z0-9_]+\.sql\b`)
 
+// dirKind is the state of a -dir.
+type dirKind int
+
 // The states of a -dir.
 const (
-	noDir        = iota // nothing is there
-	otherDir            // a directory without the files velox.sum covers, such as one holding only .gitkeep: a new one
-	migrationDir        // a directory with velox.json, velox.sum, schema.json or a *.sql file
+	noDir        dirKind = iota // nothing is there
+	otherDir                    // a directory without the files velox.sum covers, such as one holding only .gitkeep: a new one
+	migrationDir                // a directory with velox.json, velox.sum, schema.json or a *.sql file
 )
 
 // dirState is the state of the directory at abs.
-func dirState(abs string) (int, error) {
+func dirState(abs string) (dirKind, error) {
 	ents, err := os.ReadDir(abs)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -305,7 +320,7 @@ func runMigrateLint(args []string, dir string, stderr io.Writer) int {
 			if me, ok := errors.AsType[*migrate.Error](e); ok {
 				lines = append(lines, c.path(me.Pos)+": "+me.Code+": "+me.Reason)
 			} else {
-				lines = append(lines, strings.TrimPrefix(e.Error(), "migrate: "))
+				lines = append(lines, libError{e}.Error())
 			}
 		}
 		for _, fd := range migrate.Blocked(findings, f.Directives.Allow) {

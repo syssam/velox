@@ -82,7 +82,7 @@ func (c *dbCmd) dialectOf() string { return cmp.Or(c.whose, "velox.json's dialec
 // library's "migrate: ", the DSN hidden and the directory's files joined to
 // -dir, and returns code.
 func (c *dbCmd) fail(code int, err error) int {
-	_, _ = fmt.Fprintf(c.stderr, "velox-gen: migrate %s: %s\n", c.name, c.text(strings.TrimPrefix(err.Error(), "migrate: ")))
+	_, _ = fmt.Fprintf(c.stderr, "velox-gen: migrate %s: %s\n", c.name, c.text(libError{err}.Error()))
 	return code
 }
 

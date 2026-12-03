@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -28,7 +29,7 @@ func (p *pluginFlag) String() string {
 func (p *pluginFlag) Set(raw string) error {
 	name, opts, hasOpts := strings.Cut(raw, ":")
 	if strings.TrimSpace(name) == "" {
-		return fmt.Errorf("a plugin needs a tool name")
+		return errors.New("a plugin needs a tool name")
 	}
 	spec := pluginSpec{name: name, raw: raw}
 	if hasOpts {
