@@ -444,11 +444,15 @@ var genericObjects = []struct {
 	// to 882202 and entityDescMixin from 927064 to 927682: the two methods'
 	// declarations in Order[E]'s method set. A NullOrder type for the field,
 	// and OrderTerm methods, would have added about 90 and 200 more.
-	{"entityDescUse", "", entityDescUseSrc, 818176}, // measured 817276
+	// edge.Via's relation fields (ADR 0194) and InsertQuery.GetOrCreate
+	// (ADR 0195), about 0.6 KB and 1.9 KB, took entityDescUse from 816036
+	// to 818500 bytes, entityDescHooks from 861680 to 864126 and
+	// entityDescMixin from 907164 to 909586.
+	{"entityDescUse", "", entityDescUseSrc, 819200}, // measured 818500
 	//
 	// ValidationError.Name and ColumnInfo.SchemaName (ADR 0144) took
 	// entityDescHooks to 881170 bytes, in the engine types it reaches.
-	{"entityDescHooks", "", entityDescHooksBound, 864256}, // measured 863618; 904056 while On and Before were inlined
+	{"entityDescHooks", "", entityDescHooksBound, 865280}, // measured 864126; 904056 while On and Before were inlined
 	// entityDescMixin is entityDescHooks with the Policy and hooks a mixin's,
 	// which a schema S lists. S, M and the schema and mixin types they name
 	// compile into this package: 45232 bytes more than an entity's own
@@ -456,7 +460,7 @@ var genericObjects = []struct {
 	// velox-gen's S and M live in the schema package, so gen does not pay
 	// it: at N=100 with a Policy each, gen's archive took 23896614 bytes,
 	// down from 24455668, and the schema's 5008904, up from 4959122.
-	{"entityDescMixin", "", entityDescMixinSrc, 909824}, // measured 909002; 949538 while On and Before were inlined
+	{"entityDescMixin", "", entityDescMixinSrc, 910336}, // measured 909586; 949538 while On and Before were inlined
 }
 
 // policyGrowthMax bounds the bytes a Policy and three hooks add to an entity's
