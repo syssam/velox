@@ -11,10 +11,10 @@ import (
 	"github.com/syssam/velox"
 )
 
-// nilErr is a pointer error whose nil value is passed over.
-type nilErr struct{}
+// nilPtrError is a pointer error whose nil value is passed over.
+type nilPtrError struct{}
 
-func (*nilErr) Error() string { return "nil" }
+func (*nilPtrError) Error() string { return "nil" }
 
 // TestInternalLeaves: the walk collects the internal leaves through wraps
 // and joins, stops at a coded error and at velox's shown errors, and passes
@@ -22,7 +22,7 @@ func (*nilErr) Error() string { return "nil" }
 func TestInternalLeaves(t *testing.T) {
 	all := func(error) bool { return true }
 	coded := &Error{Code: "BAD_USER_INPUT", Msg: "m", Err: io.EOF}
-	var np *nilErr
+	var np *nilPtrError
 	err := errors.Join(
 		fmt.Errorf("wrap: %w", io.EOF),
 		coded,
