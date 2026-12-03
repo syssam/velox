@@ -392,6 +392,10 @@ check from the script.
 (with the database variables set) measures the read path on every database;
 `docs/decisions/0018-pgx-stdlib-scan-wrapper.md` has its before and after.
 
+`go test -run '^$' -bench BenchmarkInsert -count 10 ./internal/apitest`
+measures one Insert on SQLite, without and with hooks; ADR 0193 has its
+before and after.
+
 `go test -run '^$' -bench BenchmarkCreateSQLite -benchtime 5x ./migrate` and
 `go test -run '^$' -bench BenchmarkOpenSQLite -benchtime 20x ./veloxtest`
 measure `migrate.Create` and `veloxtest.Open` on SQLite at bench/scale's 500

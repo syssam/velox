@@ -523,10 +523,14 @@ func (mu *MutationState) fill(call string, i int, v any) error {
 	if err != nil {
 		return mu.fail(fmt.Errorf("%s, %v): %w", call, v, err))
 	}
+	provisional := isProvisional(mu, i)
 	for _, p := range mu.Rows {
-		if zeroColumn(c, p) {
+		if provisional || zeroColumn(c, p) {
 			storeValue(c, p, cv)
 		}
+	}
+	if provisional {
+		unprovision(mu, i)
 	}
 	return nil
 }

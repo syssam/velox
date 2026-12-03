@@ -551,6 +551,25 @@ For a production directory without foreign keys, pass
 `s.WithoutForeignKeys()` to `migrate.Create`, so the test's tables match
 it. `veloxtest.WithOptions(...)` passes `velox.Option`s to the DB.
 
+**Rows for a test.** `veloxtest.Create[E](t, ctx, db, setters...)`
+inserts a new E and returns it, as a test factory does: each NOT NULL
+column that no setter names and that has no default gets a generated
+value that passes its validators, and each required to-one relation gets
+a new row of its target, made the same way
+([ADR 0193](decisions/0193-test-factory.md)):
+
+```go
+post := veloxtest.Create[veloxgen.Post](t, ctx, db) // and a new User, its required author
+mine := veloxtest.Create(t, ctx, db, P.AuthorID.Set(me.ID), P.Title.Set("Hi"))
+```
+
+Text and integers take a number unique in the test binary, so a unique
+index holds; an enum takes its first value. The insert is `db.Insert`'s,
+with its hooks and policies: a scope's `Fill` replaces a generated value,
+so a row is made in the context's organization. A setter's value is
+kept, `Set(0)` included. A function that returns setters is a reusable
+definition, and a loop makes many rows.
+
 **Using Atlas instead?** `go tool velox-gen migrate sql -dialect postgres
 ./veloxschema` prints the schema's `CREATE` statements for Atlas's
 `external_schema`. A directory is managed by one tool or the other, never

@@ -26,23 +26,29 @@ func dbOf(x StmtDB) *DB {
 // any, a *DB that Mutation.DB converts: EntityInfo reaches mutation, and a *DB field
 // made every Descriptor entity's package 14 KiB larger (compilecost_test.go).
 type MutationState struct {
-	DB       any              // the *DB the write runs on; set only when in has hooks
-	In       *EntityInfo      // the write's entity; set only when it has hooks
-	Op       Op               // set before the hooks run: Mutation.Op reads it, since an insert has no st
-	St       *Statement       // the update or delete; nil for an insert
-	Rows     []unsafe.Pointer // an insert's rows
-	Edges    []*EdgeSet       // the write's edge setters, for Mutation.Edges
-	Given    []int            // an insert's columns a hook's Set named: written as set (ADR 0136)
-	Affected int64            // the rows the write affected, for Mutation.Affected
-	Where    []Predicate      // st.Where when next was called, for Mutation.Conds
-	Own      bool             // the hook called SetAffected: it made the write itself
-	ownSet   bool             // st.Set is the mutation's own array, cloned once
-	Err      error            // a misuse recorded by Value, Set, Fill, Where or SetAffected
-	Core     error            // the error next returned, to pass through unwrapped
-	Called   bool             // next has been called
-	Dry      bool             // under SQL(ctx): the core renders and does not send
-	SQL      string
-	Args     []any // what the core rendered under SQL(ctx)
+	DB    any              // the *DB the write runs on; set only when in has hooks
+	In    *EntityInfo      // the write's entity; set only when it has hooks
+	Op    Op               // set before the hooks run: Mutation.Op reads it, since an insert has no st
+	St    *Statement       // the update or delete; nil for an insert
+	Rows  []unsafe.Pointer // an insert's rows
+	Edges []*EdgeSet       // the write's edge setters, for Mutation.Edges
+	Given []int            // an insert's columns a hook's Set named: written as set (ADR 0136)
+	// provisional are the columns of an insert the test factory filled
+	// before the hooks, whose value a hook's Fill replaces; nil outside a
+	// factory. A pointer to a slice of no new type: a slice made
+	// MutationState 256 bytes, a size class up, and a named type with
+	// methods added its export data to every entity's package.
+	provisional *[]int
+	Affected    int64       // the rows the write affected, for Mutation.Affected
+	Where       []Predicate // st.Where when next was called, for Mutation.Conds
+	Own         bool        // the hook called SetAffected: it made the write itself
+	ownSet      bool        // st.Set is the mutation's own array, cloned once
+	Err         error       // a misuse recorded by Value, Set, Fill, Where or SetAffected
+	Core        error       // the error next returned, to pass through unwrapped
+	Called      bool        // next has been called
+	Dry         bool        // under SQL(ctx): the core renders and does not send
+	SQL         string
+	Args        []any // what the core rendered under SQL(ctx)
 }
 
 // MutateFn is the non-generic form of a mutation hook's next step.

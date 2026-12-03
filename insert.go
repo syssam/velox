@@ -401,7 +401,7 @@ func (q InsertQuery[E]) Exec[_ Lazy[E]](ctx context.Context) error {
 		return nil
 	}
 	q.fillDefaults()
-	if q.set.Empty() && !q.db.e.HasHooks(q.meta.Info) {
+	if q.set.Empty() && !q.db.e.HasHooks(q.meta.Info) && !engine.IsFactory(ctx) {
 		var mu engine.MutationState
 		err = q.send(ctx, &q.db.e, &mu)
 	} else {

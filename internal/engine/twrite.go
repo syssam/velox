@@ -206,11 +206,26 @@ func (q TableInsert) exec(ctx context.Context) error {
 		return nil
 	}
 	q.fillDefaults()
+	if IsFactory(ctx) {
+		return q.factoryExec(ctx)
+	}
 	if q.e.HasHooks(q.t.info) {
 		return Mutate(ctx, q.e, q.t.info, q.mutation(false), q.send)
 	}
 	var mu MutationState
 	return q.send(ctx, &mu)
+}
+
+// factoryExec is exec's work under a FactoryContext: the factory's two
+// steps around the hooks, as Insert takes them.
+func (q TableInsert) factoryExec(ctx context.Context) error {
+	mu := q.mutation(false)
+	if err := factoryPrefill(q.e, q.t.info, mu.Rows, q.many.explicit, mu); err != nil {
+		return err
+	}
+	f := factorySend(q.t.info, mu.Rows, func(mu *MutationState) []int { return GivenColumns(q.many.explicit, mu) },
+		func(ctx context.Context, _ *DB, mu *MutationState) error { return q.send(ctx, mu) })
+	return Mutate(ctx, q.e, q.t.info, mu, func(ctx context.Context, mu *MutationState) error { return f(ctx, q.e, mu) })
 }
 
 // SQL is InsertQuery.SQL.

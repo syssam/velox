@@ -17,6 +17,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- `veloxtest.Create[E](t, ctx, db, setters...)` inserts a row for a test
+  with every NOT NULL column no setter names filled with a value that passes
+  its validators, and a new row for each required to-one relation. A hook's
+  `Fill`, such as a scope's, replaces a generated value (ADR 0193).
 - velox-graphql no longer writes `func (*E) NarrowIn`: `Narrow` reads a field
   that returns an interface or a union, such as a federation subgraph's
   `_entities`, when graphql-go says the type is one of its possible types.
