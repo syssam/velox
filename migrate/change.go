@@ -19,14 +19,60 @@ type Change interface {
 	isChange()
 }
 
-// A Kind names a change in text and in file names: "create-table",
-// "drop-table", "rename-table", "add-column", "drop-column", "rename-column",
-// "alter-column", "rename-sequence", "add-index", "drop-index",
-// "rename-index", "add-foreign-key", "drop-foreign-key", "add-check",
-// "drop-check", "rename-constraint", "set-table-comment",
-// "set-table-collation", "create-enum", "rename-enum", "alter-enum" and
-// "drop-enum". Drift alone gives "alter-primary-key", which no plan holds.
+// A Kind names a change in text and in file names. Its values are the Kind
+// constants.
 type Kind string
+
+// The Kinds of a Change.
+const (
+	// KindCreateTable is "create-table".
+	KindCreateTable Kind = "create-table"
+	// KindDropTable is "drop-table".
+	KindDropTable Kind = "drop-table"
+	// KindRenameTable is "rename-table".
+	KindRenameTable Kind = "rename-table"
+	// KindAddColumn is "add-column".
+	KindAddColumn Kind = "add-column"
+	// KindDropColumn is "drop-column".
+	KindDropColumn Kind = "drop-column"
+	// KindRenameColumn is "rename-column".
+	KindRenameColumn Kind = "rename-column"
+	// KindAlterColumn is "alter-column".
+	KindAlterColumn Kind = "alter-column"
+	// KindRenameSequence is "rename-sequence".
+	KindRenameSequence Kind = "rename-sequence"
+	// KindAddIndex is "add-index".
+	KindAddIndex Kind = "add-index"
+	// KindDropIndex is "drop-index".
+	KindDropIndex Kind = "drop-index"
+	// KindRenameIndex is "rename-index".
+	KindRenameIndex Kind = "rename-index"
+	// KindAddForeignKey is "add-foreign-key".
+	KindAddForeignKey Kind = "add-foreign-key"
+	// KindDropForeignKey is "drop-foreign-key".
+	KindDropForeignKey Kind = "drop-foreign-key"
+	// KindAddCheck is "add-check".
+	KindAddCheck Kind = "add-check"
+	// KindDropCheck is "drop-check".
+	KindDropCheck Kind = "drop-check"
+	// KindRenameConstraint is "rename-constraint".
+	KindRenameConstraint Kind = "rename-constraint"
+	// KindSetTableComment is "set-table-comment".
+	KindSetTableComment Kind = "set-table-comment"
+	// KindSetTableCollation is "set-table-collation".
+	KindSetTableCollation Kind = "set-table-collation"
+	// KindCreateEnum is "create-enum".
+	KindCreateEnum Kind = "create-enum"
+	// KindDropEnum is "drop-enum".
+	KindDropEnum Kind = "drop-enum"
+	// KindRenameEnum is "rename-enum".
+	KindRenameEnum Kind = "rename-enum"
+	// KindAlterEnum is "alter-enum".
+	KindAlterEnum Kind = "alter-enum"
+	// KindAlterPrimaryKey is "alter-primary-key". Drift alone gives it; no
+	// plan holds it.
+	KindAlterPrimaryKey Kind = "alter-primary-key"
+)
 
 // A columnMask is the set of what an alterColumn changes.
 type columnMask uint8
@@ -192,74 +238,74 @@ type DiffOptions struct {
 
 func (e *Enum) ref() TableRef { return TableRef{Schema: e.Schema, Name: e.Name} }
 
-// Kind is "create-table".
-func (createTable) Kind() Kind { return "create-table" }
+// Kind is KindCreateTable.
+func (createTable) Kind() Kind { return KindCreateTable }
 
-// Kind is "drop-table".
-func (dropTable) Kind() Kind { return "drop-table" }
+// Kind is KindDropTable.
+func (dropTable) Kind() Kind { return KindDropTable }
 
-// Kind is "rename-table".
-func (renameTable) Kind() Kind { return "rename-table" }
+// Kind is KindRenameTable.
+func (renameTable) Kind() Kind { return KindRenameTable }
 
-// Kind is "add-column".
-func (addColumn) Kind() Kind { return "add-column" }
+// Kind is KindAddColumn.
+func (addColumn) Kind() Kind { return KindAddColumn }
 
-// Kind is "drop-column".
-func (dropColumn) Kind() Kind { return "drop-column" }
+// Kind is KindDropColumn.
+func (dropColumn) Kind() Kind { return KindDropColumn }
 
-// Kind is "rename-column".
-func (renameColumn) Kind() Kind { return "rename-column" }
+// Kind is KindRenameColumn.
+func (renameColumn) Kind() Kind { return KindRenameColumn }
 
-// Kind is "alter-column".
-func (alterColumn) Kind() Kind { return "alter-column" }
+// Kind is KindAlterColumn.
+func (alterColumn) Kind() Kind { return KindAlterColumn }
 
-// Kind is "rename-sequence".
-func (renameSequence) Kind() Kind { return "rename-sequence" }
+// Kind is KindRenameSequence.
+func (renameSequence) Kind() Kind { return KindRenameSequence }
 
-// Kind is "add-index".
-func (addIndex) Kind() Kind { return "add-index" }
+// Kind is KindAddIndex.
+func (addIndex) Kind() Kind { return KindAddIndex }
 
-// Kind is "drop-index".
-func (dropIndex) Kind() Kind { return "drop-index" }
+// Kind is KindDropIndex.
+func (dropIndex) Kind() Kind { return KindDropIndex }
 
-// Kind is "rename-index".
-func (renameIndex) Kind() Kind { return "rename-index" }
+// Kind is KindRenameIndex.
+func (renameIndex) Kind() Kind { return KindRenameIndex }
 
-// Kind is "add-foreign-key".
-func (addForeignKey) Kind() Kind { return "add-foreign-key" }
+// Kind is KindAddForeignKey.
+func (addForeignKey) Kind() Kind { return KindAddForeignKey }
 
-// Kind is "drop-foreign-key".
-func (dropForeignKey) Kind() Kind { return "drop-foreign-key" }
+// Kind is KindDropForeignKey.
+func (dropForeignKey) Kind() Kind { return KindDropForeignKey }
 
-// Kind is "add-check".
-func (addCheck) Kind() Kind { return "add-check" }
+// Kind is KindAddCheck.
+func (addCheck) Kind() Kind { return KindAddCheck }
 
-// Kind is "drop-check".
-func (dropCheck) Kind() Kind { return "drop-check" }
+// Kind is KindDropCheck.
+func (dropCheck) Kind() Kind { return KindDropCheck }
 
-// Kind is "rename-constraint".
-func (renameConstraint) Kind() Kind { return "rename-constraint" }
+// Kind is KindRenameConstraint.
+func (renameConstraint) Kind() Kind { return KindRenameConstraint }
 
-// Kind is "set-table-comment".
-func (setTableComment) Kind() Kind { return "set-table-comment" }
+// Kind is KindSetTableComment.
+func (setTableComment) Kind() Kind { return KindSetTableComment }
 
-// Kind is "set-table-collation".
-func (setTableCollation) Kind() Kind { return "set-table-collation" }
+// Kind is KindSetTableCollation.
+func (setTableCollation) Kind() Kind { return KindSetTableCollation }
 
-// Kind is "create-enum".
-func (createEnum) Kind() Kind { return "create-enum" }
+// Kind is KindCreateEnum.
+func (createEnum) Kind() Kind { return KindCreateEnum }
 
-// Kind is "drop-enum".
-func (dropEnum) Kind() Kind { return "drop-enum" }
+// Kind is KindDropEnum.
+func (dropEnum) Kind() Kind { return KindDropEnum }
 
-// Kind is "rename-enum".
-func (renameEnum) Kind() Kind { return "rename-enum" }
+// Kind is KindRenameEnum.
+func (renameEnum) Kind() Kind { return KindRenameEnum }
 
-// Kind is "alter-enum".
-func (alterEnum) Kind() Kind { return "alter-enum" }
+// Kind is KindAlterEnum.
+func (alterEnum) Kind() Kind { return KindAlterEnum }
 
-// Kind is "alter-primary-key".
-func (alterPrimaryKey) Kind() Kind { return "alter-primary-key" }
+// Kind is KindAlterPrimaryKey.
+func (alterPrimaryKey) Kind() Kind { return KindAlterPrimaryKey }
 
 // Target is the table it creates.
 func (c createTable) Target() TableRef { return c.Table.Ref() }

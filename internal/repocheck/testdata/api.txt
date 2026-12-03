@@ -1375,6 +1375,29 @@ type Set struct { Column string Value any }
 
 package migrate
 const Destructive
+const KindAddCheck Kind
+const KindAddColumn Kind
+const KindAddForeignKey Kind
+const KindAddIndex Kind
+const KindAlterColumn Kind
+const KindAlterEnum Kind
+const KindAlterPrimaryKey Kind
+const KindCreateEnum Kind
+const KindCreateTable Kind
+const KindDropCheck Kind
+const KindDropColumn Kind
+const KindDropEnum Kind
+const KindDropForeignKey Kind
+const KindDropIndex Kind
+const KindDropTable Kind
+const KindRenameColumn Kind
+const KindRenameConstraint Kind
+const KindRenameEnum Kind
+const KindRenameIndex Kind
+const KindRenameSequence Kind
+const KindRenameTable Kind
+const KindSetTableCollation Kind
+const KindSetTableComment Kind
 const ResolveAdopted
 const ResolveApplied Resolution
 const ResolveForgotten
