@@ -50,20 +50,20 @@ func fnv32a(s string) uint32 {
 
 func TestCap(t *testing.T) {
 	for _, n := range []int{62, 63} {
-		if s := strings.Repeat("a", n); Cap(s) != s {
-			t.Errorf("Cap of %d bytes changed it: %q", n, Cap(s))
+		if s := strings.Repeat("a", n); capName(s) != s {
+			t.Errorf("capName of %d bytes changed it: %q", n, capName(s))
 		}
 	}
 	a64 := strings.Repeat("a", 64)
 	want := strings.Repeat("a", 54) + "_" + fmt.Sprintf("%08x", fnv32a(a64))
-	if got := Cap(a64); got != want || len(got) != MaxName {
-		t.Errorf("Cap(a64) = %q (%d bytes), want %q", got, len(got), want)
+	if got := capName(a64); got != want || len(got) != MaxName {
+		t.Errorf("capName(a64) = %q (%d bytes), want %q", got, len(got), want)
 	}
 	// The cut falls back before a rune that would cross byte 54.
 	s := strings.Repeat("a", 53) + "é" + strings.Repeat("b", 20)
-	got := Cap(s)
+	got := capName(s)
 	if want := strings.Repeat("a", 53) + "_" + fmt.Sprintf("%08x", fnv32a(s)); got != want || len(got) != 62 || !utf8.ValidString(got) {
-		t.Errorf("Cap = %q (%d bytes), want %q", got, len(got), want)
+		t.Errorf("capName = %q (%d bytes), want %q", got, len(got), want)
 	}
 }
 
@@ -78,8 +78,8 @@ func TestCapHelpers(t *testing.T) {
 		{NotNull(base, "c"), base + "_c_not_null"},
 		{Rebuild(base), "velox_new_" + base},
 	} {
-		if len(c.got) > MaxName || c.got == base || c.got == Cap(base) || c.got != Cap(c.whole) {
-			t.Errorf("got %q, want Cap(%q)", c.got, c.whole)
+		if len(c.got) > MaxName || c.got == base || c.got == capName(base) || c.got != capName(c.whole) {
+			t.Errorf("got %q, want capName(%q)", c.got, c.whole)
 		}
 	}
 	for got, want := range map[string]string{
