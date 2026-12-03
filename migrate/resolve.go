@@ -14,7 +14,9 @@ import (
 	"github.com/syssam/velox"
 )
 
-// A Resolution is how a human ended a dirty version.
+// A Resolution is what a human tells Resolve to do with a version of the
+// history: end a dirty one, or mend a clean one the directory has moved away
+// from.
 type Resolution uint8
 
 // The ways Resolve ends a dirty version or mends the history.

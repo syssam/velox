@@ -439,7 +439,10 @@ func (d *Dir) PathOf(version uint64, name string) string {
 // <version>_<name>_online.sql by the script's kind; schema.json, which is
 // to, with the constraints of the snapshot's indexes that it keeps;
 // velox.json, when the directory is new; and velox.sum over all the
-// directory's files. An empty name is the one defaultName makes. Each SQL
+// directory's files. An empty name is made from the first change that is not
+// about an enum type (the first change when all are): its verb, its table
+// and, for a column change, its column, as create_users or add_users_email,
+// lower-cased, with every other byte an underscore, cut to 40 bytes. Each SQL
 // file starts with a header line saying velox-gen migrate diff wrote it, or
 // migrate baseline when the name is "baseline" and the directory has no file
 // yet; then the script as Render wrote it, but an enum script without a lock

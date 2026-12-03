@@ -21,7 +21,7 @@ type File struct {
 	Version    uint64
 	Name       string // "add_users_email"
 	Path       string // "0002_add_users_email.sql"
-	Sum        string // "h1:…", as the history holds it: see historySum
+	Sum        string // "h1:…", as the history holds it: the file without its allow and drops lines
 	Directives Directives
 	Statements []string
 	Units      []int // the index of each unit's first statement
