@@ -156,6 +156,24 @@ func (*vaNestedVia) VeloxMeta() *velox.Meta[vaNestedVia] {
 	return vaNestedViaMeta.Load(vaDescriptor(s, true, func(x *vaNestedVia) *vaOwner { return &x.vaOwner }))
 }
 
+type vaNestedClean struct{ vaOwner }
+
+var vaNestedCleanMeta velox.MetaOnce[vaNestedClean]
+
+func (*vaNestedClean) VeloxMeta() *velox.Meta[vaNestedClean] {
+	s := vaSchema{[]*edge.ViaBuilder{edge.Via("published", "posts").Where(velox.HasEdgeWith("kin", velox.FieldEQ("status", "published")))}}
+	return vaNestedCleanMeta.Load(vaDescriptor(s, true, func(x *vaNestedClean) *vaOwner { return &x.vaOwner }))
+}
+
+type vaNoSuchEdge struct{ vaOwner }
+
+var vaNoSuchEdgeMeta velox.MetaOnce[vaNoSuchEdge]
+
+func (*vaNoSuchEdge) VeloxMeta() *velox.Meta[vaNoSuchEdge] {
+	s := vaSchema{[]*edge.ViaBuilder{edge.Via("published", "posts").Where(velox.HasEdge("cousins"))}}
+	return vaNoSuchEdgeMeta.Load(vaDescriptor(s, true, func(x *vaNoSuchEdge) *vaOwner { return &x.vaOwner }))
+}
+
 // vaHasSQL is the SQL of a read of the E that have a published post.
 func vaHasSQL[E any, PE velox.Entity[E]](t *testing.T) (string, error) {
 	t.Helper()
@@ -175,6 +193,17 @@ func TestViaBindsWhere(t *testing.T) {
 	}
 }
 
+// A Via's condition through a declared edge with no Via in it applies.
+func TestViaBindsNestedWhere(t *testing.T) {
+	text, err := vaHasSQL[vaNestedClean](t)
+	if err != nil {
+		t.Fatalf("Has() of a Via with HasEdgeWith(kin) = %v, want SQL", err)
+	}
+	if !strings.Contains(text, `"va_posts"`) || strings.Count(text, "EXISTS") < 2 {
+		t.Errorf("Has() of a Via with HasEdgeWith(kin) = %s, want a nested EXISTS on va_posts", text)
+	}
+}
+
 // A Via whose conditions velox cannot find, or does not expect, or that
 // name a column the target lacks or a Via, fails its first use.
 func TestViaBindRefusals(t *testing.T) {
@@ -188,6 +217,7 @@ func TestViaBindRefusals(t *testing.T) {
 		{"a Where velox-gen did not mark", vaHasSQL[vaUnfiltered], `published: the schema's Via has Where conditions the generated code does not know of`},
 		{"no such column", vaHasSQL[vaBadColumn], `condition 0 of its Where, on apitest.vaPost`},
 		{"a Via named", vaHasSQL[vaNamesVia], `condition 0 of its Where: it names the Via edge apitest.vaPost.siblings; a Via's conditions name declared edges only`},
+		{"no such edge", vaHasSQL[vaNoSuchEdge], `condition 0 of its Where, on apitest.vaPost`},
 		{"a Via named through a declared edge", vaHasSQL[vaNestedVia], `condition 0 of its Where: it names the Via edge apitest.vaPost.siblings; a Via's conditions name declared edges only`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

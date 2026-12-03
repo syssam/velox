@@ -43,12 +43,16 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	for _, a := range s.Set {
 		SetElem(fieldAddr(in, p, a.Column), a.Value)
 	}
-	if found, err := lookup(ctx, tx, in, p, cf, false); err != nil || found {
+	ps, err := keyConds(InfoTable(in), in, p, cf)
+	if err != nil {
+		return false, err
+	}
+	if found, err := lookup(ctx, tx, in, p, ps, false); err != nil || found {
 		return false, err
 	}
 	var sent bool
 	var n int64
-	err := Insert(ctx, tx, in, s, []unsafe.Pointer{p}, GetOrCreateConflict(tx, cf), false, func(ctx context.Context, db *DB, mu *MutationState) error {
+	err = Insert(ctx, tx, in, s, []unsafe.Pointer{p}, GetOrCreateConflict(tx, cf), false, func(ctx context.Context, db *DB, mu *MutationState) error {
 		sent = true
 		err := send(ctx, db, mu)
 		n = mu.Affected
@@ -74,14 +78,18 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	// predate the row another transaction committed; a locking read reads
 	// the latest version.
 	lock := tx.D == MySQL && tx.InTx
-	found, err := lookup(ctx, tx, in, p, cf, lock)
+	// By x's values as the hooks left them.
+	if ps, err = keyConds(InfoTable(in), in, p, cf); err != nil {
+		return false, err
+	}
+	found, err := lookup(ctx, tx, in, p, ps, lock)
 	if err != nil || found {
 		return false, err
 	}
 	if dup != nil {
 		// MySQL's duplicate may be another unique key's: the row of cf's
 		// columns, hidden or not, tells them apart.
-		if ok, err := exists(ctx, tx, in, p, cf, lock); err != nil || !ok {
+		if ok, err := exists(ctx, tx, in, ps, lock); err != nil || !ok {
 			return false, cmpErr(err, dup)
 		}
 	}
@@ -166,17 +174,12 @@ func keyConds(t Table, in *EntityInfo, p unsafe.Pointer, cf *ConflictClause) ([]
 	return append(ps, cf.TargetWhere...), nil
 }
 
-// lookup reads into the row of in at p the row whose cf.Columns hold p's
-// values, as a query on db reads it: under the Read policy, the
+// lookup reads into the row of in at p the row that meets ps, keyConds's
+// conditions, as a query on db reads it: under the Read policy, the
 // interceptors and the filters, which may hide it. lock makes it a locking
 // read (ForShare). It reports whether it found the row.
-func lookup(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, cf *ConflictClause, lock bool) (bool, error) {
-	t := InfoTable(in)
-	ps, err := keyConds(t, in, p, cf)
-	if err != nil {
-		return false, err
-	}
-	q := QueryTable(db, t).Where(ps...)
+func lookup(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, ps []Predicate, lock bool) (bool, error) {
+	q := QueryTable(db, InfoTable(in)).Where(ps...)
 	if lock {
 		q = q.ForShare()
 	}
@@ -191,21 +194,16 @@ func lookup(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, cf *C
 	return true, nil
 }
 
-// exists reports whether a row of in holds p's values in cf.Columns, which
-// no policy, interceptor or filter hides: what tells MySQL's duplicate on
-// those columns from one on another unique key.
-func exists(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, cf *ConflictClause, lock bool) (bool, error) {
-	t := InfoTable(in)
-	ps, err := keyConds(t, in, p, cf)
-	if err != nil {
-		return false, err
-	}
-	q := QueryTable(db.WithoutPolicy("velox: GetOrCreate tells a hidden row from another key's duplicate"), t).Where(ps...).columns(in.PrimaryKey...)
+// exists reports whether a row of in meets ps, keyConds's conditions, with
+// no policy, interceptor or filter to hide it: what tells MySQL's duplicate
+// on those columns from one on another unique key.
+func exists(ctx context.Context, db *DB, in *EntityInfo, ps []Predicate, lock bool) (bool, error) {
+	q := QueryTable(db.WithoutPolicy("velox: GetOrCreate tells a hidden row from another key's duplicate"), InfoTable(in)).Where(ps...).columns(in.PrimaryKey...)
 	q.st.unscoped = true
 	if lock {
 		q = q.ForShare()
 	}
-	_, err = q.one(ctx)
+	_, err := q.one(ctx)
 	if errors.Is(err, ErrNotFound) {
 		return false, nil
 	}

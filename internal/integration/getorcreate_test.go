@@ -366,6 +366,10 @@ func TestGetOrCreateUntyped(t *testing.T) {
 		if _, err := untyped.Insert(tg.db, tbl, &y).GetOrCreate(ctx); err == nil || !strings.Contains(err.Error(), "needs OnConflict") {
 			t.Errorf("no OnConflict: %v", err)
 		}
+		// A column the table does not have fails the insert's own check.
+		if created, err := untyped.Insert(tg.db, tbl, &y).OnConflict(99).GetOrCreate(ctx); err == nil || created {
+			t.Errorf("GetOrCreate() with OnConflict(99) = %v, %v, want false and an error", created, err)
+		}
 	})
 }
 

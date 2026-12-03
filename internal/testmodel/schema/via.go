@@ -2,6 +2,7 @@ package schema
 
 import (
 	"context"
+	"errors"
 
 	"github.com/syssam/velox"
 	"github.com/syssam/velox/internal/testmodel/actor"
@@ -65,10 +66,18 @@ func (Environment) Edges() []schema.Edge {
 	}
 }
 
-// Policy hides secret Environments from the "viewer" user.
+// ErrBrokenRead is what Environment's Read policy fails with for the
+// "broken" user, whose reads through an Environment fail.
+var ErrBrokenRead = errors.New("testmodel: no read of environments for the broken user")
+
+// Policy hides secret Environments from the "viewer" user, and fails for
+// the "broken" user.
 func (Environment) Policy() velox.Policy {
 	return velox.Policy{Read: func(ctx context.Context, _ *velox.DB) (velox.Predicate, error) {
-		if actor.UserFromContext(ctx) == "viewer" {
+		switch actor.UserFromContext(ctx) {
+		case "broken":
+			return velox.Predicate{}, ErrBrokenRead
+		case "viewer":
 			return velox.FieldEQ("secret", false), nil
 		}
 		return velox.Allow(), nil

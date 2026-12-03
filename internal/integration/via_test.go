@@ -2,12 +2,14 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/syssam/velox"
 	tm "github.com/syssam/velox/internal/testmodel"
+	"github.com/syssam/velox/internal/testmodel/schema"
 )
 
 // viaSetup creates the fixture of edge.Via: projects 1 and 2; environments
@@ -400,6 +402,30 @@ func TestViaSameEntity(t *testing.T) {
 			if err != nil || (len(cs) == 1) != (k.c == ctx) {
 				t.Errorf("project 1's QueryChildEnvironments = %v, %v", cs, err)
 			}
+		}
+	})
+}
+
+// TestViaMiddlePolicyFails: a Read policy of the middle entity that fails
+// fails every read through the Via, Has, CountEach and LoadEach, with its
+// error, though the target's policy allows the read.
+func TestViaMiddlePolicyFails(t *testing.T) {
+	each(t, func(t *testing.T, tg target) {
+		viaSetup(t, tg)
+		broken := tm.WithUser(context.Background(), "broken")
+		db := tg.on(broken)
+		_, err := db.Query[tm.Project]().Where(tm.Projects.Deployments.Has()).Limit(10).All(broken)
+		if !errors.Is(err, schema.ErrBrokenRead) {
+			t.Errorf("Has() through a failing middle policy = %v, want %v", err, schema.ErrBrokenRead)
+		}
+		owners := []*tm.Project{{ID: 1}, {ID: 2}}
+		_, err = velox.CountEach(broken, db.Query[tm.Deployment](), tm.Projects.Deployments, owners)
+		if !errors.Is(err, schema.ErrBrokenRead) {
+			t.Errorf("CountEach() through a failing middle policy = %v, want %v", err, schema.ErrBrokenRead)
+		}
+		_, err = velox.LoadEach(broken, db.Query[tm.Deployment]().OrderBy(tm.Deployments.ID.Asc()), tm.Projects.Deployments, owners)
+		if !errors.Is(err, schema.ErrBrokenRead) {
+			t.Errorf("LoadEach() through a failing middle policy = %v, want %v", err, schema.ErrBrokenRead)
 		}
 	})
 }
