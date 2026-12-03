@@ -751,10 +751,10 @@ func (w *edgeWrite) relink(ctx context.Context, db *DB, ks []any, v any) error {
 	return w.fail(bad, ErrNotFound)
 }
 
-// errEdgeKeyless is the error of an edge setter on an InsertAll whose keys
-// the database assigns, which it does not read back.
+// errEdgeKeyless is the error of an edge setter on an InsertAll with a key
+// left at zero for the database to assign.
 func errEdgeKeyless(in *EntityInfo) error {
-	return fmt.Errorf("velox: %s: an InsertAll with edge setters needs every entity's key set: it reads no generated key back", in.Name)
+	return fmt.Errorf("velox: %s: an InsertAll with edge setters needs every entity's key set", in.Name)
 }
 
 // CheckEdgeInsert refuses edge setters on an insert velox cannot write them

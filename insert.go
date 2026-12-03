@@ -321,8 +321,10 @@ func (q InsertQuery[E]) DoNothing[_ Lazy[E]]() InsertQuery[E] {
 //     transaction, and stores it in each entity's key field.
 //
 // Add, Remove and Clear fail an upsert, whose row may be one it did not
-// insert, and an InsertAll whose keys the database assigns, as it reads
-// none back. An
+// insert, and an InsertAll with a key left at zero for the database to
+// assign. That refusal is checked on the rows as passed, before anything is
+// sent, and dates from before InsertAll read generated keys back (ADR 0093);
+// give every entity its key. An
 // edge is written only when the insert affected a row: a hook that does not
 // call next writes none.
 func (q InsertQuery[E]) Set[_ Lazy[E]](ss ...Setter[E]) InsertQuery[E] {
@@ -348,14 +350,16 @@ func (q InsertQuery[E]) SetInput[_ Lazy[E]](in Input[E]) InsertQuery[E] {
 
 // Exec runs the insert.
 //
-// The entity's hooks (Hooks) run first, around all that follows; their next
-// does the rest. An InsertAll of nothing runs nothing.
+// Exec first fills, in each entity, every zero field whose column has Default
+// or DefaultFunc (an UpdateDefault fills on update only). Set's setters are
+// stored next, over the defaults. Then the entity's hooks (Hooks) run, around
+// all that follows; their next does the rest. An InsertAll of nothing runs
+// nothing.
 //
-// Exec then fills, in each entity, every zero field whose column has Default or
-// DefaultFunc (an UpdateDefault fills on update only). Then the
-// validators run and the policy's Insert is asked, which is where a scope
-// refuses a row of another scope (scope.ErrMismatch); every entity is
-// prepared before anything is sent.
+// next runs the validators and asks the policy's Insert, which is where a
+// scope refuses a row of another scope (scope.ErrMismatch); every entity is
+// prepared before anything is sent. So validators and Insert see what the
+// hooks set.
 //
 // An upsert's update branch gets the
 // policy's Read and Write conditions, on the existing row; an upsert that
@@ -460,10 +464,10 @@ func (q InsertQuery[E]) GetOrCreate[_ Lazy[E]](ctx context.Context) (bool, error
 // SQL returns the first statement and arguments Exec would send for ctx, or
 // the error Exec would fail with before sending it; it sends nothing, and
 // returns "" for an InsertAll of nothing. It runs every stage Exec runs
-// before execution: like Exec, it runs the entity's hooks, fills defaults
-// into the caller's structs (the *E or the []E you passed, which
-// it changes although it sends nothing; the generated key is the one field it
-// leaves), then runs the validators, asks the policy's Insert and runs the
+// before execution: like Exec, it fills defaults into the caller's
+// structs (the *E or the []E you passed, which it changes although it sends
+// nothing; the generated key is the one field it leaves), runs the entity's
+// hooks, then runs the validators, asks the policy's Insert and runs the
 // Rewrite hooks, the scope and rendering. So the
 // hooks and the policy run, and can tell from IsDryRun(ctx), or a Rewrite
 // hook from Statement.DryRun, that the statement will not be sent. Around
