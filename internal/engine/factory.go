@@ -163,7 +163,8 @@ func factorySend(in *EntityInfo, rows []unsafe.Pointer, given func(mu *MutationS
 func ownedLinks(in *EntityInfo) ([]Link, error) {
 	var out []Link
 	for _, r := range in.rels {
-		if r.Many || r.through != nil {
+		// A Via owns no key: a to-one Via of one edge reads its edge's.
+		if r.Many || r.through != nil || r.via != nil {
 			continue
 		}
 		t, err := in.entityTable()

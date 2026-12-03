@@ -104,3 +104,21 @@ func (f *fatalT) Fatalf(format string, args ...any) {
 	f.msg = format
 	panic(f)
 }
+
+// TestCreateSkipsVias: a Deployment, whose environment is required and
+// whose live_environment is a to-one Via of that edge, gets one new
+// Environment, through the declared edge, in one new Project.
+func TestCreateSkipsVias(t *testing.T) {
+	ctx := context.Background()
+	db := veloxtest.Open(t, "sqlite", "", schemas)
+	d := veloxtest.Create[testmodel.Deployment](t, ctx, db)
+	if d.EnvironmentID == 0 {
+		t.Fatalf("Create[Deployment]() = %+v, want an EnvironmentID", d)
+	}
+	if n, err := db.Query[testmodel.Environment]().Count(ctx); err != nil || n != 1 {
+		t.Errorf("Create[Deployment]() made %d environments, %v, want 1", n, err)
+	}
+	if n, err := db.Query[testmodel.Project]().Count(ctx); err != nil || n != 1 {
+		t.Errorf("Create[Deployment]() made %d projects, %v, want 1", n, err)
+	}
+}
