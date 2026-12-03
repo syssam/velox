@@ -44,7 +44,7 @@ const (
 // and any other on some builds. An import of "C" needs cgo, so it builds on
 // some systems. A src that go/parser cannot read up to its imports is the
 // compiler's to refuse: every system's.
-func GoFileSystems(name string, src []byte, goVersion string) (Systems, int) {
+func GoFileSystems(name string, src []byte, goVersion string) (sys Systems, line int) {
 	switch {
 	case strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") || strings.HasSuffix(name, "_test.go"):
 		return NoSystem, 0

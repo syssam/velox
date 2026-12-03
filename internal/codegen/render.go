@@ -66,17 +66,17 @@ func Render(o *Out) ([]File, error) {
 	return files, nil
 }
 
-// formatAll calls format for each of 0 to n-1, on up to GOMAXPROCS
+// formatAll calls fn for each of 0 to n-1, on up to GOMAXPROCS
 // goroutines, and returns the error of the least i whose call fails: the
 // error a loop that stops at the first failure returns.
-func formatAll(n int, format func(i int) error) error {
+func formatAll(n int, fn func(i int) error) error {
 	errs := make([]error, n)
 	next := atomic.Int64{}
 	var wg sync.WaitGroup
 	for range min(n, runtime.GOMAXPROCS(0)) {
 		wg.Go(func() {
 			for i := int(next.Add(1) - 1); i < n; i = int(next.Add(1) - 1) {
-				errs[i] = format(i)
+				errs[i] = fn(i)
 			}
 		})
 	}
