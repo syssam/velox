@@ -6,7 +6,80 @@ import (
 
 	"github.com/syssam/velox"
 	"github.com/syssam/velox/internal/fakeconn"
+	tm "github.com/syssam/velox/internal/testmodel"
 )
+
+// treeViewer is the "viewer" user's context, whom Environment's Read
+// policy shows no secret environment.
+var treeViewer = tm.WithUser(ctx, "viewer")
+
+// envRow is environment id's row, a child of parent.
+func envRow(id, parent int64) []any {
+	return []any{id, "e", false, false, int64(1), parent}
+}
+
+// treeSQL returns the statements of each read path of descendants, a
+// recursive Via, on dialect d, under the viewer's policy.
+func treeSQL(t *testing.T, d velox.Dialect) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	e := &fakeconn.Exec{}
+	db := openPolicied(d, e)
+	var err error
+	q := db.Query[tm.Environment]().Limit(10)
+	if out["Has"], _, err = q.Where(tm.Environments.Descendants.HasWith(tm.Environments.Live.EQ(true))).SQL(treeViewer); err != nil {
+		t.Fatal(err)
+	}
+	if out["Count"], _, err = q.OrderBy(tm.Environments.Descendants.Count().Desc()).SQL(treeViewer); err != nil {
+		t.Fatal(err)
+	}
+	parent := int64(4)
+	owner := &tm.Environment{ID: 6, ParentID: &parent}
+	if out["Of"], _, err = q.Where(tm.Environments.Ancestors.Of(owner)).SQL(treeViewer); err != nil {
+		t.Fatal(err)
+	}
+	e.Results = [][][]any{{envRow(1, 0)}, {}}
+	if _, err := q.With(tm.Environments.Descendants).All(treeViewer); err != nil {
+		t.Fatal(err)
+	}
+	out["With"] = e.Log[len(e.Log)-1]
+	return out
+}
+
+// The SQL of each read path of a recursive Via: the walk is a WITH
+// RECURSIVE whose first and later steps both carry the target's Read
+// conditions, and UNION, not UNION ALL. With batches the owners, with the
+// owner key each row was reached from; the others are correlated with the
+// outer row, but Of, whose owners' keys start the walk.
+func TestRecursiveViaSQL(t *testing.T) {
+	walk := `WITH RECURSIVE "vx_t1"("vx_node", "vx_next") AS (SELECT "vx1"."id", "vx1"."id" FROM "environments" AS "vx1" ` +
+		`WHERE "vx1"."parent_id" = "environments"."id" AND "secret" = 0 UNION SELECT "vx2"."id", "vx2"."id" FROM "environments" AS "vx2" ` +
+		`JOIN "vx_t1" ON "vx2"."parent_id" = "vx_t1"."vx_next" WHERE "secret" = 0) `
+	want := map[string]string{
+		"Has":   `WHERE EXISTS (` + walk + `SELECT 1 FROM "environments" AS "vx3" WHERE "vx3"."id" IN (SELECT "vx_node" FROM "vx_t1") AND "live" = 1 AND "secret" = 0) AND "secret" = 0 LIMIT 10`,
+		"Count": `ORDER BY (` + walk + `SELECT COUNT(*) FROM "environments" AS "vx3" WHERE "vx3"."id" IN (SELECT "vx_node" FROM "vx_t1") AND "secret" = 0) DESC LIMIT 10`,
+		"Of": `WHERE "environments"."id" IN (WITH RECURSIVE "vx_t1"("vx_node", "vx_next") AS (SELECT "vx1"."id", "vx1"."parent_id" FROM "environments" AS "vx1" ` +
+			`WHERE "id" IN (?) AND "secret" = 0 UNION SELECT "vx2"."id", "vx2"."parent_id" FROM "environments" AS "vx2" ` +
+			`JOIN "vx_t1" ON "vx2"."id" = "vx_t1"."vx_next" WHERE "secret" = 0) SELECT "vx_node" FROM "vx_t1") AND "secret" = 0 LIMIT 10`,
+		"With": `"vx_j"."vx_root" AS "vx_owner" FROM "environments" JOIN (WITH RECURSIVE "vx_t1"("vx_root", "vx_node", "vx_next") AS ` +
+			`(SELECT "vx1"."parent_id", "vx1"."id", "vx1"."id" FROM "environments" AS "vx1" WHERE "vx1"."parent_id" IN (?) AND "secret" = 0 ` +
+			`UNION SELECT "vx_t1"."vx_root", "vx2"."id", "vx2"."id" FROM "environments" AS "vx2" JOIN "vx_t1" ON "vx2"."parent_id" = "vx_t1"."vx_next" ` +
+			`WHERE "secret" = 0) SELECT "vx_root", "vx_node" FROM "vx_t1") AS "vx_j" ON "vx_j"."vx_node" = "environments"."id" ` +
+			`WHERE "environments"."secret" = 0 ORDER BY "environments"."id"`,
+	}
+	for path, text := range treeSQL(t, velox.SQLite) {
+		if !strings.HasSuffix(text, want[path]) {
+			t.Errorf("%s:\n %s\nwants the end\n %s", path, text, want[path])
+		}
+	}
+	for _, d := range []velox.Dialect{velox.Postgres, velox.MySQL} {
+		for path, text := range treeSQL(t, d) {
+			if strings.Count(text, "WITH RECURSIVE") != 1 || strings.Count(text, " UNION SELECT ") != 1 || strings.Count(text, "secret") < 3 {
+				t.Errorf("%v %s: %s, want a walk under the policy at each step", d, path, text)
+			}
+		}
+	}
+}
 
 // The entities of the recursive Via refusals: each has a relation 0,
 // made a RecursiveVia, that velox refuses when it resolves.

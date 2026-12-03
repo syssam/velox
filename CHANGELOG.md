@@ -32,6 +32,20 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   edges and one edge without `Where` (ADR 0194). New: `edge.Via`,
   `edge.ViaBuilder`, `velox.Via`, `plugin.Via`, `plugin.Entity.Vias`.
   `velox.GeneratedCodeIsVersion34` replaces Version33.
+- `edge.Via(name, edge).Recursive()` follows one edge of a schema to
+  itself at any depth: `edge.Via("descendants", "children").Recursive()`
+  reads every row below, `edge.Via("ancestors", "parent").Recursive()`
+  every row above. It is to many. With, LoadEach, CountEach, Has, HasWith,
+  the aggregates and QueryX read it in one statement, a `WITH RECURSIVE`
+  whose every step applies the target's Read policy, interceptors and
+  filters, so a hidden row hides the rows reached through it; `Where`
+  narrows the rows reached, not the walk; a cycle ends the walk. velox-gen
+  refuses it on two edges, on an edge to another schema and on a
+  many-to-many edge (rules 74 to 76), and warns when the column a step
+  reads by has no index (ADR 0196). New: `edge.ViaBuilder.Recursive`,
+  `velox.RecursiveVia`, `EachClause.Recursive` and `Next`.
+  `velox.GeneratedCodeIsVersion35` replaces Version34; the load model is
+  version 11.
 - `InsertQuery.GetOrCreate(ctx) (bool, error)` reads into the entity the row
   whose `OnConflict` columns hold its values, or inserts it, and reports
   whether it inserted. A concurrent insert of the key is kept and read, so

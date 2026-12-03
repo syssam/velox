@@ -37,6 +37,12 @@ type EnvironmentEdges struct {
 	Parent velox.One[Environment] `json:"parent,omitzero"`
 	// Siblings holds the edge siblings, to Environment, loaded by With(Environments.Siblings).
 	Siblings velox.Many[Environment] `json:"siblings,omitzero"`
+	// Descendants holds the edge descendants, to Environment, loaded by With(Environments.Descendants).
+	Descendants velox.Many[Environment] `json:"descendants,omitzero"`
+	// Ancestors holds the edge ancestors, to Environment, loaded by With(Environments.Ancestors).
+	Ancestors velox.Many[Environment] `json:"ancestors,omitzero"`
+	// LiveDescendants holds the edge live_descendants, to Environment, loaded by With(Environments.LiveDescendants).
+	LiveDescendants velox.Many[Environment] `json:"live_descendants,omitzero"`
 }
 
 // The positions of Environment's columns, in the order of its table.
@@ -57,6 +63,9 @@ const (
 	environmentEdgeChildren
 	environmentEdgeParent
 	environmentEdgeSiblings
+	environmentEdgeDescendants
+	environmentEdgeAncestors
+	environmentEdgeLiveDescendants
 )
 
 // EnvironmentHandles is the type of Environments, the typed handles of Environment's columns and relations.
@@ -85,22 +94,31 @@ type EnvironmentHandles struct {
 	Parent velox.Rel[Environment, Environment]
 	// Siblings is the edge siblings, to Environment, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
 	Siblings velox.Rel[Environment, Environment]
+	// Descendants is the edge descendants, to Environment, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	Descendants velox.Rel[Environment, Environment]
+	// Ancestors is the edge ancestors, to Environment, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	Ancestors velox.Rel[Environment, Environment]
+	// LiveDescendants is the edge live_descendants, to Environment, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	LiveDescendants velox.Rel[Environment, Environment]
 }
 
 // Environments holds the typed handles of Environment's columns and relations.
 var Environments = EnvironmentHandles{
-	ID:          velox.NumberCol[Environment, int64]{I: environmentColID},
-	Name:        velox.StringCol[Environment, string]{I: environmentColName},
-	Live:        velox.Col[Environment, bool]{I: environmentColLive},
-	Secret:      velox.Col[Environment, bool]{I: environmentColSecret},
-	ProjectID:   velox.NumberCol[Environment, int64]{I: environmentColProjectID},
-	ParentID:    velox.NullNumberCol[Environment, int64]{I: environmentColParentID},
-	Project:     velox.Rel[Environment, Project]{I: environmentEdgeProject},
-	Config:      velox.Rel[Environment, EnvConfig]{I: environmentEdgeConfig},
-	Deployments: velox.Rel[Environment, Deployment]{I: environmentEdgeDeployments},
-	Children:    velox.Rel[Environment, Environment]{I: environmentEdgeChildren},
-	Parent:      velox.Rel[Environment, Environment]{I: environmentEdgeParent},
-	Siblings:    velox.Rel[Environment, Environment]{I: environmentEdgeSiblings},
+	ID:              velox.NumberCol[Environment, int64]{I: environmentColID},
+	Name:            velox.StringCol[Environment, string]{I: environmentColName},
+	Live:            velox.Col[Environment, bool]{I: environmentColLive},
+	Secret:          velox.Col[Environment, bool]{I: environmentColSecret},
+	ProjectID:       velox.NumberCol[Environment, int64]{I: environmentColProjectID},
+	ParentID:        velox.NullNumberCol[Environment, int64]{I: environmentColParentID},
+	Project:         velox.Rel[Environment, Project]{I: environmentEdgeProject},
+	Config:          velox.Rel[Environment, EnvConfig]{I: environmentEdgeConfig},
+	Deployments:     velox.Rel[Environment, Deployment]{I: environmentEdgeDeployments},
+	Children:        velox.Rel[Environment, Environment]{I: environmentEdgeChildren},
+	Parent:          velox.Rel[Environment, Environment]{I: environmentEdgeParent},
+	Siblings:        velox.Rel[Environment, Environment]{I: environmentEdgeSiblings},
+	Descendants:     velox.Rel[Environment, Environment]{I: environmentEdgeDescendants},
+	Ancestors:       velox.Rel[Environment, Environment]{I: environmentEdgeAncestors},
+	LiveDescendants: velox.Rel[Environment, Environment]{I: environmentEdgeLiveDescendants},
 }
 
 var environmentMeta velox.MetaOnce[Environment]
@@ -126,6 +144,9 @@ func environmentDescriptor() velox.Descriptor[Environment] {
 			{Field: "ParentID", Name: "parent_id"},
 		},
 		PrimaryKey: []int{environmentColID},
+		Indexes: []velox.IndexInfo{
+			{Columns: []int{environmentColParentID}}, // parent_id
+		},
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[Project]("project", environmentColProjectID, projectColID),
 			velox.EdgeTo[EnvConfig]("config", environmentColID, envConfigColEnvironmentID),
@@ -133,6 +154,9 @@ func environmentDescriptor() velox.Descriptor[Environment] {
 			velox.EdgeTo[Environment]("children", environmentColID, environmentColParentID),
 			velox.EdgeTo[Environment]("parent", environmentColParentID, environmentColID),
 			velox.Via(velox.EdgeThrough[Project, Environment]("siblings", environmentColProjectID, projectColID, projectColID, environmentColProjectID), false),
+			velox.RecursiveVia(velox.EdgeTo[Environment]("descendants", environmentColID, environmentColParentID), false),
+			velox.RecursiveVia(velox.EdgeTo[Environment]("ancestors", environmentColParentID, environmentColID), false),
+			velox.RecursiveVia(velox.EdgeTo[Environment]("live_descendants", environmentColID, environmentColParentID), true),
 		},
 		Entities: veloxEntityTable,
 		Schema:   schema.Environment{},
@@ -167,6 +191,12 @@ func environmentDescriptor() velox.Descriptor[Environment] {
 				return &x.Edges.Parent
 			case environmentEdgeSiblings:
 				return &x.Edges.Siblings
+			case environmentEdgeDescendants:
+				return &x.Edges.Descendants
+			case environmentEdgeAncestors:
+				return &x.Edges.Ancestors
+			case environmentEdgeLiveDescendants:
+				return &x.Edges.LiveDescendants
 			}
 			return nil
 		},
@@ -215,4 +245,19 @@ func (e *Environment) QueryParent() velox.Query[Environment] {
 // QuerySiblings queries the edge siblings, to Environment, on the DB that read or wrote e.
 func (e *Environment) QuerySiblings() velox.Query[Environment] {
 	return velox.QueryEdge[Environment](e.source, e, Environments.Siblings.I)
+}
+
+// QueryDescendants queries the edge descendants, to Environment, on the DB that read or wrote e.
+func (e *Environment) QueryDescendants() velox.Query[Environment] {
+	return velox.QueryEdge[Environment](e.source, e, Environments.Descendants.I)
+}
+
+// QueryAncestors queries the edge ancestors, to Environment, on the DB that read or wrote e.
+func (e *Environment) QueryAncestors() velox.Query[Environment] {
+	return velox.QueryEdge[Environment](e.source, e, Environments.Ancestors.I)
+}
+
+// QueryLiveDescendants queries the edge live_descendants, to Environment, on the DB that read or wrote e.
+func (e *Environment) QueryLiveDescendants() velox.Query[Environment] {
+	return velox.QueryEdge[Environment](e.source, e, Environments.LiveDescendants.I)
 }

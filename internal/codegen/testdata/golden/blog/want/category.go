@@ -26,6 +26,8 @@ type CategoryEdges struct {
 	Children velox.Many[Category] `json:"children,omitzero"`
 	// Parent holds the edge parent, to Category, loaded by With(Categories.Parent).
 	Parent velox.One[Category] `json:"parent,omitzero"`
+	// Ancestors holds the edge ancestors, to Category, loaded by With(Categories.Ancestors).
+	Ancestors velox.Many[Category] `json:"ancestors,omitzero"`
 }
 
 // The positions of Category's columns, in the order of its table.
@@ -39,6 +41,7 @@ const (
 const (
 	categoryEdgeChildren = iota
 	categoryEdgeParent
+	categoryEdgeAncestors
 )
 
 // CategoryHandles is the type of Categories, the typed handles of Category's columns and relations.
@@ -53,6 +56,8 @@ type CategoryHandles struct {
 	Children velox.Rel[Category, Category]
 	// Parent is the edge parent, to Category: With loads it, Has and HasWith test it, and Set writes it.
 	Parent velox.Rel[Category, Category]
+	// Ancestors is the edge ancestors, to Category, derived from declared edges: With loads it, Has and HasWith test it, and no edge setter writes it.
+	Ancestors velox.Rel[Category, Category]
 }
 
 // Categories holds the typed handles of Category's columns and relations.
@@ -62,6 +67,7 @@ var Categories = CategoryHandles{
 	CategoryChildren: velox.NullNumberCol[Category, int64]{I: categoryColCategoryChildren},
 	Children:         velox.Rel[Category, Category]{I: categoryEdgeChildren},
 	Parent:           velox.Rel[Category, Category]{I: categoryEdgeParent},
+	Ancestors:        velox.Rel[Category, Category]{I: categoryEdgeAncestors},
 }
 
 var categoryMeta velox.MetaOnce[Category]
@@ -89,6 +95,7 @@ func categoryDescriptor() velox.Descriptor[Category] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[Category]("children", categoryColID, categoryColCategoryChildren),
 			velox.EdgeTo[Category]("parent", categoryColCategoryChildren, categoryColID),
+			velox.RecursiveVia(velox.EdgeTo[Category]("ancestors", categoryColCategoryChildren, categoryColID), false),
 		},
 		Entities: veloxEntityTable,
 		Schema:   schema.Category{},
@@ -109,6 +116,8 @@ func categoryDescriptor() velox.Descriptor[Category] {
 				return &x.Edges.Children
 			case categoryEdgeParent:
 				return &x.Edges.Parent
+			case categoryEdgeAncestors:
+				return &x.Edges.Ancestors
 			}
 			return nil
 		},
@@ -132,4 +141,9 @@ func (c *Category) QueryChildren() velox.Query[Category] {
 // QueryParent queries the edge parent, to Category, on the DB that read or wrote c.
 func (c *Category) QueryParent() velox.Query[Category] {
 	return velox.QueryEdge[Category](c.source, c, Categories.Parent.I)
+}
+
+// QueryAncestors queries the edge ancestors, to Category, on the DB that read or wrote c.
+func (c *Category) QueryAncestors() velox.Query[Category] {
+	return velox.QueryEdge[Category](c.source, c, Categories.Ancestors.I)
 }

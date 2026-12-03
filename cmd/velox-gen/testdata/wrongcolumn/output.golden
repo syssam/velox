@@ -1,4 +1,5 @@
 velox-gen: warning: veloxschema/behaviour.go:40: velox.FieldNotNull(column()) names its column with a value velox-gen cannot read; velox checks it when the statement runs
+velox-gen: warning: veloxschema/schema.go:45: schema Issue: edge "titled_descendants": each step of the Recursive Via reads Issue by its column parent_id, which no index starts with, so each step scans the table; declare index.Fields("parent_id") in Issue's Indexes
 velox-gen: veloxschema/behaviour.go:12: velox.FieldEQ("author_id", 1): Project, which lists InOrg, has no column "author_id" (InOrg.Policy)
 veloxschema/behaviour.go:19: velox.FieldEQ("title", "x"): Project, the target of Issue's relation project, has no column "title" (Issue.Policy)
 veloxschema/behaviour.go:22: velox.FieldEQ("project_id", "7"): column "project_id" of Issue is an int64, not a string (Issue.Policy)
@@ -10,3 +11,4 @@ veloxschema/behaviour.go:40: velox.FieldIsNull("text"): column "text" of Label i
 veloxschema/schema.go:26: velox.FieldEQ("titel", "x"): Issue, the target of Project's Via titled_issues, has no column "titel"; did you mean "title"? (Project.Edges)
 veloxschema/schema.go:27: velox.FieldEQ("title", 1): column "title" of Issue, the target of Project's Via numbered_issues, is a string, not an int (Project.Edges)
 veloxschema/schema.go:28: velox.HasEdge("siblings"): relation "siblings" of Issue, the target of Project's Via cousin_issues, is a Via; a Via's conditions name declared edges only (Project.Edges)
+veloxschema/schema.go:45: velox.FieldEQ("titel", "x"): Issue, the target of Issue's Via titled_descendants, has no column "titel"; did you mean "title"? (Issue.Edges)

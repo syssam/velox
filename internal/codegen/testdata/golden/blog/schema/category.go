@@ -19,7 +19,10 @@ func (Category) Fields() []schema.Field {
 }
 
 func (Category) Edges() []schema.Edge {
-	return []schema.Edge{edge.To("children", Category.Type).From("parent").Unique()}
+	return []schema.Edge{
+		edge.To("children", Category.Type).From("parent").Unique(),
+		edge.Via("ancestors", "parent").Recursive(),
+	}
 }
 
 func (Category) Indexes() []schema.Index {

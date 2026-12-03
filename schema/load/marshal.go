@@ -554,7 +554,7 @@ func (l *loader) edgeOf(d *desc.Edge, pos loadjson.Position) *loadjson.Edge {
 		Name: d.Name, Type: d.Type, TypePkg: d.TypePkg, Inverse: d.Inverse, Ref: d.RefName,
 		Unique: d.Unique, Required: d.Required, Immutable: d.Immutable,
 		Field: d.Field, OnDelete: d.OnDelete, Table: d.Table, Columns: d.Columns, Symbols: d.Symbols, Comment: d.Comment,
-		Position: pos, Pos: l.pos(d.PC), Where: len(d.Where),
+		Position: pos, Pos: l.pos(d.PC), Where: len(d.Where), Recursive: d.Recursive,
 	}
 	if d.Via != nil {
 		out.Via = append([]string{}, d.Via...) // not nil, though empty

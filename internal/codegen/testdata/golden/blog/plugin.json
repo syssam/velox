@@ -65,6 +65,16 @@
           "owns_key": true
         }
       ],
+      "vias": [
+        {
+          "name": "ancestors",
+          "go_name": "Ancestors",
+          "target": "Category",
+          "path": [
+            "parent"
+          ]
+        }
+      ],
       "indexes": [
         {
           "name": "categories_category_title_category_children",

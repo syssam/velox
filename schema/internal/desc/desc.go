@@ -255,7 +255,10 @@ type Edge struct {
 	// Where are an edge.Via's conditions on its target, each a
 	// velox.Predicate. The package does not import velox, so they are held
 	// as any; velox reads them back by type.
-	Where       []any
+	Where []any
+	// Recursive says an edge.Via of one edge, of a schema to itself, is
+	// followed at any depth.
+	Recursive   bool
 	Comment     string
 	Annotations []Annotation
 	PC          uintptr // the constructor's call, for PosOf

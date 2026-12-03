@@ -94,6 +94,9 @@ type Via struct {
 	Path   []string `json:"path"`             // the edges it is derived from: one of the entity, or one of it and one of that edge's target
 	Unique bool     `json:"unique,omitempty"` // every edge of Path is to-one
 	Where  int      `json:"where,omitempty"`  // the number of its Where conditions, which velox reads from the schema
+	// Recursive says its one edge, of the entity to itself, is followed at
+	// any depth; it is then to-many.
+	Recursive bool `json:"recursive,omitempty"`
 	// Through is the middle entity of a Via of two edges: the first edge's
 	// target. "" for a Via of one edge.
 	Through string `json:"through,omitempty"`

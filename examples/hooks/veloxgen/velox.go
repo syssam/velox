@@ -5,7 +5,7 @@ package veloxgen
 
 import "github.com/syssam/velox"
 
-const _ = velox.GeneratedCodeIsVersion34
+const _ = velox.GeneratedCodeIsVersion35
 
 // The names of the entities, as a velox.Filter's FilterEntity.Name gives them.
 const (

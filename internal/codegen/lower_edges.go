@@ -61,7 +61,8 @@ func (l *lowerer) relations() {
 }
 
 // via lowers the edge.Via v of e: an EdgeTo keyed as its edge for a Via of
-// one edge, an EdgeThrough its middle entity for a Via of two, made a Via.
+// one edge, an EdgeThrough its middle entity for a Via of two, made a Via,
+// or a RecursiveVia when v is Recursive.
 func (l *lowerer) via(s *entState, e *Entity, v *Via) *OutRel {
 	at := viaLoc(v)
 	if reserved[v.GoName] {
@@ -76,7 +77,11 @@ func (l *lowerer) via(s *entState, e *Entity, v *Via) *OutRel {
 	owner, target := fieldIndex(e, v.Keys[0]), fieldIndex(t, v.Keys[len(v.Keys)-1])
 	tout := l.state[t.Name].out
 	if v.Through == "" {
-		r.Desc = fmt.Sprintf("velox.Via(velox.EdgeTo[%s](%q, %s, %s), %t)", t.Name, v.Name, colConst(s.out, owner), colConst(tout, target), v.Where > 0)
+		fn := "Via"
+		if v.Recursive {
+			fn = "RecursiveVia"
+		}
+		r.Desc = fmt.Sprintf("velox.%s(velox.EdgeTo[%s](%q, %s, %s), %t)", fn, t.Name, v.Name, colConst(s.out, owner), colConst(tout, target), v.Where > 0)
 		return r
 	}
 	mid := l.g.Entity(v.Through)

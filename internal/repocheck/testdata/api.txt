@@ -137,7 +137,7 @@ const EdgeClear
 const EdgePage
 const EdgeRemove
 const EdgeSet
-const GeneratedCodeIsVersion34
+const GeneratedCodeIsVersion35
 const LockForShare
 const LockForUpdate
 const LockNoWait
@@ -1183,6 +1183,7 @@ func (b *InverseBuilder) Unique() *InverseBuilder
 func (b *ViaBuilder) Annotations(as ...schema.Annotation) *ViaBuilder
 func (b *ViaBuilder) Comment(s string) *ViaBuilder
 func (b *ViaBuilder) Descriptor() *desc.Edge
+func (b *ViaBuilder) Recursive() *ViaBuilder
 func (b *ViaBuilder) Where(ps ...velox.Predicate) *ViaBuilder
 func Column(name string) StorageOption
 func Columns(to, from string) StorageOption

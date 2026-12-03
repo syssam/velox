@@ -36,13 +36,15 @@ type Issue struct{ schema.Schema }
 func (Issue) Mixin() []schema.Mixin { return []schema.Mixin{InOrg{}} }
 
 func (Issue) Fields() []schema.Field {
-	return []schema.Field{field.Int64("project_id"), field.Int64("author_id"), field.String("title")}
+	return []schema.Field{field.Int64("project_id"), field.Int64("author_id"), field.String("title"), field.Int64("parent_id").Optional().Nillable()}
 }
 
 func (Issue) Edges() []schema.Edge {
 	return []schema.Edge{
 		edge.From("project", Project.Type).Ref("issues").Unique().Required().Field("project_id"),
 		edge.Via("siblings", "project", "issues"),
+		edge.To("children", Issue.Type).From("parent").Unique().Field("parent_id"),
+		edge.Via("titled_descendants", "children").Recursive().Where(velox.FieldEQ("titel", "x")),
 	}
 }
 

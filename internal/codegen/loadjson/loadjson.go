@@ -7,7 +7,7 @@ package loadjson
 import "encoding/json"
 
 // Version is the version of the Model's JSON format.
-const Version = 10
+const Version = 11
 
 // SchemaPath is the import path of the schema DSL package. velox-gen uses it
 // to find the schemas of a package by their embedding of schema.Schema.
@@ -161,8 +161,11 @@ type Edge struct {
 	Via []string `json:"via,omitempty"`
 	// Where is the number of an edge.Via's Where conditions, which only
 	// velox reads, from the schema, when the program runs.
-	Where int    `json:"where,omitempty"`
-	Pos   string `json:"pos,omitempty"` // file:line of the constructor's call
+	Where int `json:"where,omitempty"`
+	// Recursive says an edge.Via is Recursive: its one edge, of the
+	// schema to itself, is followed at any depth.
+	Recursive bool   `json:"recursive,omitempty"`
+	Pos       string `json:"pos,omitempty"` // file:line of the constructor's call
 }
 
 // Through names the edge schema of a many-to-many edge, and the name of the

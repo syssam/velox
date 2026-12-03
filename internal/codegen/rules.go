@@ -77,5 +77,8 @@ var rules = map[int]rule{
 	71: {"a Via names no edge, or its second names no edge of the first's target", "TestViaRules"},
 	72: {"a Via goes through a many-to-many edge", "TestViaRules"},
 	73: {"a Via of one edge has no Where", "TestViaRules"},
+	74: {"a Recursive Via has a path of two edges", "TestRecursiveViaRules"},
+	75: {"a Recursive Via follows an edge to another schema", "TestRecursiveViaRules"},
+	76: {"a Recursive Via follows a many-to-many edge", "TestRecursiveViaRules"},
 	70: {"an edge schema narrows reads: a Read policy, interceptors or soft delete", "TestEdgeSchemaBehaviourRefused"},
 }

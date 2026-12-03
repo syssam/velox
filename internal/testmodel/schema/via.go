@@ -9,6 +9,7 @@ import (
 	"github.com/syssam/velox/schema"
 	"github.com/syssam/velox/schema/edge"
 	"github.com/syssam/velox/schema/field"
+	"github.com/syssam/velox/schema/index"
 )
 
 // Project is a fixture of edge.Via, with Environment, EnvConfig and
@@ -53,9 +54,11 @@ func (Environment) Fields() []schema.Field {
 	}
 }
 
-// Edges returns Project, Config, Deployments, Children and Parent, and
+// Edges returns Project, Config, Deployments, Children and Parent;
 // siblings, the Environments of its Project (many-to-one, then
-// one-to-many).
+// one-to-many); and the recursive Vias descendants, every Environment
+// below, ancestors, every Environment above, and live_descendants, the
+// live ones below.
 func (Environment) Edges() []schema.Edge {
 	return []schema.Edge{
 		edge.From("project", Project.Type).Ref("environments").Unique().Required().Field("project_id"),
@@ -63,7 +66,16 @@ func (Environment) Edges() []schema.Edge {
 		edge.To("deployments", Deployment.Type),
 		edge.To("children", Environment.Type).From("parent").Unique().Field("parent_id"),
 		edge.Via("siblings", "project", "environments"),
+		edge.Via("descendants", "children").Recursive(),
+		edge.Via("ancestors", "parent").Recursive(),
+		edge.Via("live_descendants", "children").Recursive().Where(velox.FieldEQ("live", true)),
 	}
+}
+
+// Indexes returns the index on parent_id that each step of descendants
+// reads by.
+func (Environment) Indexes() []schema.Index {
+	return []schema.Index{index.Fields("parent_id")}
 }
 
 // ErrBrokenRead is what Environment's Read policy fails with for the

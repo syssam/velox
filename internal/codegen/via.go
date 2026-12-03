@@ -1,6 +1,9 @@
 package codegen
 
 import (
+	"fmt"
+	"slices"
+
 	"github.com/syssam/velox/internal/codegen/loadjson"
 	"github.com/syssam/velox/plugin"
 )
@@ -15,7 +18,7 @@ func (b *builder) resolveVias() {
 	for _, n := range b.nodes {
 		for _, le := range n.vias {
 			v := &Via{
-				Name: le.Name, GoName: plugin.GoName(le.Name), Path: le.Via, Where: le.Where,
+				Name: le.Name, GoName: plugin.GoName(le.Name), Path: le.Via, Where: le.Where, Recursive: le.Recursive,
 				Comment: le.Comment, Annotations: le.Annotations, Pos: le.Pos,
 			}
 			if b.resolveVia(n, v) {
@@ -26,7 +29,7 @@ func (b *builder) resolveVias() {
 }
 
 // resolveVia sets v's target, uniqueness and keys from its path, the edges
-// of n it is derived from, and reports whether it could (rules 71 to 73).
+// of n it is derived from, and reports whether it could (rules 71 to 76).
 func (b *builder) resolveVia(n *node, v *Via) bool {
 	e := n.ent
 	if len(v.Path) == 0 || len(v.Path) > 2 {
@@ -35,6 +38,9 @@ func (b *builder) resolveVia(n *node, v *Via) bool {
 	first := n.edge(v.Path[0])
 	if first == nil {
 		b.fail(71, e.Name, viaLoc(v), "Via names no edge %q of %s%s", v.Path[0], e.Name, suggest(v.Path[0], n.edgeNames()))
+		return false
+	}
+	if v.Recursive && !b.recursiveVia(n, v, first) {
 		return false
 	}
 	hops := []*edgeState{first}
@@ -49,7 +55,7 @@ func (b *builder) resolveVia(n *node, v *Via) bool {
 			return false
 		}
 		hops = append(hops, second)
-	} else if v.Where == 0 {
+	} else if v.Where == 0 && !v.Recursive {
 		b.fail(73, e.Name, viaLoc(v), "a Via of one edge, %s, without Where is that edge again; narrow it with Where, or use the edge", v.Path[0])
 		return false
 	}
@@ -70,12 +76,31 @@ func (b *builder) resolveVia(n *node, v *Via) bool {
 			return false // the foreign key's own error
 		}
 		v.Keys = append(v.Keys, owner, target)
-		v.Unique = v.Unique && h.ed.Unique
+		v.Unique = v.Unique && h.ed.Unique && !v.Recursive
 	}
 	last := hops[len(hops)-1]
 	v.Target = last.target.ent.Name
 	if len(hops) == 2 {
 		v.Through = first.target.ent.Name
+	}
+	return true
+}
+
+// recursiveVia reports whether v, a Recursive Via of n whose first edge is
+// first, follows one edge of n's entity to itself that is not
+// many-to-many (rules 74 to 76).
+func (b *builder) recursiveVia(n *node, v *Via, first *edgeState) bool {
+	e := n.ent
+	switch {
+	case len(v.Path) == 2:
+		b.fail(74, e.Name, viaLoc(v), "a Recursive Via follows one edge of %s to itself, not a path of two; walk %s, then read %s", e.Name, v.Path[0], v.Path[1])
+		return false
+	case first.ed.Rel.Kind == "M2M":
+		b.fail(76, e.Name, viaLoc(v), "a Recursive Via follows %s.%s, a many-to-many edge; it follows an edge whose foreign key is on %s's table", e.Name, first.ed.Name, e.Name)
+		return false
+	case first.target != nil && first.target != n:
+		b.fail(75, e.Name, viaLoc(v), "a Recursive Via follows an edge of %s to itself, and %s is to %s", e.Name, first.ed.Name, first.target.ent.Name)
+		return false
 	}
 	return true
 }
@@ -144,4 +169,32 @@ func viaEdges(les []*loadjson.Edge) (edges, vias []*loadjson.Edge) {
 		}
 	}
 	return edges, vias
+}
+
+// RecursiveViaWarnings returns a warning for each Recursive Via whose walk
+// reads rows by a column no index starts with: each step of the walk then
+// scans the table. The column is the edge's key on the rows reached, such
+// as children's parent_id; parent's is the primary key. A Unique field's
+// column is indexed. velox-gen adds no index, as it adds none for a
+// foreign key (ADR 0114). Each warning is "<pos>: schema X: <element>:
+// reason", as an Error prints.
+func RecursiveViaWarnings(g *Graph) []string {
+	var out []string
+	for _, e := range g.Entities {
+		for _, v := range e.Vias {
+			if !v.Recursive || len(v.Keys) != 2 {
+				continue
+			}
+			f := e.Field(v.Keys[1])
+			if f == nil || f == e.Fields[0] || f.Unique || slices.ContainsFunc(e.Indexes, func(ix *Index) bool {
+				return len(ix.Columns) > 0 && ix.Columns[0] == f.Column
+			}) {
+				continue
+			}
+			out = append(out, (&Error{Pos: v.Pos, Schema: e.Name, Where: edgeAt(v.Name),
+				Reason: fmt.Sprintf("each step of the Recursive Via reads %s by its column %s, which no index starts with, so each step scans the table; "+
+					"declare index.Fields(%q) in %s's Indexes", e.Name, f.Column, f.Name, e.Name)}).Error())
+		}
+	}
+	return out
 }

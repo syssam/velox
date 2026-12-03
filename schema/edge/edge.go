@@ -6,7 +6,8 @@
 //	edge.From("author", User.Type).Ref("posts").Unique()
 //
 // Via declares a read-only edge derived from declared ones: a filtered
-// edge, or an edge through another schema's edge.
+// edge, an edge through another schema's edge, or, Recursive, an edge of a
+// schema to itself followed at any depth.
 //
 // The package imports the descriptors, the schema package, velox, whose
 // Predicate Via's Where takes, and the standard library.
@@ -309,6 +310,24 @@ func (b *ViaBuilder) Where(ps ...velox.Predicate) *ViaBuilder {
 	}
 	return b
 }
+
+// Recursive follows the Via's one edge, of the schema to itself, at any
+// depth: the edge's targets, their targets, and so on. Over a to-many
+// edge such as children it reads every row below; over a to-one edge such
+// as parent, every row above. The edge is to-many either way.
+//
+//	edge.Via("descendants", "children").Recursive()
+//	edge.Via("ancestors", "parent").Recursive()
+//
+// velox reads the rows in one statement, WITH RECURSIVE, and applies the
+// schema's Read policy, interceptors and filters to each step: a row the
+// reader cannot see hides every row reached through it. A row reached
+// twice, as in a cycle, is read once. Where narrows the rows reached, not
+// the walk: a row Where leaves out still leads to the rows past it.
+// velox-gen refuses Recursive on a path of two edges, on an edge to
+// another schema and on a many-to-many edge, and warns when the column
+// each step reads by has no index.
+func (b *ViaBuilder) Recursive() *ViaBuilder { b.d.Recursive = true; return b }
 
 // Comment sets the edge's documentation.
 func (b *ViaBuilder) Comment(s string) *ViaBuilder { b.d.Comment = s; return b }

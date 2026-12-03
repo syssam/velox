@@ -56,13 +56,13 @@ type ids []int
 }
 
 func TestDecodeModel(t *testing.T) {
-	m, err := decodeModel([]byte(`{"version":10,"package":"p","schemas":[]}`))
+	m, err := decodeModel([]byte(`{"version":11,"package":"p","schemas":[]}`))
 	if err != nil || m.Package != "p" {
 		t.Fatalf("got %+v %v", m, err)
 	}
 	// A model of another version whose shape differs reports the version.
 	_, err = decodeModel([]byte(`{"version":1,"package":["p"],"schemas":{}}`))
-	if err == nil || !strings.Contains(err.Error(), "the loader wrote model version 1; velox-gen reads version 10: update velox-gen and the velox module together") {
+	if err == nil || !strings.Contains(err.Error(), "the loader wrote model version 1; velox-gen reads version 11: update velox-gen and the velox module together") {
 		t.Fatalf("got %v", err)
 	}
 }
