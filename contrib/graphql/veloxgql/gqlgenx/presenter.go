@@ -10,7 +10,6 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
-	"github.com/syssam/velox"
 	"github.com/syssam/velox/contrib/graphql/veloxgql"
 	"github.com/syssam/velox/contrib/graphql/veloxgql/internal/gqlcore"
 )
@@ -132,9 +131,9 @@ func ErrorPresenter(log func(ctx context.Context, err error), opts ...PresenterO
 		if off := introspectionOff(ctx, err); off != nil {
 			return off
 		}
-		leaves := internalLeaves(err, nil)
+		leaves := gqlcore.InternalLeaves(err, nil, internal)
 		log := p.log
-		if errors.Is(ctx.Err(), context.Canceled) && canceledOnly(leaves) {
+		if errors.Is(ctx.Err(), context.Canceled) && gqlcore.CanceledOnly(leaves) {
 			log = p.canceled
 		}
 		out := &gqlerror.Error{Path: graphql.GetPath(ctx)}
@@ -224,56 +223,6 @@ func logAttrs(ctx context.Context, err error) []any {
 		}
 	}
 	return append(attrs, "err", err)
-}
-
-// internalLeaves appends to out the internal leaves of err's tree: the
-// errors that end a branch, through wraps and joins, and that presented
-// alone would be internal errors. A client is not shown them, so they are
-// logged. The tree is not searched below an error whose wrapped errors are
-// known and never shown: one of veloxgql's coded errors (what it wraps, as
-// veloxgql.ErrBadCursor, is there for errors.Is), and
-// velox's policy, validation, constraint and edge errors. An application's coded
-// error is searched, so one that wraps a driver's error is logged.
-func internalLeaves(err error, out []error) []error {
-	if err == nil || gqlcore.NilPointer(err) {
-		// A nil pointer, a driver's typed nil, is no error, and its methods
-		// could panic on it: it is passed over, as gqlcore.Walk does.
-		return out
-	}
-	switch e := err.(type) { //nolint:errorlint // each node of the walk is judged by its own type
-	case *gqlcore.Error:
-		if e.Code != "" {
-			return out
-		}
-	case *velox.PolicyError, *velox.ValidationError, *velox.ConstraintError, *velox.EdgeError:
-		return out
-	}
-	switch u := err.(type) { //nolint:errorlint // the walk descends through each wrapper itself
-	case interface{ Unwrap() []error }:
-		for _, e := range u.Unwrap() {
-			out = internalLeaves(e, out)
-		}
-		return out
-	case interface{ Unwrap() error }:
-		if next := u.Unwrap(); next != nil {
-			return internalLeaves(next, out)
-		}
-	}
-	if internal(err) {
-		out = append(out, err)
-	}
-	return out
-}
-
-// canceledOnly reports whether leaves, an error's internal leaves, are all
-// the cancellation of a context: the error is only the cancellation.
-func canceledOnly(leaves []error) bool {
-	for _, l := range leaves {
-		if !gqlcore.Is(l, context.Canceled) {
-			return false
-		}
-	}
-	return len(leaves) > 0
 }
 
 // internal reports whether err, presented alone, is an internal error.

@@ -60,6 +60,12 @@ func TestErrorPresenter(t *testing.T) {
 	if out := p(ctx, fmt.Errorf("select: %w", context.Canceled)); out.Message != "internal error" || len(logged) != 0 {
 		t.Errorf("a canceled request: %q, logged %v", out.Message, logged)
 	}
+	// A driver's error that failed with the cancellation is logged, as
+	// gqlgenx logs it.
+	logged = nil
+	if _ = p(ctx, errors.Join(driver, context.Canceled)); len(logged) != 1 {
+		t.Errorf("a canceled request that also failed: logged %v, want the error", logged)
+	}
 	// The default log, slog's, takes both.
 	quiet(t)
 	d := graphqlgo.ErrorPresenter(nil)

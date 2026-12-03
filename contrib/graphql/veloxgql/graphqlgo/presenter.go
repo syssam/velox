@@ -11,6 +11,7 @@ import (
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
 	"github.com/syssam/velox/contrib/graphql/veloxgql"
+	"github.com/syssam/velox/contrib/graphql/veloxgql/internal/gqlcore"
 )
 
 // ErrorPresenter is a graphql-go error presenter for
@@ -33,7 +34,8 @@ import (
 //
 // So no entity, constraint, scope or driver text reaches a client through
 // velox's errors. An error that is only the cancellation of the request
-// (ctx is canceled, and err is context.Canceled) is not passed to log; a nil
+// (ctx is canceled, and each internal error in err's tree is
+// context.Canceled) is not passed to log; anything that failed with it is. a nil
 // log records it with slog.DebugContext, as "veloxgql: request canceled".
 // graphql-go's default presenter shows every error's text.
 //
@@ -63,7 +65,7 @@ func presenter(log, canceled func(ctx context.Context, err error)) graphql.Error
 		}
 		code, msg := veloxgql.Present(err)
 		if code == veloxgql.CodeInternal && !recoveredPanic(err) {
-			if errors.Is(ctx.Err(), context.Canceled) && errors.Is(err, context.Canceled) {
+			if errors.Is(ctx.Err(), context.Canceled) && gqlcore.CanceledOnly(gqlcore.InternalLeaves(err, nil, internal)) {
 				canceled(ctx, err)
 			} else {
 				log(ctx, err)
@@ -77,9 +79,10 @@ func presenter(log, canceled func(ctx context.Context, err error)) graphql.Error
 // graphql-go presents for a panic it recovered, which it has logged with
 // the stack. graphql-go does not export its type, so it is known by its
 // name; TestPanicErrorTypeName fails when graphql-go renames it. It walks
-// the chain as errors.Is does.
+// the chain as errors.Is does, passing over a nil pointer as gqlcore.Walk
+// does.
 func recoveredPanic(err error) bool {
-	if err == nil {
+	if err == nil || gqlcore.NilPointer(err) {
 		return false
 	}
 	if fmt.Sprintf("%T", err) == "*graphql.panicError" {
@@ -103,4 +106,13 @@ func slogInternal(ctx context.Context, err error) {
 // is given no log.
 func slogCanceled(ctx context.Context, err error) {
 	slog.DebugContext(ctx, "veloxgql: request canceled", "path", graphql.PathFrom(ctx).String(), "err", err)
+}
+
+// internal reports whether err, presented alone, is an internal error.
+func internal(err error) bool {
+	if gqlErr, ok := gqlcore.As[*gqlerror.Error](err); ok && gqlErr.Err == nil {
+		return false
+	}
+	code, _ := veloxgql.Present(err)
+	return code == veloxgql.CodeInternal
 }
