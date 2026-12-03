@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,9 +20,10 @@ import (
 
 // CheckBehaviour reads the behaviour each entity's schema declares: its own
 // Policy, Hooks and Interceptors methods (bound, from SchemaMethods) and
-// its mixins' (mixins, from MixinBehaviour). It returns a warning for each
-// column, relation or entity that behaviour names with a value velox-gen
-// cannot read, which velox checks when the statement runs.
+// its mixins' (mixins, from MixinBehaviour). ctx stops its go list. It
+// returns a warning for each column, relation or entity that behaviour
+// names with a value velox-gen cannot read, which velox checks when the
+// statement runs.
 //
 // It type-checks, with go/types, the schema package that pattern names and
 // each package that declares a mixin with behaviour, from source, against
@@ -58,13 +60,7 @@ import (
 // when it runs. So is a relation or an entity named by such a value, whose
 // conditions are not checked. A call in another package is not seen: velox
 // checks it when its statement runs, against the package's EntityTable.
-func CheckBehaviour(dir, pattern string, g *Graph, bound map[string]Bound, mixins map[string][]MixinBound, env []string) ([]string, error) {
-	return NewCache().CheckBehaviour(dir, pattern, g, bound, mixins, env)
-}
-
-// CheckBehaviour is the package's CheckBehaviour, whose go commands and files
-// c keeps.
-func (c *Cache) CheckBehaviour(dir, pattern string, g *Graph, bound map[string]Bound, mixins map[string][]MixinBound, env []string) ([]string, error) {
+func (c *Cache) CheckBehaviour(ctx context.Context, dir, pattern string, g *Graph, bound map[string]Bound, mixins map[string][]MixinBound, env []string) ([]string, error) {
 	if err := edgeSchemaBehaviour(g, bound, mixins); err != nil {
 		return nil, err
 	}
@@ -101,7 +97,7 @@ func (c *Cache) CheckBehaviour(dir, pattern string, g *Graph, bound map[string]B
 		return nil, nil
 	}
 	pattern = strings.TrimSpace(pattern)
-	sc, err := c.checkSources(dir, g.Package, pattern, pkgs, env)
+	sc, err := c.checkSources(ctx, dir, g.Package, pattern, pkgs, env)
 	if err != nil {
 		return nil, err
 	}
@@ -247,8 +243,8 @@ func objKey(obj types.Object) string {
 
 // checkSources type-checks the packages at paths from source. schemaPath is
 // the import path of the schema package, which pattern names in dir.
-func (c *Cache) checkSources(dir, schemaPath, pattern string, paths []string, env []string) (*sources, error) {
-	all, exp, err := c.listSources(dir, schemaPath, pattern, paths, env)
+func (c *Cache) checkSources(ctx context.Context, dir, schemaPath, pattern string, paths []string, env []string) (*sources, error) {
+	all, exp, err := c.listSources(ctx, dir, schemaPath, pattern, paths, env)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +292,7 @@ type listedSource struct {
 // listSources runs go list -export on pattern and the paths but schemaPath,
 // and their dependencies. It returns each listed package, and the export
 // data file of each, by import path.
-func (c *Cache) listSources(dir, schemaPath, pattern string, paths []string, env []string) (map[string]*listedSource, map[string]string, error) {
+func (c *Cache) listSources(ctx context.Context, dir, schemaPath, pattern string, paths []string, env []string) (map[string]*listedSource, map[string]string, error) {
 	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Export,Dir,GoFiles,Error"}
 	targets := []string{pattern}
 	for _, p := range paths {
@@ -304,7 +300,7 @@ func (c *Cache) listSources(dir, schemaPath, pattern string, paths []string, env
 			targets = append(targets, p)
 		}
 	}
-	out, stderr, err := c.run(dir, env, append(args, targets...)...)
+	out, stderr, err := c.run(ctx, dir, env, append(args, targets...)...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("go list -export %s: %w\n%s", strings.Join(targets, " "), err, strings.TrimSpace(stderr))
 	}

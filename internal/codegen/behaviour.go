@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,11 +47,6 @@ func behaviourResult(m string) string {
 // MixinBehaviour reads.
 //
 // The result holds only the entities that have at least one of the methods.
-func SchemaMethods(dir string, entities []string) (map[string]Bound, error) {
-	return NewCache().SchemaMethods(dir, entities)
-}
-
-// SchemaMethods is the package's SchemaMethods, which reads dir through c.
 func (c *Cache) SchemaMethods(dir string, entities []string) (map[string]Bound, error) {
 	out := map[string]Bound{}
 	err := c.userFiles(dir, 0, func(fset *token.FileSet, path string, f *ast.File) error {
@@ -143,14 +139,9 @@ func behaviourSignature(t *ast.FuncType, m, velox, privacy string) bool {
 // the generated package at genPath, which imports it. An import of it, by
 // a file of the schema package, is a *FileError at its line; one through
 // other packages is an error that names the chain of imports. env is the
-// environment of go list; nil means os.Environ().
-func Behaviour(dir, pattern, genPath string, env, entities []string) (map[string]Bound, error) {
-	return NewCache().Behaviour(dir, pattern, genPath, env, entities)
-}
-
-// Behaviour is the package's Behaviour, whose go commands and files c keeps.
-func (c *Cache) Behaviour(dir, pattern, genPath string, env, entities []string) (map[string]Bound, error) {
-	pkgDir, err := c.checkGenImports(dir, pattern, genPath, env)
+// environment of go list; nil means os.Environ(). ctx stops go list.
+func (c *Cache) Behaviour(ctx context.Context, dir, pattern, genPath string, env, entities []string) (map[string]Bound, error) {
+	pkgDir, err := c.checkGenImports(ctx, dir, pattern, genPath, env)
 	if err != nil {
 		return nil, err
 	}
@@ -160,15 +151,9 @@ func (c *Cache) Behaviour(dir, pattern, genPath string, env, entities []string) 
 // CheckGenImports refuses a schema package, at pattern, that imports
 // genPath, directly or through other packages, as Behaviour does. velox-gen
 // runs it when the loader fails too, since go list reports such an import
-// cycle with no chain. env is the environment of go list.
-func CheckGenImports(dir, pattern, genPath string, env []string) error {
-	return NewCache().CheckGenImports(dir, pattern, genPath, env)
-}
-
-// CheckGenImports is the package's CheckGenImports, whose go commands and
-// files c keeps.
-func (c *Cache) CheckGenImports(dir, pattern, genPath string, env []string) error {
-	_, err := c.checkGenImports(dir, pattern, genPath, env)
+// cycle with no chain. env is the environment of go list, which ctx stops.
+func (c *Cache) CheckGenImports(ctx context.Context, dir, pattern, genPath string, env []string) error {
+	_, err := c.checkGenImports(ctx, dir, pattern, genPath, env)
 	return err
 }
 
@@ -178,8 +163,8 @@ const genImportReason = "the schema declares behaviour by column name and does n
 
 // checkGenImports is CheckGenImports, which also returns the schema
 // package's directory.
-func (c *Cache) checkGenImports(dir, pattern, genPath string, env []string) (string, error) {
-	pkg, err := c.listAny(dir, pattern, env)
+func (c *Cache) checkGenImports(ctx context.Context, dir, pattern, genPath string, env []string) (string, error) {
+	pkg, err := c.listAny(ctx, dir, pattern, env)
 	if err != nil {
 		return "", err
 	}
@@ -194,7 +179,7 @@ func (c *Cache) checkGenImports(dir, pattern, genPath string, env []string) (str
 	if err != nil {
 		return "", err
 	}
-	chain, err := c.genImports(dir, pkg.ImportPath, genPath, env)
+	chain, err := c.genImports(ctx, dir, pkg.ImportPath, genPath, env)
 	if err != nil {
 		return "", err
 	}
@@ -208,12 +193,12 @@ func (c *Cache) checkGenImports(dir, pattern, genPath string, env []string) (str
 // an import cycle through the generated package, which checkGenImports
 // explains: it returns the package go list -e reports, when it has a
 // directory, and list's error otherwise.
-func (c *Cache) listAny(dir, pattern string, env []string) (*listed, error) {
-	pkg, err := c.list(dir, pattern, env)
+func (c *Cache) listAny(ctx context.Context, dir, pattern string, env []string) (*listed, error) {
+	pkg, err := c.list(ctx, dir, pattern, env)
 	if err == nil {
 		return pkg, nil
 	}
-	out, _, lerr := c.run(dir, env, "list", "-e", listFields, pattern)
+	out, _, lerr := c.run(ctx, dir, env, "list", "-e", listFields, pattern)
 	if lerr != nil {
 		return nil, err
 	}
@@ -232,8 +217,8 @@ func (c *Cache) listAny(dir, pattern string, env []string) (*listed, error) {
 // generated package not written yet, is still a node of the graph. What
 // the generated packages import is not followed: they import the schema
 // package.
-func (c *Cache) genImports(dir, importPath, genPath string, env []string) ([]string, error) {
-	out, stderr, err := c.run(dir, env, "list", "-e", "-deps", "-json=ImportPath,Imports", importPath)
+func (c *Cache) genImports(ctx context.Context, dir, importPath, genPath string, env []string) ([]string, error) {
+	out, stderr, err := c.run(ctx, dir, env, "list", "-e", "-deps", "-json=ImportPath,Imports", importPath)
 	if err != nil {
 		return nil, fmt.Errorf("go list -deps %s: %w\n%s", importPath, err, strings.TrimSpace(stderr))
 	}

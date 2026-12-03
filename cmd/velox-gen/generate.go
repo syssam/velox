@@ -105,15 +105,19 @@ func runGenerateVerify(f genFlags, pattern, dir string, env []string, stdout, st
 		return 1
 	}
 	out := f.outDir(dir)
+	// One cache: the model and the output list and parse the schema once.
+	ctx, stop := notifyContext()
+	defer stop()
+	c := codegen.NewCache()
+	if _, err := genrun.SchemaPackage(ctx, dir, []string{pattern}, env); err != nil {
+		_, _ = fmt.Fprintf(stderr, "velox-gen: %v\n", genrun.ExplainLoad(ctx, c, dir, pattern, out, env, err, nil))
+		return 1
+	}
 	pkg, err := genrun.PackageName(out, f.pkg)
 	if err != nil {
 		return fail(err)
 	}
-	// One cache: the model and the output list and parse the schema once.
-	sctx, stop := notifyContext()
-	defer stop()
-	ctx := codegen.WithCache(sctx)
-	gm, err := genrun.LoadModel(ctx, dir, pattern, out, pkg, env)
+	gm, err := genrun.LoadModel(ctx, c, dir, pattern, out, pkg, env)
 	if err != nil {
 		return fail(err)
 	}
@@ -126,14 +130,14 @@ func runGenerateVerify(f genFlags, pattern, dir string, env []string, stdout, st
 	if fi, err := os.Stat(out); err != nil || !fi.IsDir() {
 		return fail(fmt.Errorf("%s is not a directory; run velox-gen to generate it first", genrun.RelPath(dir, out)))
 	}
-	mod, err := genrun.ModuleDir(ctx, dir, out, env)
+	mod, err := genrun.ModuleDir(ctx, c, dir, out, env)
 	if err != nil {
 		return fail(err)
 	}
 	// The plugins' Go files are compiled with the package, as they are on
 	// disk; they must be the files the plugins write now. A plugin path that
 	// collides with a file of velox-gen's fails as it does in generate.
-	o, err := genrun.BuildOutput(ctx, f.genPlugins(), gm, pattern, dir, out, files, pkg, env, &genrun.Log{Stderr: stderr})
+	o, err := genrun.BuildOutput(ctx, c, f.genPlugins(), gm, pattern, dir, out, files, pkg, env, &genrun.Log{Stderr: stderr})
 	if err != nil {
 		return fail(err)
 	}

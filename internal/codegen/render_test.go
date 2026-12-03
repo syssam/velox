@@ -119,12 +119,12 @@ func goldenGraph(t *testing.T, name string) *Graph {
 func goldenGenerate(t *testing.T, name string, cfg Config) ([]File, error) {
 	t.Helper()
 	g, dir := goldenModule(t, name)
-	funcs, err := FuncPackages(dir, g, cfg, offline())
+	funcs, err := NewCache().FuncPackages(t.Context(), dir, g, cfg, offline())
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg.Funcs = funcs
-	if cfg.Mixins, err = MixinBehaviour(dir, "./schema", g, offline()); err != nil {
+	if cfg.Mixins, err = NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline()); err != nil {
 		t.Fatal(err)
 	}
 	return Generate(g, cfg)

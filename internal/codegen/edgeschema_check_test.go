@@ -84,15 +84,15 @@ func esCheck(t *testing.T, decls string) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound, err := SchemaMethods(filepath.Join(dir, "schema"), []string{"User", "Group", "Membership"})
+	bound, err := NewCache().SchemaMethods(filepath.Join(dir, "schema"), []string{"User", "Group", "Membership"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mixins, err := MixinBehaviour(dir, "./schema", g, offline())
+	mixins, err := NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline())
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = CheckBehaviour(dir, "./schema", g, bound, mixins, offline())
+	_, err = NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, mixins, offline())
 	return err
 }
 

@@ -215,7 +215,7 @@ func runMigrateDiff(args []string, dir string, env []string, stdout, stderr io.W
 	}
 
 	// The schema package, as the directory's dialect sees it.
-	pattern, err := genrun.SchemaPackage(dir, patterns, env)
+	pattern, err := schemaPackage(dir, patterns, env)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "velox-gen: %v\n", err)
 		return 1

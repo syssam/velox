@@ -59,7 +59,7 @@ func linkedModule(t *testing.T, behaviour string) (string, *Graph, map[string]Bo
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound, err := SchemaMethods(filepath.Join(dir, "schema"), []string{"User", "Doc", "Comment"})
+	bound, err := NewCache().SchemaMethods(filepath.Join(dir, "schema"), []string{"User", "Doc", "Comment"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func (Comment) Policy() velox.Policy {
 
 func visible() velox.Predicate { return velox.HasEdgeWith(docEdge, velox.HasEdge("owner")) }
 `)
-	if _, err := CheckBehaviour(dir, "./schema", g, bound, nil, offline()); err != nil {
+	if _, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, nil, offline()); err != nil {
 		t.Fatal(err)
 	}
 	files, err := Generate(g, Config{Package: "gen", GenPath: "example.com/tmp/gen", Bound: bound})
@@ -114,7 +114,7 @@ func visible() velox.Predicate { return velox.HasEdgeWith(docEdge, velox.HasEdge
 		}
 	}
 	// Without behaviour, there is no table, and the schema is not read.
-	if warnings, err := CheckBehaviour(dir, "./schema", g, nil, nil, offline()); err != nil || warnings != nil {
+	if warnings, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, nil, nil, offline()); err != nil || warnings != nil {
 		t.Errorf("no behaviour: %v, %v", warnings, err)
 	}
 	files, err = Generate(g, Config{Package: "gen", GenPath: "example.com/tmp/gen"})
@@ -147,7 +147,7 @@ func (Comment) Policy() velox.Policy {
 	}}
 }
 `)
-	warnings, err := CheckBehaviour(dir, "./schema", g, bound, nil, offline())
+	warnings, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, nil, offline())
 	if err != nil || len(warnings) != 1 || !strings.Contains(warnings[0], "behaviour.go:13: velox.HasEdge(edgeName) names its relation with a value velox-gen cannot read") {
 		t.Fatalf("got %q, %v", warnings, err)
 	}
@@ -164,7 +164,7 @@ func TestBehaviourRefusesSchemaImportingGen(t *testing.T) {
 			"gen/gen.go":       genSrc,
 			"schema/uses.go":   "package schema\n\nimport \"example.com/tmp/gen\"\n\nvar _ = gen.X\n",
 		})
-		_, err := Behaviour(dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"})
+		_, err := NewCache().Behaviour(t.Context(), dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"})
 		if fe, ok := errors.AsType[*FileError](err); !ok || filepath.Base(fe.Path) != "uses.go" || fe.Line != 3 ||
 			fe.Reason != "the schema package imports example.com/tmp/gen: "+genImportReason {
 			t.Fatalf("got %v", err)
@@ -177,12 +177,12 @@ func TestBehaviourRefusesSchemaImportingGen(t *testing.T) {
 			"helper/helper.go": "package helper\n\nimport \"example.com/tmp/gen\"\n\nconst Y = gen.X\n",
 			"schema/uses.go":   "package schema\n\nimport \"example.com/tmp/helper\"\n\nvar _ = helper.Y\n",
 		})
-		_, err := Behaviour(dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"})
+		_, err := NewCache().Behaviour(t.Context(), dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"})
 		want := "example.com/tmp/schema imports example.com/tmp/helper imports example.com/tmp/gen: " + genImportReason
 		if err == nil || err.Error() != want {
 			t.Fatalf("got %v, want %s", err, want)
 		}
-		if err := CheckGenImports(dir, "./schema", "example.com/tmp/gen", offline()); err == nil || err.Error() != want {
+		if err := NewCache().CheckGenImports(t.Context(), dir, "./schema", "example.com/tmp/gen", offline()); err == nil || err.Error() != want {
 			t.Fatalf("CheckGenImports: got %v", err)
 		}
 	})
@@ -202,7 +202,7 @@ func TestBehaviourRefusesSchemaImportingGen(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		err := CheckGenImports(dir, "./schema", "example.com/tmp/gen", offline())
+		err := NewCache().CheckGenImports(t.Context(), dir, "./schema", "example.com/tmp/gen", offline())
 		if fe, ok := errors.AsType[*FileError](err); !ok || filepath.Base(fe.Path) != "uses.go" || fe.Line != 3 {
 			t.Fatalf("got %v", err)
 		}
@@ -212,7 +212,7 @@ func TestBehaviourRefusesSchemaImportingGen(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "schema", "p.go"), []byte("package schema\n\nimport \"github.com/syssam/velox\"\n\nfunc (User) Policy() velox.Policy { return velox.Policy{} }\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		got, err := Behaviour(dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"})
+		got, err := NewCache().Behaviour(t.Context(), dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"})
 		if err != nil || !got["User"].Policy {
 			t.Fatalf("got %v, %v", got, err)
 		}

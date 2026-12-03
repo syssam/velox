@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,20 +23,15 @@ type FuncPkg struct {
 
 // FuncPackages reports, by import path, the packages that declare a
 // function the schemas of g name as a default or a validator, as the
-// generated code for cfg sees them. go list runs in dir, with env. A package
-// go list cannot load, or one of package main, is left out, and so is one
-// whose function the loader found no name for: Lower then reads each such
-// function from the schema.
+// generated code for cfg sees them. go list runs in dir, with env, until
+// ctx stops it. A package go list cannot load, or one of package main, is
+// left out, and so is one whose function the loader found no name for:
+// Lower then reads each such function from the schema.
 //
 // A package is importable from the generated package when Go's rule for
 // internal packages allows it and it does not import, directly or through
 // others, the generated package.
-func FuncPackages(dir string, g *Graph, cfg Config, env []string) (map[string]FuncPkg, error) {
-	return NewCache().FuncPackages(dir, g, cfg, env)
-}
-
-// FuncPackages is the package's FuncPackages, whose go commands c keeps.
-func (c *Cache) FuncPackages(dir string, g *Graph, cfg Config, env []string) (map[string]FuncPkg, error) {
+func (c *Cache) FuncPackages(ctx context.Context, dir string, g *Graph, cfg Config, env []string) (map[string]FuncPkg, error) {
 	seen := map[string]bool{}
 	for _, e := range g.Entities {
 		for _, f := range e.Fields {
@@ -50,7 +46,7 @@ func (c *Cache) FuncPackages(dir string, g *Graph, cfg Config, env []string) (ma
 		return nil, nil
 	}
 	pkgs := slices.Sorted(maps.Keys(seen))
-	out, stderr, err := c.run(dir, env, append([]string{"list", "-e", "-deps", "-json=ImportPath,Name,Imports,Error"}, pkgs...)...)
+	out, stderr, err := c.run(ctx, dir, env, append([]string{"list", "-e", "-deps", "-json=ImportPath,Name,Imports,Error"}, pkgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("go list %s: %w\n%s", strings.Join(pkgs, " "), err, strings.TrimSpace(stderr))
 	}

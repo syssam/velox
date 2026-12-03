@@ -110,15 +110,15 @@ func (c *checkEnv) run(t *testing.T, decls string) ([]string, error) {
 	if err := os.WriteFile(filepath.Join(c.dir, "schema", "behaviour.go"), []byte(checkHeader+decls), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	bound, err := SchemaMethods(filepath.Join(c.dir, "schema"), []string{"User", "Doc", "Comment"})
+	bound, err := NewCache().SchemaMethods(filepath.Join(c.dir, "schema"), []string{"User", "Doc", "Comment"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mixins, err := MixinBehaviour(c.dir, "./schema", c.g, offline())
+	mixins, err := NewCache().MixinBehaviour(t.Context(), c.dir, "./schema", c.g, offline())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return CheckBehaviour(c.dir, "./schema", c.g, bound, mixins, offline())
+	return NewCache().CheckBehaviour(t.Context(), c.dir, "./schema", c.g, bound, mixins, offline())
 }
 
 // lineOf is the line of behaviour.go, checkHeader and decls, that holds

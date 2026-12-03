@@ -36,11 +36,6 @@ func (e *FileError) Error() string {
 // and the generated code binds them. A file no build includes is not read, and
 // one only some builds include is a *FileError (see userFiles). A missing dir
 // is no files.
-func CheckUserFiles(dir string, entities []string) error {
-	return NewCache().CheckUserFiles(dir, entities)
-}
-
-// CheckUserFiles is the package's CheckUserFiles, which reads dir through c.
 func (c *Cache) CheckUserFiles(dir string, entities []string) error {
 	return c.userFiles(dir, 0, func(fset *token.FileSet, path string, f *ast.File) error {
 		for _, d := range f.Decls {
@@ -69,11 +64,6 @@ func (c *Cache) CheckUserFiles(dir string, entities []string) error {
 // not start with velox-gen's header has a package comment with text, not only
 // directives. A file no build includes does not count, and one only some
 // builds include is a *FileError (see userFiles). A missing dir is no files.
-func HasPackageDoc(dir string) (bool, error) {
-	return NewCache().HasPackageDoc(dir)
-}
-
-// HasPackageDoc is the package's HasPackageDoc, which reads dir through c.
 func (c *Cache) HasPackageDoc(dir string) (bool, error) {
 	found := false
 	err := c.userFiles(dir, parser.PackageClauseOnly|parser.ParseComments, func(_ *token.FileSet, _ string, f *ast.File) error {

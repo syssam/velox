@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -33,8 +34,8 @@ type MixinBound struct {
 // MixinBehaviour finds the Policy, Hooks and Interceptors methods of the
 // mixins g's entities list, and returns, per entity name, the mixins that
 // declare any, in Mixin order. A mixin's methods are read from the source of
-// its package, which go list, run in the module that holds dir, finds; the
-// schema package is the one pattern names. The source gives the methods'
+// its package, which go list, run in the module that holds dir until ctx
+// stops it, finds; the schema package is the one pattern names. The source gives the methods'
 // positions, which the errors name. A method a mixin has through an
 // embedded struct counts.
 //
@@ -48,14 +49,8 @@ type MixinBound struct {
 // mixin that is itself a generic type, whose instance velox-gen could not
 // name. A mixin with behaviour listed twice by one entity is an *Error.
 // CheckBehaviour checks the columns the methods' bodies name.
-func MixinBehaviour(dir, pattern string, g *Graph, env []string) (map[string][]MixinBound, error) {
-	return NewCache().MixinBehaviour(dir, pattern, g, env)
-}
-
-// MixinBehaviour is the package's MixinBehaviour, whose go commands and files
-// c keeps.
-func (c *Cache) MixinBehaviour(dir, pattern string, g *Graph, env []string) (map[string][]MixinBound, error) {
-	r := &mixinReader{c: c, dir: dir, env: env, dirs: map[string]string{}, pkgs: map[string]*mixinPkg{}, names: map[string]string{}}
+func (c *Cache) MixinBehaviour(ctx context.Context, dir, pattern string, g *Graph, env []string) (map[string][]MixinBound, error) {
+	r := &mixinReader{ctx: ctx, c: c, dir: dir, env: env, dirs: map[string]string{}, pkgs: map[string]*mixinPkg{}, names: map[string]string{}}
 	var paths []string
 	for _, e := range g.Entities {
 		for _, m := range e.Mixins {
@@ -68,7 +63,7 @@ func (c *Cache) MixinBehaviour(dir, pattern string, g *Graph, env []string) (map
 		return nil, nil
 	}
 	if slices.Contains(paths, g.Package) {
-		pkg, err := c.list(dir, pattern, env)
+		pkg, err := c.list(ctx, dir, pattern, env)
 		if err != nil {
 			return nil, err
 		}
@@ -76,7 +71,7 @@ func (c *Cache) MixinBehaviour(dir, pattern string, g *Graph, env []string) (map
 		paths = slices.DeleteFunc(paths, func(p string) bool { return p == g.Package })
 	}
 	if len(paths) > 0 {
-		dirs, err := c.listDirs(dir, paths, env)
+		dirs, err := c.listDirs(ctx, dir, paths, env)
 		if err != nil {
 			return nil, err
 		}
@@ -118,8 +113,8 @@ func (c *Cache) MixinBehaviour(dir, pattern string, g *Graph, env []string) (map
 
 // listDirs returns the directories of the packages at paths, by go list run
 // in dir.
-func (c *Cache) listDirs(dir string, paths []string, env []string) (map[string]string, error) {
-	out, stderr, err := c.run(dir, env, append([]string{"list", "-e", "-find", "-json=ImportPath,Dir,Error"}, paths...)...)
+func (c *Cache) listDirs(ctx context.Context, dir string, paths []string, env []string) (map[string]string, error) {
+	out, stderr, err := c.run(ctx, dir, env, append([]string{"list", "-e", "-find", "-json=ImportPath,Dir,Error"}, paths...)...)
 	if err != nil {
 		return nil, fmt.Errorf("go list %s: %w\n%s", strings.Join(paths, " "), err, strings.TrimSpace(stderr))
 	}
@@ -141,8 +136,10 @@ func (c *Cache) listDirs(dir string, paths []string, env []string) (map[string]s
 	return dirs, nil
 }
 
-// mixinReader reads the source of the packages that declare mixins.
+// mixinReader reads the source of the packages that declare mixins. It
+// lives for one MixinBehaviour call, whose ctx it holds.
 type mixinReader struct {
+	ctx   context.Context      // stops go list
 	c     *Cache               // runs go list and parses the files
 	dir   string               // where go list runs
 	env   []string             // its environment
@@ -186,7 +183,7 @@ func (r *mixinReader) pkg(path string) (*mixinPkg, error) {
 	}
 	dir, ok := r.dirs[path]
 	if !ok {
-		dirs, err := r.c.listDirs(r.dir, []string{path}, r.env)
+		dirs, err := r.c.listDirs(r.ctx, r.dir, []string{path}, r.env)
 		if err != nil {
 			return nil, err
 		}
@@ -238,7 +235,7 @@ func (r *mixinReader) find(paths []string) {
 	if len(todo) < 2 {
 		return // pkg lists one path itself
 	}
-	out, _, err := r.c.run(r.dir, r.env, append([]string{"list", "-e", "-find", "-json=ImportPath,Dir,Error"}, todo...)...)
+	out, _, err := r.c.run(r.ctx, r.dir, r.env, append([]string{"list", "-e", "-find", "-json=ImportPath,Dir,Error"}, todo...)...)
 	if err != nil {
 		return
 	}
@@ -270,7 +267,7 @@ func (r *mixinReader) pkgName(path string) (name string, ok bool) {
 	}
 	dir, ok := r.dirs[path]
 	if !ok {
-		dirs, err := r.c.listDirs(r.dir, []string{path}, r.env)
+		dirs, err := r.c.listDirs(r.ctx, r.dir, []string{path}, r.env)
 		if err != nil {
 			r.names[path] = ""
 			return "", false

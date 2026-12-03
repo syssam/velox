@@ -364,13 +364,13 @@ type pluginRun struct {
 
 // startPlugins runs, in a goroutine, pluginFiles of the plugins with the
 // bodies pluginBodies encoded. stop or wait ends it.
-func startPlugins(ctx context.Context, plugins []Plugin, bodies []pluginBody, pattern, dir, out, filesDir string, env []string) *pluginRun {
+func startPlugins(ctx context.Context, c *codegen.Cache, plugins []Plugin, bodies []pluginBody, pattern, dir, out, filesDir string, env []string) *pluginRun {
 	ctx, cancel := context.WithCancel(ctx)
 	r := &pluginRun{cancel: cancel, done: make(chan struct{})}
 	r.log.Stderr = &r.stderr
 	go func() {
 		defer close(r.done)
-		r.files, r.owners, r.err = pluginFiles(ctx, plugins, bodies, pattern, dir, out, filesDir, env, &r.log)
+		r.files, r.owners, r.err = pluginFiles(ctx, c, plugins, bodies, pattern, dir, out, filesDir, env, &r.log)
 	}()
 	return r
 }
@@ -397,14 +397,15 @@ func (r *pluginRun) stop() {
 // tools in the module of the schema package at pattern. out is the
 // directory of the package that holds the entities: the plugins' paths are
 // below it, but for a file that is not Go when filesDir is not "": its path
-// is below filesDir.
-func pluginFiles(ctx context.Context, plugins []Plugin, bodies []pluginBody, pattern, dir, out, filesDir string, env []string, log *Log) (files map[string][]byte, owners map[string]string, err error) {
+// is below filesDir. A go list of the module that c holds answers its
+// directory.
+func pluginFiles(ctx context.Context, c *codegen.Cache, plugins []Plugin, bodies []pluginBody, pattern, dir, out, filesDir string, env []string, log *Log) (files map[string][]byte, owners map[string]string, err error) {
 	if len(plugins) == 0 {
 		return nil, nil, nil
 	}
 	var mod string
 	if slices.ContainsFunc(plugins, func(p Plugin) bool { return p.Run == nil }) {
-		if mod, err = ModuleDir(ctx, dir, pattern, env); err != nil {
+		if mod, err = ModuleDir(ctx, c, dir, pattern, env); err != nil {
 			return nil, nil, err
 		}
 	}

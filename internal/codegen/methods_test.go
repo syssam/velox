@@ -31,7 +31,7 @@ func TestSchemaMethodsFindsMethods(t *testing.T) {
 		"other.go":       "package schema\n\nfunc (Comment) Policies() {}\nfunc Policy() {}\n",
 		"note.go":        "package schema\n\nfunc (Note) Interceptors() []velox.Interceptor { return nil }\nfunc (*Memo) Interceptors() []velox.Interceptor { return nil }\n",
 	})
-	got, err := SchemaMethods(dir, []string{"User", "Post", "Tag", "Comment", "Note", "Memo"})
+	got, err := NewCache().SchemaMethods(dir, []string{"User", "Post", "Tag", "Comment", "Note", "Memo"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestSchemaMethodsRefusesAWrongShape(t *testing.T) {
 		{"another package's Policy", "package schema\n\nimport \"github.com/syssam/velox\"\n\nvar _ velox.Op\n\nfunc (User) Policy() other.Policy { return other.Policy{} }\n", "User.Policy must take nothing and return velox.Policy: func (User) Policy() velox.Policy"},
 	} {
 		dir := methodsDir(t, map[string]string{"mine.go": c.src})
-		_, err := SchemaMethods(dir, []string{"User", "Post"})
+		_, err := NewCache().SchemaMethods(dir, []string{"User", "Post"})
 		line := strings.Count(c.src[:strings.Index(c.src, "func (")], "\n") + 1
 		if fe, ok := errors.AsType[*FileError](err); !ok || fe.Path != filepath.Join(dir, "mine.go") || fe.Line != line || fe.Reason != c.want {
 			t.Errorf("%s: err = %v; want a FileError at mine.go:%d: %s", c.name, err, line, c.want)
@@ -67,7 +67,7 @@ func TestSchemaMethodsRefusesAWrongShape(t *testing.T) {
 	// Not generic, a method of another type is a mixin's, which
 	// MixinBehaviour reads.
 	dir := methodsDir(t, map[string]string{"mine.go": "package schema\n\nfunc (Mixin) Hooks() []velox.Hook { return nil }\n"})
-	if got, err := SchemaMethods(dir, []string{"User", "Post"}); err != nil || len(got) != 0 {
+	if got, err := NewCache().SchemaMethods(dir, []string{"User", "Post"}); err != nil || len(got) != 0 {
 		t.Errorf("a mixin's method: %v %v", got, err)
 	}
 }
@@ -81,7 +81,7 @@ func TestSchemaMethodsRefusesTypedShape(t *testing.T) {
 		"Interceptors": "package schema\n\nfunc (User) Interceptors() []velox.Interceptor[gen.User] { return nil }\n",
 	} {
 		dir := methodsDir(t, map[string]string{"mine.go": src})
-		_, err := SchemaMethods(dir, []string{"User"})
+		_, err := NewCache().SchemaMethods(dir, []string{"User"})
 		want := "User." + m + " must take nothing and return " + behaviourResult(m) + ": func (User) " + m + "() " + behaviourResult(m)
 		if fe, ok := errors.AsType[*FileError](err); !ok || fe.Line != 3 || fe.Reason != want {
 			t.Errorf("%s: err = %v; want %s", m, err, want)
@@ -98,14 +98,14 @@ func TestCheckUserFilesRefusesBehaviour(t *testing.T) {
 		{"interceptors", "package gen\n\nfunc (*User) Interceptors() []velox.Interceptor { return nil }\n", "declares User.Interceptors in the generated package; declare it in the schema package, on User: func (User) Interceptors() []velox.Interceptor"},
 	} {
 		dir := methodsDir(t, map[string]string{"mine.go": c.src})
-		err := CheckUserFiles(dir, []string{"User"})
+		err := NewCache().CheckUserFiles(dir, []string{"User"})
 		if fe, ok := errors.AsType[*FileError](err); !ok || fe.Path != filepath.Join(dir, "mine.go") || fe.Line != 3 || fe.Reason != c.want {
 			t.Errorf("%s: err = %v; want a FileError at mine.go:3: %s", c.name, err, c.want)
 		}
 	}
 	// Another type's Hooks, and an entity's other methods, are the user's.
 	dir := methodsDir(t, map[string]string{"mine.go": "package gen\n\nfunc (*Stranger) Policy() {}\nfunc (*User) Label() string { return \"\" }\n"})
-	if err := CheckUserFiles(dir, []string{"User"}); err != nil {
+	if err := NewCache().CheckUserFiles(dir, []string{"User"}); err != nil {
 		t.Error(err)
 	}
 }
@@ -119,7 +119,7 @@ func TestSchemaMethodsIgnoresTestAndGeneratedFiles(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "dir.go"), 0o755); err != nil { // a directory is not a file
 		t.Fatal(err)
 	}
-	got, err := SchemaMethods(dir, []string{"User", "Post"})
+	got, err := NewCache().SchemaMethods(dir, []string{"User", "Post"})
 	if err != nil || len(got) != 0 {
 		t.Errorf("got %v, %v; want none", got, err)
 	}
@@ -132,7 +132,7 @@ func TestCheckUserFilesRefusesARedeclaredType(t *testing.T) {
 		"alias":   "package gen\n\ntype User = int\n",
 	} {
 		dir := methodsDir(t, map[string]string{"mine.go": src})
-		err := CheckUserFiles(dir, []string{"User"})
+		err := NewCache().CheckUserFiles(dir, []string{"User"})
 		if err == nil || !strings.Contains(err.Error(), "mine.go") || !strings.Contains(err.Error(), "type User") {
 			t.Errorf("%s: err = %v; want one naming mine.go and type User", name, err)
 		}
@@ -141,10 +141,10 @@ func TestCheckUserFilesRefusesARedeclaredType(t *testing.T) {
 
 func TestMissingDirIsNoFiles(t *testing.T) {
 	absent := filepath.Join(t.TempDir(), "absent")
-	if err := CheckUserFiles(absent, []string{"User"}); err != nil {
+	if err := NewCache().CheckUserFiles(absent, []string{"User"}); err != nil {
 		t.Error(err)
 	}
-	got, err := SchemaMethods(absent, []string{"User"})
+	got, err := NewCache().SchemaMethods(absent, []string{"User"})
 	if err != nil || len(got) != 0 {
 		t.Errorf("got %v, %v", got, err)
 	}
@@ -152,10 +152,10 @@ func TestMissingDirIsNoFiles(t *testing.T) {
 
 func TestReportsASyntaxError(t *testing.T) {
 	dir := methodsDir(t, map[string]string{"bad.go": "package gen\n\nfunc (\n"})
-	if err := CheckUserFiles(dir, []string{"User"}); err == nil || !strings.Contains(err.Error(), "bad.go") {
+	if err := NewCache().CheckUserFiles(dir, []string{"User"}); err == nil || !strings.Contains(err.Error(), "bad.go") {
 		t.Errorf("CheckUserFiles: err = %v", err)
 	}
-	if _, err := SchemaMethods(dir, []string{"User"}); err == nil || !strings.Contains(err.Error(), "bad.go") {
+	if _, err := NewCache().SchemaMethods(dir, []string{"User"}); err == nil || !strings.Contains(err.Error(), "bad.go") {
 		t.Errorf("SchemaMethods: err = %v", err)
 	}
 }
@@ -181,12 +181,12 @@ func TestHasPackageDoc(t *testing.T) {
 		{"build constraint every build meets", map[string]string{"doc.go": "//go:build go1.1 || tools\n\n// Package gen is mine.\npackage gen\n"}, true},
 		{"directive and doc", map[string]string{"doc.go": "// Package gen is mine.\n//\n//go:generate go tool velox-gen ../schema\npackage gen\n"}, true},
 	} {
-		got, err := HasPackageDoc(methodsDir(t, c.files))
+		got, err := NewCache().HasPackageDoc(methodsDir(t, c.files))
 		if err != nil || got != c.want {
 			t.Errorf("%s: got %v, %v; want %v", c.name, got, err, c.want)
 		}
 	}
-	if got, err := HasPackageDoc(filepath.Join(t.TempDir(), "missing")); err != nil || got {
+	if got, err := NewCache().HasPackageDoc(filepath.Join(t.TempDir(), "missing")); err != nil || got {
 		t.Errorf("missing dir: got %v, %v", got, err)
 	}
 }
@@ -203,7 +203,7 @@ func TestSchemaMethodsSkipsIgnoredFiles(t *testing.T) {
 		"dot prefix":        {".policy.go": policy},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := SchemaMethods(methodsDir(t, files), []string{"User"})
+			got, err := NewCache().SchemaMethods(methodsDir(t, files), []string{"User"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -213,7 +213,7 @@ func TestSchemaMethodsSkipsIgnoredFiles(t *testing.T) {
 		})
 	}
 	// Nor does a type clash with the generated ones.
-	if err := CheckUserFiles(methodsDir(t, map[string]string{"types.go": "//go:build ignore\n\npackage gen\n\ntype User struct{}\n"}), []string{"User"}); err != nil {
+	if err := NewCache().CheckUserFiles(methodsDir(t, map[string]string{"types.go": "//go:build ignore\n\npackage gen\n\ntype User struct{}\n"}), []string{"User"}); err != nil {
 		t.Error(err)
 	}
 }
@@ -241,7 +241,7 @@ func TestSchemaMethodsRefusesSystemFiles(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := methodsDir(t, map[string]string{c.file: c.src})
-			_, err := SchemaMethods(dir, []string{"User"})
+			_, err := NewCache().SchemaMethods(dir, []string{"User"})
 			if fe, ok := errors.AsType[*FileError](err); !ok || fe.Path != filepath.Join(dir, c.file) || fe.Line != c.line ||
 				!strings.Contains(fe.Reason, "velox-gen reads hooks and policies only from files that every build includes") {
 				t.Fatalf("got %v", err)
@@ -250,7 +250,7 @@ func TestSchemaMethodsRefusesSystemFiles(t *testing.T) {
 	}
 	// An ordinary file, and one whose constraint every system meets, bind.
 	dir := methodsDir(t, map[string]string{"go.mod": "module m\n\ngo 1.27.0\n", "policy.go": policy, "hooks.go": "//go:build go1.27 && (prod || !prod)\n\npackage schema\n\nfunc (User) Hooks() []velox.Hook { return nil }\n"})
-	got, err := SchemaMethods(dir, []string{"User"})
+	got, err := NewCache().SchemaMethods(dir, []string{"User"})
 	if err != nil || !reflect.DeepEqual(got, map[string]Bound{"User": {Policy: true, Hooks: true}}) {
 		t.Fatalf("got %v, %v", got, err)
 	}
@@ -364,7 +364,7 @@ func TestSchemaMethodsFindsPolicyConds(t *testing.T) {
 		// A positional literal is left to the runtime's check.
 		"pair.go": "package schema\n\nimport \"github.com/syssam/velox\"\n\nfunc (UserPair) Policy() velox.Policy {\n\treturn velox.Policy{r, w, nil}\n}\n",
 	})
-	got, err := SchemaMethods(dir, []string{"UserFriend", "UserGroup", "UserPair"})
+	got, err := NewCache().SchemaMethods(dir, []string{"UserFriend", "UserGroup", "UserPair"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +384,7 @@ func TestGenerateRefusesABidiPolicy(t *testing.T) {
 	dir := methodsDir(t, map[string]string{
 		"friend.go": "package schema\n\nimport \"github.com/syssam/velox\"\n\ntype UserFriend struct{}\n\nfunc (UserFriend) Policy() velox.Policy {\n\treturn velox.Policy{Write: w}\n}\n",
 	})
-	bound, err := SchemaMethods(dir, []string{"UserFriend"})
+	bound, err := NewCache().SchemaMethods(dir, []string{"UserFriend"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +408,7 @@ func TestSchemaMethodsPrivacyPolicy(t *testing.T) {
 		"tag.go": "package schema\n\nimport \"github.com/syssam/velox/privacy\"\n\n" +
 			"func (Tag) Policy() privacy.Policy {\n\treturn privacy.Policy{Query: nil}\n}\n",
 	})
-	got, err := SchemaMethods(dir, []string{"Doc", "Note", "Tag"})
+	got, err := NewCache().SchemaMethods(dir, []string{"Doc", "Note", "Tag"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +422,7 @@ func TestSchemaMethodsPrivacyPolicy(t *testing.T) {
 	}
 	// privacy names a Policy only for Policy.
 	dir = methodsDir(t, map[string]string{"mine.go": "package schema\n\nimport (\n\t\"github.com/syssam/velox\"\n\t\"github.com/syssam/velox/privacy\"\n)\n\nvar _ velox.Op\n\nfunc (Doc) Hooks() []privacy.Hook { return nil }\n"})
-	if _, err := SchemaMethods(dir, []string{"Doc"}); err == nil {
+	if _, err := NewCache().SchemaMethods(dir, []string{"Doc"}); err == nil {
 		t.Error("Hooks of privacy is accepted")
 	}
 }

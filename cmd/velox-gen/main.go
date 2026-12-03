@@ -333,7 +333,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -440,10 +439,6 @@ func runGenCommand(name string, args []string, dir string, env []string, stdout,
 		// as verify does below.
 		f.check = *checkOnly
 		return runGenerate(f, pattern, dir, env, stdout, stderr)
-	}
-	if _, err := genrun.SchemaPackage(dir, patterns, env); err != nil {
-		_, _ = fmt.Fprintf(stderr, "velox-gen: %v\n", genrun.ExplainLoad(context.Background(), dir, pattern, f.outDir(dir), env, err, nil))
-		return 1
 	}
 	return runGenerateVerify(f, pattern, dir, env, stdout, stderr)
 }

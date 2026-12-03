@@ -23,6 +23,7 @@ import (
 	"github.com/syssam/velox"
 	"github.com/syssam/velox/internal/codegen"
 	"github.com/syssam/velox/internal/codegen/loadjson"
+	"github.com/syssam/velox/internal/genrun"
 )
 
 // openDB opens dsn with the driver of d: "pgx", "mysql" or "sqlite", whose
@@ -66,6 +67,14 @@ func loadSchema(dir, pattern string, env []string) (*loadjson.Model, error) {
 	ctx, stop := notifyContext()
 	defer stop()
 	return codegen.Load(ctx, dir, pattern, env)
+}
+
+// schemaPackage is genrun.SchemaPackage under notifyContext: an interrupt
+// stops its go list.
+func schemaPackage(dir string, patterns, env []string) (string, error) {
+	ctx, stop := notifyContext()
+	defer stop()
+	return genrun.SchemaPackage(ctx, dir, patterns, env)
 }
 
 // signalContext is the context of a subcommand that opens a database:

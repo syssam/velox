@@ -53,7 +53,7 @@ func runMigrateBaseline(args []string, dir string, env []string, stdout, stderr 
 	}
 
 	// The schema package, as -dialect sees it.
-	pattern, err := genrun.SchemaPackage(dir, patterns, env)
+	pattern, err := schemaPackage(dir, patterns, env)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "velox-gen: %v\n", err)
 		return 1

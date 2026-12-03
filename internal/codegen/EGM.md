@@ -15,7 +15,7 @@ The fixture packages `internal/errors`, `internal/other` and `internal/sch`
 here instead of in their own contracts.
 
 ## Interface
-- Pipeline: `Inspect`/`InspectContext` list schema candidates, `Load` returns a `*loadjson.Model`, `Build(m)` returns a `*Graph`, `Lower(g, Config)` returns an `*Out`, and `Render(o)` returns `[]File`. `Generate` is `Lower` then `Render` [load.go:Load] [build.go:Build] [lower.go:Lower] [render.go:Render].
+- Pipeline: `Cache.Inspect` lists schema candidates, `Load` returns a `*loadjson.Model`, `Build(m)` returns a `*Graph`, `Lower(g, Config)` returns an `*Out`, and `Render(o)` returns `[]File`. `Generate` is `Lower` then `Render` [load.go:Load] [build.go:Build] [lower.go:Lower] [render.go:Render].
 - Graph model: `Graph`, `Entity`, `Field`, `Edge`, `Rel`, `Index`, with `Graph.Entity`, `Entity.Field` and `Entity.Edge` lookups [graph.go:Graph].
 - Output model: `Out`, `OutEntity`, `OutField`, `OutRel`, `OutIndex`, `OutEnum`, `OutCheck`, `File`, `Config`, `FuncPkg` [out.go:Out] [out.go:Config] [render.go:File] [funcs.go:FuncPkg].
 - Behaviour: `SchemaMethods` and `Behaviour` return `map[string]Bound`. `MixinBehaviour` returns `[]MixinBound` per entity. `CheckBehaviour` returns warnings and refusals. `CheckGenImports` refuses a schema that imports gen [behaviour.go:SchemaMethods] [behaviour.go:Behaviour] [mixins.go:MixinBehaviour] [linked.go:CheckBehaviour].
@@ -24,7 +24,7 @@ here instead of in their own contracts.
 - Warnings: `EdgeSchemaWarnings`, `SoftDeleteWarnings` [edgeschema_check.go:EdgeSchemaWarnings] [softdelete_check.go:SoftDeleteWarnings].
 - `FuncPackages` lists the packages of default and validator funcs [funcs.go:FuncPackages].
 - Errors: `Error` (`Pos`, `Schema`, `Where`, `Reason`), `FileError` (`Path`, `Line`, `Reason`), `NoSchemas` [graph.go:Error] [methods.go:FileError] [discover.go:NoSchemas].
-- `Cache`, `NewCache`, `WithCache`, `CacheOf`: one run's memo of `go list`/`go env` output and parsed user files, with Cache methods mirroring the package functions [cache.go:Cache]. `Cache.ModuleDir(dir, pattern, env)` has no package-level twin. It answers from a held, successful `go list` and reports ok=false when it holds none; `internal/genrun.ModuleDir` relies on it [cache.go:ModuleDir].
+- `Cache`, `NewCache`: one run's memo of `go list`/`go env` output and parsed user files [cache.go:Cache]. The passes are Cache methods: `Inspect`, `Behaviour`, `CheckGenImports`, `MixinBehaviour`, `CheckBehaviour` and `FuncPackages` take a `ctx` that stops their go commands; `SchemaMethods`, `CheckUserFiles` and `HasPackageDoc` read files only. The caller passes the Cache explicitly. `Cache.ModuleDir(dir, pattern, env)` answers from a held, successful `go list` and reports ok=false when it holds none; `internal/genrun.ModuleDir` relies on it [cache.go:ModuleDir].
 - `TempPrefix` (`.velox-gen-`) starts the name of `Load`'s temp directory; `SweepStaleDirs(modDir, prefix, now)` removes the directories of `modDir` with that prefix last modified more than `StaleAfter` (one hour) before `now`, and `velox-gen verify` uses it for its own directories [load.go:TempPrefix] [load.go:StaleAfter] [load.go:SweepStaleDirs].
 - `GeneratedCodeVersion = 33` is the N of `velox.GeneratedCodeIsVersionN` [out.go:GeneratedCodeVersion].
 
@@ -44,10 +44,10 @@ here instead of in their own contracts.
 - User files in the generated directory may not declare entity-named types or Hooks/Interceptors/Policy methods. A file only some builds include is a `*FileError` [methods.go:CheckUserFiles].
 - `Field.MarshalJSON` and `json:"-"` tags keep checkout paths (`Pos`) out of the JSON and the generated output. `Field.MarshalJSON` also clears `DefaultRef`, `UpdateDefaultRef` and `ValidatorRefs`, the loader's function names, so the plugin model does not carry them [graph.go:Field.MarshalJSON].
 - The loader's model version must equal `loadjson.Version`, else load fails with "update velox-gen and the velox module together" [load.go:decodeModel].
-- A `Cache` serves one run and is safe for concurrent use. It memoises only `go list` and `go env`, and not a command whose context was cancelled [cache.go:runContext].
+- A `Cache` serves one run and is safe for concurrent use. It memoises only `go list` and `go env`, and not a command whose context was cancelled [cache.go:run].
 
 ## Side Effects
-- Runs the `go` command (`list`, `env`, `run`) in the user's module, with the caller's env or `os.Environ()` [cache.go:runContext].
+- Runs the `go` command (`list`, `env`, `run`) in the user's module, with the caller's env or `os.Environ()` [cache.go:run].
 - `Load` first sweeps `.velox-gen-*` directories of the module that are over an hour old (a SIGKILLed run left them), then writes a temporary `.velox-gen-*` directory with a `main.go` inside the user's module, `go run`s it, and removes the directory. A younger directory may be a concurrent run's and is left alone. The sweep removes what it can and reports nothing [load.go:Cache.Load] [load.go:SweepStaleDirs].
 - `Load` installs no signal handler. Its `ctx` stops `go run` (with a one-second `WaitDelay` for the program's pipes), and a deferred call deletes the temp directory; velox-gen cancels that `ctx` on SIGINT/SIGTERM [load.go:Cache.Load, cache.go:runContext].
 - Reads and parses user `.go` files and type-checks packages from source against `go list` export data [cache.go:Cache] [linked.go:CheckBehaviour].

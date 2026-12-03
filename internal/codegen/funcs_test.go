@@ -149,7 +149,7 @@ func Check(s string) error {
 		t.Fatal(err)
 	}
 	cfg := Config{Package: "gen", GenPath: "example.com/tmp/gen"}
-	if cfg.Funcs, err = FuncPackages(dir, g, cfg, offline()); err != nil {
+	if cfg.Funcs, err = NewCache().FuncPackages(t.Context(), dir, g, cfg, offline()); err != nil {
 		t.Fatal(err)
 	}
 	if p := cfg.Funcs["example.com/tmp/schema/internal/clock"]; p.Gen {

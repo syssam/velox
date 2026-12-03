@@ -66,7 +66,7 @@ func runMigrateRebase(args []string, dir string, env []string, stdout, stderr io
 		return c.fail(1, errors.New("velox.json: no dialect postgres, mysql or sqlite"))
 	}
 
-	pattern, err := genrun.SchemaPackage(dir, patterns, env)
+	pattern, err := schemaPackage(dir, patterns, env)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "velox-gen: %v\n", err)
 		return 1

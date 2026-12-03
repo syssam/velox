@@ -58,16 +58,16 @@ func e2eModule(t *testing.T, cfg Config, schemaDirs, userDirs []string, testFile
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Funcs, err = FuncPackages(dir, g, cfg, offline()); err != nil {
+	if cfg.Funcs, err = NewCache().FuncPackages(t.Context(), dir, g, cfg, offline()); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Mixins == nil {
-		if cfg.Mixins, err = MixinBehaviour(dir, "./schema", g, offline()); err != nil {
+		if cfg.Mixins, err = NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline()); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// As velox-gen does: the behaviour's names are checked before generating.
-	if _, err = CheckBehaviour(dir, "./schema", g, cfg.Bound, cfg.Mixins, offline()); err != nil {
+	if _, err = NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, cfg.Bound, cfg.Mixins, offline()); err != nil {
 		t.Fatal(err)
 	}
 	out, err := Generate(g, cfg)

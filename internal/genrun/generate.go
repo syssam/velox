@@ -76,18 +76,19 @@ func IsGenerated(path string) bool {
 // SchemaPackage is the schema package the command works on: the one pattern
 // named, or DefaultSchema when none is; the caller refuses more than one, as
 // a usage error. The package must declare schemas; an error is a package that
-// cannot be read, as go list says it, or one that declares none.
-func SchemaPackage(dir string, patterns, env []string) (string, error) {
+// cannot be read, as go list says it, or one that declares none. ctx stops
+// go list.
+func SchemaPackage(ctx context.Context, dir string, patterns, env []string) (string, error) {
 	pattern := DefaultSchema
 	if len(patterns) == 1 {
 		pattern = patterns[0]
 	}
-	return schemaPackage(context.Background(), dir, pattern, env)
+	return schemaPackage(ctx, codegen.NewCache(), dir, pattern, env)
 }
 
-// schemaPackage is SchemaPackage for the pattern, whose go list ctx stops.
-func schemaPackage(ctx context.Context, dir, pattern string, env []string) (string, error) {
-	importPath, _, schemas, err := codegen.InspectContext(ctx, dir, pattern, env)
+// schemaPackage is SchemaPackage for the pattern, which reads through c.
+func schemaPackage(ctx context.Context, c *codegen.Cache, dir, pattern string, env []string) (string, error) {
+	importPath, _, schemas, err := c.Inspect(ctx, dir, pattern, env)
 	if err != nil {
 		return "", RelErrors(dir, err)
 	}
@@ -144,20 +145,21 @@ type Model struct {
 // the schema, which go list reports with no chain: the reason names the
 // chain. A behaviour method of a shape velox-gen does not bind, such as an
 // older velox's typed one, may not compile: when schemas, the schemas'
-// names, are known, the reason names the shape velox-gen binds.
-func ExplainLoad(ctx context.Context, dir, pattern, out string, env []string, err error, schemas []string) error {
+// names, are known, the reason names the shape velox-gen binds. It reads
+// through c, and ctx stops its go commands.
+func ExplainLoad(ctx context.Context, c *codegen.Cache, dir, pattern, out string, env []string, err error, schemas []string) error {
 	genPath, perr := DirImportPath(ctx, out, env)
 	if perr != nil {
 		return err
 	}
 	var cerr error
-	switch c := codegen.CacheOf(ctx); {
+	switch {
 	case schemas != nil:
-		_, cerr = c.Behaviour(dir, pattern, genPath, env, schemas)
+		_, cerr = c.Behaviour(ctx, dir, pattern, genPath, env, schemas)
 	case strings.Contains(err.Error(), "import cycle not allowed"):
 		// go list's words for the cycle: another failure to list the
 		// package, such as a file only some builds include, is its own.
-		cerr = c.CheckGenImports(dir, pattern, genPath, env)
+		cerr = c.CheckGenImports(ctx, dir, pattern, genPath, env)
 	}
 	if cerr != nil {
 		return RelErrors(dir, cerr)
@@ -166,18 +168,16 @@ func ExplainLoad(ctx context.Context, dir, pattern, out string, env []string, er
 }
 
 // LoadModel loads and builds the schema package at pattern and lowers the
-// graph to the names of its generated entities. It reads through the
-// codegen.Cache ctx carries, or a new one.
-func LoadModel(ctx context.Context, dir, pattern, out, pkg string, env []string) (*Model, error) {
-	ctx = codegen.WithCache(ctx)
-	c := codegen.CacheOf(ctx)
-	importPath, name, schemas, err := c.InspectContext(ctx, dir, pattern, env)
+// graph to the names of its generated entities. It reads through c, and
+// ctx stops its go commands.
+func LoadModel(ctx context.Context, c *codegen.Cache, dir, pattern, out, pkg string, env []string) (*Model, error) {
+	importPath, name, schemas, err := c.Inspect(ctx, dir, pattern, env)
 	if err != nil {
-		return nil, ExplainLoad(ctx, dir, pattern, out, env, RelErrors(dir, err), nil)
+		return nil, ExplainLoad(ctx, c, dir, pattern, out, env, RelErrors(dir, err), nil)
 	}
 	m, err := c.Load(ctx, dir, pattern, env)
 	if err != nil {
-		return nil, ExplainLoad(ctx, dir, pattern, out, env, RelErrors(dir, err), schemas)
+		return nil, ExplainLoad(ctx, c, dir, pattern, out, env, RelErrors(dir, err), schemas)
 	}
 	g, err := codegen.Build(m)
 	if err != nil {
@@ -223,22 +223,21 @@ func (l *Log) pluginWarn(name, text string) {
 // behaviour names (codegen.CheckBehaviour), whose warnings go to log
 // with codegen.SoftDeleteWarnings', codegen.EdgeSchemaWarnings' and
 // codegen.RecursiveViaWarnings'.
-// UserDoc is left for the caller.
-func genConfig(ctx context.Context, gm *Model, dir, pattern, genPath, pkg string, env []string, log *Log) (codegen.Config, error) {
+// UserDoc is left for the caller. It reads through c.
+func genConfig(ctx context.Context, c *codegen.Cache, gm *Model, dir, pattern, genPath, pkg string, env []string, log *Log) (codegen.Config, error) {
 	cfg := codegen.Config{Package: pkg, SchemaPath: gm.ImportPath, SchemaName: gm.Name}
-	c := codegen.CacheOf(ctx)
-	bound, err := c.Behaviour(dir, pattern, genPath, env, gm.Names)
+	bound, err := c.Behaviour(ctx, dir, pattern, genPath, env, gm.Names)
 	if err != nil {
 		return cfg, err
 	}
 	cfg.GenPath = genPath
 	cfg.Bound = bound
-	mixins, err := c.MixinBehaviour(dir, pattern, gm.Graph, env)
+	mixins, err := c.MixinBehaviour(ctx, dir, pattern, gm.Graph, env)
 	if err != nil {
 		return cfg, RelErrors(dir, err)
 	}
 	cfg.Mixins = mixins
-	warnings, err := c.CheckBehaviour(dir, pattern, gm.Graph, bound, mixins, env)
+	warnings, err := c.CheckBehaviour(ctx, dir, pattern, gm.Graph, bound, mixins, env)
 	warnings = append(warnings, codegen.SoftDeleteWarnings(gm.Graph)...)
 	warnings = append(warnings, codegen.EdgeSchemaWarnings(gm.Graph)...)
 	warnings = append(warnings, codegen.RecursiveViaWarnings(gm.Graph)...)
@@ -248,7 +247,7 @@ func genConfig(ctx context.Context, gm *Model, dir, pattern, genPath, pkg string
 	if err != nil {
 		return cfg, RelErrors(dir, err)
 	}
-	if cfg.Funcs, err = c.FuncPackages(dir, gm.Graph, cfg, env); err != nil {
+	if cfg.Funcs, err = c.FuncPackages(ctx, dir, gm.Graph, cfg, env); err != nil {
 		return cfg, err
 	}
 	return cfg, nil
@@ -266,10 +265,8 @@ type Output struct {
 // schema package at pattern, and runs the plugins on the model. A plugin's
 // file that is not Go is below filesDir (FilesDir) when it is not "". The
 // files of the user's in out are checked against what velox-gen writes.
-// Nothing is written. It reads through the codegen.Cache ctx carries, or a
-// new one.
-func BuildOutput(ctx context.Context, plugins []Plugin, gm *Model, pattern, dir, out, filesDir, pkg string, env []string, log *Log) (*Output, error) {
-	ctx = codegen.WithCache(ctx)
+// Nothing is written. It reads through c.
+func BuildOutput(ctx context.Context, c *codegen.Cache, plugins []Plugin, gm *Model, pattern, dir, out, filesDir, pkg string, env []string, log *Log) (*Output, error) {
 	genPath, err := DirImportPath(ctx, out, env)
 	if err != nil {
 		return nil, err
@@ -277,13 +274,12 @@ func BuildOutput(ctx context.Context, plugins []Plugin, gm *Model, pattern, dir,
 	// The plugins run beside velox-gen's own work, on a model encoded
 	// first; what they print and their error come after velox-gen's own, as
 	// in a run that calls them last. A run that fails first stops them.
-	plugged := startPlugins(ctx, plugins, pluginBodies(plugins, gm, pkg, genPath), pattern, dir, out, filesDir, env)
+	plugged := startPlugins(ctx, c, plugins, pluginBodies(plugins, gm, pkg, genPath), pattern, dir, out, filesDir, env)
 	defer plugged.stop()
-	cfg, err := genConfig(ctx, gm, dir, pattern, genPath, pkg, env, log)
+	cfg, err := genConfig(ctx, c, gm, dir, pattern, genPath, pkg, env, log)
 	if err != nil {
 		return nil, err
 	}
-	c := codegen.CacheOf(ctx)
 	if err := c.CheckUserFiles(out, gm.Names); err != nil {
 		return nil, err
 	}
@@ -334,7 +330,7 @@ type Result struct {
 // write's own error.
 func Run(ctx context.Context, dir string, c Config) (Result, error) {
 	dir = cmp.Or(dir, ".")
-	ctx = codegen.WithCache(ctx)
+	cache := codegen.NewCache()
 	stdout, stderr := c.Stdout, c.Stderr
 	if stdout == nil {
 		stdout = io.Discard
@@ -353,8 +349,8 @@ func Run(ctx context.Context, dir string, c Config) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return done(err)
 	}
-	if _, err := schemaPackage(ctx, dir, pattern, c.Env); err != nil {
-		return done(ExplainLoad(ctx, dir, pattern, out, c.Env, err, nil))
+	if _, err := schemaPackage(ctx, cache, dir, pattern, c.Env); err != nil {
+		return done(ExplainLoad(ctx, cache, dir, pattern, out, c.Env, err, nil))
 	}
 	pkg, err := PackageName(out, c.Package)
 	if err != nil {
@@ -364,11 +360,11 @@ func Run(ctx context.Context, dir string, c Config) (Result, error) {
 	if err != nil {
 		return done(err)
 	}
-	gm, err := LoadModel(ctx, dir, pattern, out, pkg, c.Env)
+	gm, err := LoadModel(ctx, cache, dir, pattern, out, pkg, c.Env)
 	if err != nil {
 		return done(err)
 	}
-	o, err := BuildOutput(ctx, c.Plugins, gm, pattern, dir, out, files, pkg, c.Env, log)
+	o, err := BuildOutput(ctx, cache, c.Plugins, gm, pattern, dir, out, files, pkg, c.Env, log)
 	if err != nil {
 		return done(relFileError(dir, err))
 	}
@@ -453,9 +449,9 @@ func relFileError(dir string, err error) error {
 }
 
 // ModuleDir is the directory of the module that holds the package at pattern.
-// A go list of it the codegen.Cache of ctx holds answers it.
-func ModuleDir(ctx context.Context, dir, pattern string, env []string) (string, error) {
-	if mod, ok := codegen.CacheOf(ctx).ModuleDir(dir, pattern, env); ok {
+// A go list of it that c holds answers it.
+func ModuleDir(ctx context.Context, c *codegen.Cache, dir, pattern string, env []string) (string, error) {
+	if mod, ok := c.ModuleDir(dir, pattern, env); ok {
 		return mod, nil
 	}
 	cmd := exec.CommandContext(ctx, "go", "list", "-f", "{{.Module.Dir}}", pattern)

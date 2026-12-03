@@ -65,7 +65,8 @@ const listFields = "-json=ImportPath,Name,Dir,GoFiles,IgnoredGoFiles,Module,Erro
 // the import path of the one package it names and the types of the package
 // that may be schemas, sorted (see candidates). Load decides which are. It
 // does not compile or run any of the package's code. env is the environment
-// of the go command; nil means os.Environ().
+// of the go command; nil means os.Environ(). ctx stops the go commands,
+// and c keeps their output and the files.
 //
 // An error says that pattern names no package, more than one, or is not in a
 // module, or is one go list reports as it wrote it, such as a go.mod that needs
@@ -73,32 +74,20 @@ const listFields = "-json=ImportPath,Name,Dir,GoFiles,IgnoredGoFiles,Module,Erro
 // the package that only some builds include, or an unexported struct that
 // embeds schema.Schema and that no type embeds. A package that has no
 // candidates is not an error: schemas is empty. name is the package's name.
-func Inspect(dir, pattern string, env []string) (importPath, name string, schemas []string, err error) {
-	return InspectContext(context.Background(), dir, pattern, env)
-}
-
-// InspectContext is Inspect, whose go commands ctx stops.
-func InspectContext(ctx context.Context, dir, pattern string, env []string) (importPath, name string, schemas []string, err error) {
-	return CacheOf(ctx).InspectContext(ctx, dir, pattern, env)
-}
-
-// InspectContext is the package's InspectContext, whose go commands and
-// files c keeps.
-func (c *Cache) InspectContext(ctx context.Context, dir, pattern string, env []string) (importPath, name string, schemas []string, err error) {
-	pkg, names, err := c.inspectContext(ctx, dir, pattern, env)
+func (c *Cache) Inspect(ctx context.Context, dir, pattern string, env []string) (importPath, name string, schemas []string, err error) {
+	pkg, names, err := c.inspect(ctx, dir, pattern, env)
 	if err != nil {
 		return "", "", nil, err
 	}
 	return pkg.ImportPath, pkg.Name, names, nil
 }
 
-// inspectContext is Inspect's work, which returns the package go list
-// reports; ctx stops its go commands. A file that only some builds include
-// is refused: velox-gen generates one model for every build. A file no
-// build includes, such as one behind //go:build ignore, and a _test.go file
-// are not read.
-func (c *Cache) inspectContext(ctx context.Context, dir, pattern string, env []string) (*listed, []string, error) {
-	pkg, err := c.listContext(ctx, dir, pattern, env)
+// inspect is Inspect's work, which returns the package go list
+// reports. A file that only some builds include is refused: velox-gen
+// generates one model for every build. A file no build includes, such as
+// one behind //go:build ignore, and a _test.go file are not read.
+func (c *Cache) inspect(ctx context.Context, dir, pattern string, env []string) (*listed, []string, error) {
+	pkg, err := c.list(ctx, dir, pattern, env)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -166,7 +155,7 @@ func Load(ctx context.Context, dir, pattern string, env []string) (*loadjson.Mod
 
 // Load is the package's Load, whose go commands and files c keeps.
 func (c *Cache) Load(ctx context.Context, dir, pattern string, env []string) (*loadjson.Model, error) {
-	pkg, cands, err := c.inspectContext(ctx, dir, pattern, env)
+	pkg, cands, err := c.inspect(ctx, dir, pattern, env)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +170,7 @@ func (c *Cache) Load(ctx context.Context, dir, pattern string, env []string) (*l
 	// ctx stops go run, and tmp is removed. A process a signal ends leaves
 	// tmp behind; the next Load sweeps it (SweepStaleDirs).
 	defer func() { _ = os.RemoveAll(tmp) }()
-	exp, err := c.exports(pkg.Module.Dir, pkg.ImportPath, env)
+	exp, err := c.exports(ctx, pkg.Module.Dir, pkg.ImportPath, env)
 	if err != nil {
 		return nil, fmt.Errorf("loading %s:\n%w", pkg.ImportPath, err)
 	}
@@ -195,7 +184,7 @@ func (c *Cache) Load(ctx context.Context, dir, pattern string, env []string) (*l
 	if err := os.WriteFile(filepath.Join(tmp, "main.go"), program(pkg.ImportPath, names), 0o644); err != nil {
 		return nil, err
 	}
-	out, stderr, err := c.runContext(ctx, pkg.Module.Dir, env, "run", "./"+filepath.Base(tmp))
+	out, stderr, err := c.run(ctx, pkg.Module.Dir, env, "run", "./"+filepath.Base(tmp))
 	if err != nil {
 		msg := strings.ReplaceAll(stderr, tmp, "velox-gen")
 		msg = strings.ReplaceAll(msg, filepath.Base(tmp), "velox-gen")
@@ -273,14 +262,10 @@ func decodeModel(b []byte) (*loadjson.Model, error) {
 	return &m, nil
 }
 
-// list runs go list for pattern and returns the one package it names.
-func (c *Cache) list(dir, pattern string, env []string) (*listed, error) {
-	return c.listContext(context.Background(), dir, pattern, env)
-}
-
-// listContext is list, whose go commands ctx stops.
-func (c *Cache) listContext(ctx context.Context, dir, pattern string, env []string) (*listed, error) {
-	out, stderr, err := c.runContext(ctx, dir, env, "list", listFields, pattern)
+// list runs go list for pattern and returns the one package it names; ctx
+// stops its go commands.
+func (c *Cache) list(ctx context.Context, dir, pattern string, env []string) (*listed, error) {
+	out, stderr, err := c.run(ctx, dir, env, "list", listFields, pattern)
 	if err != nil {
 		msg := strings.TrimSpace(stderr)
 		switch {
@@ -321,7 +306,7 @@ func decodeListed(out, pattern string) (*listed, error) {
 
 // inModule reports whether the go command in dir runs in a module.
 func (c *Cache) inModule(ctx context.Context, dir string, env []string) bool {
-	out, _, err := c.runContext(ctx, dir, env, "env", "GOMOD")
+	out, _, err := c.run(ctx, dir, env, "env", "GOMOD")
 	mod := strings.TrimSpace(out)
 	return err != nil || (mod != "" && mod != os.DevNull)
 }

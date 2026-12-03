@@ -36,27 +36,6 @@ func NewCache() *Cache {
 	return &Cache{fset: token.NewFileSet(), goOut: map[string]goResult{}, files: map[string]*cachedFile{}, dirs: map[string]*cachedDir{}}
 }
 
-// cacheKey is the context key of a run's Cache.
-type cacheKey struct{}
-
-// WithCache returns ctx carrying a new Cache, which CacheOf returns, or ctx
-// itself when it carries one already. The passes given the context read
-// through one Cache.
-func WithCache(ctx context.Context) context.Context {
-	if c, ok := ctx.Value(cacheKey{}).(*Cache); ok && c != nil {
-		return ctx
-	}
-	return context.WithValue(ctx, cacheKey{}, NewCache())
-}
-
-// CacheOf returns the Cache ctx carries, or a new one when it carries none.
-func CacheOf(ctx context.Context) *Cache {
-	if c, ok := ctx.Value(cacheKey{}).(*Cache); ok && c != nil {
-		return c
-	}
-	return NewCache()
-}
-
 // goResult is what one go command wrote, and its error.
 type goResult struct {
 	stdout, stderr string
@@ -64,15 +43,10 @@ type goResult struct {
 }
 
 // run runs go with args in dir and returns what it wrote to stdout and
-// stderr. A nil env means os.Environ().
-func (c *Cache) run(dir string, env []string, args ...string) (stdout, stderr string, err error) {
-	return c.runContext(context.Background(), dir, env, args...)
-}
-
-// runContext is run, whose command ctx stops. The output of go list and go
-// env is kept: the same command, in the same directory and environment, is
-// run once. A command ctx stopped is not kept.
-func (c *Cache) runContext(ctx context.Context, dir string, env []string, args ...string) (stdout, stderr string, err error) {
+// stderr; ctx stops the command. A nil env means os.Environ(). The output
+// of go list and go env is kept: the same command, in the same directory
+// and environment, is run once. A command ctx stopped is not kept.
+func (c *Cache) run(ctx context.Context, dir string, env []string, args ...string) (stdout, stderr string, err error) {
 	memo := len(args) > 0 && (args[0] == "list" || args[0] == "env")
 	key := dir + "\x00" + strings.Join(env, "\x00") + "\x01" + strings.Join(args, "\x00")
 	if memo {

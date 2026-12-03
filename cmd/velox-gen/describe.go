@@ -21,7 +21,7 @@ func runDescribe(args []string, dir string, env []string, stdout, stderr io.Writ
 		return tooMany("describe", fs, stderr)
 	}
 	err := func() error {
-		pattern, err := genrun.SchemaPackage(dir, rest, env)
+		pattern, err := schemaPackage(dir, rest, env)
 		if err != nil {
 			return err
 		}

@@ -3,6 +3,7 @@ package codegen
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -242,8 +243,8 @@ func posString(p token.Position) string {
 // dependencies, and returns the export data file of each package by import
 // path. A package that does not compile is an error that names it, and the
 // chain of imports that reaches it from the schema package.
-func (c *Cache) exports(dir, importPath string, env []string) (map[string]string, error) {
-	out, stderr, err := c.run(dir, env, "list", "-e", "-export", "-deps", "-json=ImportPath,Export,Imports,Error", importPath)
+func (c *Cache) exports(ctx context.Context, dir, importPath string, env []string) (map[string]string, error) {
+	out, stderr, err := c.run(ctx, dir, env, "list", "-e", "-export", "-deps", "-json=ImportPath,Export,Imports,Error", importPath)
 	if err != nil {
 		msg := strings.TrimSpace(stderr)
 		if msg == "" {

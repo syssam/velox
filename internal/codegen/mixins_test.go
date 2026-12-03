@@ -87,7 +87,7 @@ func mixinBehaviour(t *testing.T, g *Graph, dir, behaviour string) (map[string][
 	if err := os.WriteFile(filepath.Join(dir, "schema", "mixins.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return MixinBehaviour(dir, "./schema", g, offline())
+	return NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline())
 }
 
 // TestMixinMethodShapeRefused: a mixin's behaviour method that is generic,
@@ -143,7 +143,7 @@ func (Note) Mixin() []schema.Mixin { return []schema.Mixin{G[int]{}} }
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = MixinBehaviour(dir, "./schema", g, offline())
+	_, err = NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline())
 	if fe, ok := errors.AsType[*FileError](err); !ok || !strings.Contains(fe.Reason, "G is a generic type, whose instance velox-gen cannot name") || fe.Line != 11 {
 		t.Fatalf("got %v", err)
 	}
@@ -204,7 +204,7 @@ func TestMixinBehaviourOrder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "schema", "mixins.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	mixins, err = MixinBehaviour(dir, "./schema", g, offline())
+	mixins, err = NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func (Note) Mixin() []schema.Mixin { return []schema.Mixin{tenancy.InOrg{}} }
 	if err != nil {
 		t.Fatal(err)
 	}
-	mixins, err := MixinBehaviour(dir, "./schema", g, offline())
+	mixins, err := NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +416,7 @@ func mixinBehaviourB(t *testing.T, g *Graph, dir, decl, behaviour string) (map[s
 	if err := os.WriteFile(filepath.Join(dir, "schema", "mixins.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return MixinBehaviour(dir, "./schema", g, offline())
+	return NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline())
 }
 
 // TestMixinResultRefused: a behaviour method's result must be a slice of
@@ -492,7 +492,7 @@ func TestMixinEmbedsOtherPackage(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "schema", "mixins.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := MixinBehaviour(dir, "./schema", g, offline())
+	_, err := NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline())
 	if fe, ok := errors.AsType[*FileError](err); !ok || filepath.Base(fe.Path) != "o.go" || fe.Line != 7 || !strings.Contains(fe.Reason, "Base.Hooks: behaviour methods are not generic") {
 		t.Fatalf("got %v", err)
 	}
@@ -516,12 +516,12 @@ func TestMixinPackageErrors(t *testing.T) {
 	})
 	t.Run("a bad pattern", func(t *testing.T) {
 		g, dir := mixinModule(t)
-		if _, err := MixinBehaviour(dir, "./gone", g, offline()); err == nil || !strings.Contains(err.Error(), "gone") {
+		if _, err := NewCache().MixinBehaviour(t.Context(), dir, "./gone", g, offline()); err == nil || !strings.Contains(err.Error(), "gone") {
 			t.Fatalf("got %v", err)
 		}
 	})
 	t.Run("go list fails", func(t *testing.T) {
-		_, err := NewCache().listDirs(filepath.Join(t.TempDir(), "gone"), []string{"example.com/x"}, offline())
+		_, err := NewCache().listDirs(t.Context(), filepath.Join(t.TempDir(), "gone"), []string{"example.com/x"}, offline())
 		if err == nil || !strings.HasPrefix(err.Error(), "go list example.com/x: ") {
 			t.Fatalf("got %v", err)
 		}

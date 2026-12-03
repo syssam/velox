@@ -116,18 +116,18 @@ func TestCacheGoCommands(t *testing.T) {
 	c := NewCache()
 	env := offline()
 	for range 3 {
-		if _, _, err := c.run(dir, env, "env", "GOMOD"); err != nil {
+		if _, _, err := c.run(t.Context(), dir, env, "env", "GOMOD"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := c.run(dir, env, "env", "GOOS"); err != nil {
+	if _, _, err := c.run(t.Context(), dir, env, "env", "GOOS"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := c.run(t.TempDir(), env, "env", "GOMOD"); err != nil {
+	if _, _, err := c.run(t.Context(), t.TempDir(), env, "env", "GOMOD"); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, _, err := c.run(dir, env, "version"); err != nil {
+		if _, _, err := c.run(t.Context(), dir, env, "version"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,10 +138,10 @@ func TestCacheGoCommands(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	c = NewCache()
-	if _, _, err := c.runContext(ctx, dir, env, "env", "GOMOD"); err == nil {
+	if _, _, err := c.run(ctx, dir, env, "env", "GOMOD"); err == nil {
 		t.Fatal("a stopped command: no error")
 	}
-	if _, _, err := c.run(dir, env, "env", "GOMOD"); err != nil {
+	if _, _, err := c.run(t.Context(), dir, env, "env", "GOMOD"); err != nil {
 		t.Errorf("after a stopped command: %v", err)
 	}
 	if len(c.ran) != 2 {
@@ -155,10 +155,10 @@ func TestCacheListOnce(t *testing.T) {
 	dir := module(t, map[string]string{"schema/user.go": userSchema})
 	c := NewCache()
 	ctx := context.Background()
-	if _, _, _, err := c.InspectContext(ctx, dir, "./schema", offline()); err != nil {
+	if _, _, _, err := c.Inspect(ctx, dir, "./schema", offline()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Behaviour(dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"}); err != nil {
+	if _, err := c.Behaviour(t.Context(), dir, "./schema", "example.com/tmp/gen", offline(), []string{"User"}); err != nil {
 		t.Fatal(err)
 	}
 	lists := 0
@@ -189,7 +189,7 @@ func TestMixinFindBatched(t *testing.T) {
 	src = strings.Replace(src, "type A struct{ mixin.Schema }", "type A struct{ D }", 1)
 	writeFiles(t, filepath.Join(dir, "schema"), map[string]string{"mixins.go": src})
 	c := NewCache()
-	if _, err := c.MixinBehaviour(dir, "./schema", g, offline()); err != nil {
+	if _, err := c.MixinBehaviour(t.Context(), dir, "./schema", g, offline()); err != nil {
 		t.Fatal(err)
 	}
 	var finds []string
