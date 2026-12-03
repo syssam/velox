@@ -158,7 +158,7 @@ func baselineEnt(t *testing.T, d velox.Dialect) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := codegen.Load(dir, "./veloxschema", offlineEnv())
+	m, err := codegen.Load(context.Background(), dir, "./veloxschema", offlineEnv())
 	if err != nil {
 		t.Fatal(err)
 	}

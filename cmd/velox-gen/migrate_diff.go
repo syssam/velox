@@ -329,7 +329,7 @@ func foreignKeysDisagree(fk bool, path string) string {
 // schemaTables loads and builds the schema package at pattern and returns
 // its tables, as dialect sees them.
 func schemaTables(dir, pattern string, env []string, dialect velox.Dialect) (*migrate.Schema, error) {
-	m, err := codegen.Load(dir, pattern, env)
+	m, err := loadSchema(dir, pattern, env)
 	if err != nil {
 		return nil, err
 	}

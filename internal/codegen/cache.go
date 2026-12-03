@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Cache holds what one velox-gen run reads more than once: the output of
@@ -85,6 +86,9 @@ func (c *Cache) runContext(ctx context.Context, dir string, env []string, args .
 	var so, se bytes.Buffer
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &so, &se
+	// Once ctx stops go, a program go run started may still hold the
+	// pipes; Run waits for them this long, not until that program ends.
+	cmd.WaitDelay = time.Second
 	if env != nil {
 		cmd.Env = env
 	}

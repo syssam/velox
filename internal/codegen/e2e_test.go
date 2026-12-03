@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -49,7 +50,7 @@ func e2eModule(t *testing.T, cfg Config, schemaDirs, userDirs []string, testFile
 			}
 		}
 	}
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

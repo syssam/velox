@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"go/format"
 	"io/fs"
@@ -160,7 +161,7 @@ func goldenModule(t *testing.T, name string) (*Graph, string) {
 		files["schema/"+filepath.Base(p)] = string(src)
 	}
 	dir := module(t, files)
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

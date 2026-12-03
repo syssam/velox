@@ -3,9 +3,11 @@
 package codegen
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"syscall"
@@ -13,21 +15,33 @@ import (
 	"time"
 )
 
+// hostExit is the exit code of TestLoadSignalChild, a host program that
+// handles the signal itself.
+const hostExit = 3
+
 // TestLoadSignalChild is the process TestLoadSignalRemovesTempDir signals:
-// it loads the schema package of the module VELOX_LOAD_SIGNAL_DIR names.
+// a host that handles SIGINT and SIGTERM with signal.NotifyContext, as
+// velox-gen does, and loads the schema package of the module
+// VELOX_LOAD_SIGNAL_DIR names under that context.
 func TestLoadSignalChild(t *testing.T) {
 	dir := os.Getenv("VELOX_LOAD_SIGNAL_DIR")
 	if dir == "" {
 		t.Skip("run by TestLoadSignalRemovesTempDir")
 	}
-	_, err := Load(dir, "./schema", offline())
-	t.Fatalf("Load returned %v; the signal should have ended the process", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	_, err := Load(ctx, dir, "./schema", offline())
+	if ctx.Err() != nil && err != nil {
+		os.Exit(hostExit)
+	}
+	t.Fatalf("Load returned %v; the signal should have stopped it", err)
 }
 
-// A SIGTERM or SIGINT while velox-gen loads the schema, as ci-local's
-// fail-fast sends, removes Load's .velox-gen- directory, and the process
-// dies of the signal. The schema's init holds the load until the test
-// releases it.
+// A SIGTERM or SIGINT while a host loads the schema, as ci-local's
+// fail-fast sends, cancels the host's ctx: Load stops, removes its
+// .velox-gen- directory and returns, and the host decides how to exit.
+// Load installs no handler of its own, which would end the host. The
+// schema's init holds the load until the test releases it.
 func TestLoadSignalRemovesTempDir(t *testing.T) {
 	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGINT} {
 		t.Run(sig.String(), func(t *testing.T) {
@@ -68,9 +82,8 @@ func TestLoadSignalRemovesTempDir(t *testing.T) {
 			if !ok {
 				t.Fatalf("the child exited with %v", err)
 			}
-			ws, ok := ee.Sys().(syscall.WaitStatus)
-			if died := ok && (ws.Signaled() && ws.Signal() == sig || ws.ExitStatus() == 130); !died {
-				t.Errorf("the child ended with %v, want the signal %v", err, sig)
+			if ee.ExitCode() != hostExit {
+				t.Errorf("the child ended with %v, want the host's exit code %d", err, hostExit)
 			}
 			if left, _ := filepath.Glob(filepath.Join(dir, ".velox-gen-*")); len(left) != 0 {
 				t.Errorf("left %v", left)

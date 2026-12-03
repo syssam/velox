@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"bytes"
+	"context"
 	"database/sql/driver"
 	"encoding/json"
 	"math"
@@ -35,7 +36,7 @@ func blogModel(t *testing.T) (*Graph, *Out) {
 		_, src, _ := bytes.Cut(b, []byte("\n")) // the //go:build ignore line
 		files["schema/"+filepath.Base(p)] = string(src)
 	}
-	m, err := Load(module(t, files), "./schema", offline())
+	m, err := Load(context.Background(), module(t, files), "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

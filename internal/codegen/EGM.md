@@ -49,7 +49,7 @@ here instead of in their own contracts.
 ## Side Effects
 - Runs the `go` command (`list`, `env`, `run`) in the user's module, with the caller's env or `os.Environ()` [cache.go:runContext].
 - `Load` first sweeps `.velox-gen-*` directories of the module that are over an hour old (a SIGKILLed run left them), then writes a temporary `.velox-gen-*` directory with a `main.go` inside the user's module, `go run`s it, and removes the directory. A younger directory may be a concurrent run's and is left alone. The sweep removes what it can and reports nothing [load.go:Cache.Load] [load.go:SweepStaleDirs].
-- `removeOnSignal` installs SIGINT/SIGTERM handlers while `Load` runs. On a signal it deletes the temp directory and re-raises the signal (exit 130 if it cannot) [signal.go:removeOnSignal].
+- `Load` installs no signal handler. Its `ctx` stops `go run` (with a one-second `WaitDelay` for the program's pipes), and a deferred call deletes the temp directory; velox-gen cancels that `ctx` on SIGINT/SIGTERM [load.go:Cache.Load, cache.go:runContext].
 - Reads and parses user `.go` files and type-checks packages from source against `go list` export data [cache.go:Cache] [linked.go:CheckBehaviour].
 - Writes no output files itself: `Render` returns bytes [render.go:Render].
 

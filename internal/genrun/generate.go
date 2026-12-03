@@ -175,7 +175,7 @@ func LoadModel(ctx context.Context, dir, pattern, out, pkg string, env []string)
 	if err != nil {
 		return nil, ExplainLoad(ctx, dir, pattern, out, env, RelErrors(dir, err), nil)
 	}
-	m, err := c.Load(dir, pattern, env)
+	m, err := c.Load(ctx, dir, pattern, env)
 	if err != nil {
 		return nil, ExplainLoad(ctx, dir, pattern, out, env, RelErrors(dir, err), schemas)
 	}

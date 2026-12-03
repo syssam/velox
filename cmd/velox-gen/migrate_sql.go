@@ -46,7 +46,7 @@ func runMigrateSQL(args []string, dir string, env []string, stdout, stderr io.Wr
 		return 1
 	}
 	to, err := func() (*migrate.Schema, error) {
-		m, err := codegen.Load(dir, pattern, env)
+		m, err := loadSchema(dir, pattern, env)
 		if err != nil {
 			return nil, err
 		}

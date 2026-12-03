@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"bufio"
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -68,12 +69,32 @@ func offline() []string {
 
 func TestLoad(t *testing.T) {
 	dir := module(t, map[string]string{"schema/user.go": userSchema})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if m.Package != "example.com/tmp/schema" || len(m.Schemas) != 1 || m.Schemas[0].Fields[0].Name != "name" {
 		t.Fatalf("%+v", m)
+	}
+}
+
+// TestLoadStopsWithCtx: a cancelled ctx stops the program Load runs, and
+// Load removes its directory. Load installs no signal handler: ctx is how a
+// caller stops it.
+func TestLoadStopsWithCtx(t *testing.T) {
+	dir := module(t, map[string]string{"schema/user.go": userSchema})
+	c := NewCache()
+	// The first Load keeps go list's output, so the second reaches go run.
+	if _, err := c.Load(context.Background(), dir, "./schema", offline()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Load(ctx, dir, "./schema", offline()); err == nil {
+		t.Error("Load with a cancelled ctx: no error")
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, TempPrefix+"*")); len(left) != 0 {
+		t.Errorf("Load left %v, want no directory", left)
 	}
 }
 
@@ -92,7 +113,7 @@ func TestLoadSweepsStaleTempDirs(t *testing.T) {
 	if err := os.Chtimes(old, then, then); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(dir, "./schema", offline()); err != nil {
+	if _, err := Load(context.Background(), dir, "./schema", offline()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
@@ -105,7 +126,7 @@ func TestLoadSweepsStaleTempDirs(t *testing.T) {
 
 func TestLoadCompileError(t *testing.T) {
 	dir := module(t, map[string]string{"schema/user.go": userSchema + "\nfunc broken() int { return \"\" }\n"})
-	_, err := Load(dir, "./schema", offline())
+	_, err := Load(context.Background(), dir, "./schema", offline())
 	if err == nil || !strings.Contains(err.Error(), "loading example.com/tmp/schema") {
 		t.Fatalf("got %v", err)
 	}
@@ -114,7 +135,7 @@ func TestLoadCompileError(t *testing.T) {
 func TestLoadPanicNamesSchema(t *testing.T) {
 	src := strings.Replace(userSchema, `return []schema.Field{field.String("name")}`, `_ = field.String; panic("boom")`, 1)
 	dir := module(t, map[string]string{"schema/user.go": src})
-	_, err := Load(dir, "./schema", offline())
+	_, err := Load(context.Background(), dir, "./schema", offline())
 	if err == nil || !strings.Contains(err.Error(), "schema User: Fields panicked: boom") {
 		t.Fatalf("got %v", err)
 	}
@@ -122,7 +143,7 @@ func TestLoadPanicNamesSchema(t *testing.T) {
 
 func TestLoadNoSchemas(t *testing.T) {
 	dir := module(t, map[string]string{"schema/doc.go": "package schema\n"})
-	_, err := Load(dir, "./schema", offline())
+	_, err := Load(context.Background(), dir, "./schema", offline())
 	if err == nil || !strings.Contains(err.Error(), "no schemas in example.com/tmp/schema") {
 		t.Fatalf("got %v", err)
 	}
@@ -164,7 +185,7 @@ func TestInspect(t *testing.T) {
 
 func TestLoadLeavesNoDirectory(t *testing.T) {
 	dir := module(t, map[string]string{"schema/user.go": userSchema + "\nfunc broken() int { return \"\" }\n"})
-	_, _ = Load(dir, "./schema", offline())
+	_, _ = Load(context.Background(), dir, "./schema", offline())
 	left, _ := filepath.Glob(filepath.Join(dir, ".velox-gen-*"))
 	if len(left) != 0 {
 		t.Fatalf("left behind %v", left)
@@ -176,7 +197,7 @@ func TestLoadErrorsHaveNoExitStatus(t *testing.T) {
 	initPanics := userSchema + "\nvar _ = func() int { panic(\"init boom\") }()\n"
 	for name, src := range map[string]string{"Fields panics": panics, "init panics": initPanics} {
 		dir := module(t, map[string]string{"schema/user.go": src})
-		_, err := Load(dir, "./schema", offline())
+		_, err := Load(context.Background(), dir, "./schema", offline())
 		if err == nil || strings.Contains(err.Error(), "exit status") || !strings.Contains(err.Error(), "boom") {
 			t.Errorf("%s: got %v", name, err)
 		}
@@ -186,7 +207,7 @@ func TestLoadErrorsHaveNoExitStatus(t *testing.T) {
 func TestLoadReturnsModelErrors(t *testing.T) {
 	src := strings.Replace(userSchema, `field.String("name")}`, "field.String(\"name\"),\n\t\tfield.Int64(\"n\").DefaultFunc(1),\n\t\tfield.Enum(\"e\").NamedValues(\"X\"),\n\t}", 1)
 	dir := module(t, map[string]string{"schema/user.go": src})
-	_, err := Load(dir, "./schema", offline())
+	_, err := Load(context.Background(), dir, "./schema", offline())
 	var errs []*Error
 	if j, ok := err.(interface{ Unwrap() []error }); ok {
 		for _, e := range j.Unwrap() {
@@ -234,7 +255,7 @@ import "github.com/syssam/velox/schema"
 
 type Café struct{ schema.Schema }
 `})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -50,7 +51,7 @@ func (Comment) Edges() []schema.Edge {
 func linkedModule(t *testing.T, behaviour string) (string, *Graph, map[string]Bound) {
 	t.Helper()
 	dir := module(t, map[string]string{"schema/schema.go": linkedSchema, "schema/behaviour.go": behaviour})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

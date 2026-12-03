@@ -2,6 +2,7 @@ package codegen
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,7 +27,7 @@ func TestPortEntSchema(t *testing.T) {
 		files["schema/"+filepath.Base(p)] = string(src)
 	}
 	dir := module(t, files)
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

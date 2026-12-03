@@ -59,7 +59,7 @@ func runMigrateBaseline(args []string, dir string, env []string, stdout, stderr 
 		return 1
 	}
 	want, err := func() (*migrate.Schema, error) {
-		m, err := codegen.Load(dir, pattern, env)
+		m, err := loadSchema(dir, pattern, env)
 		if err != nil {
 			return nil, err
 		}

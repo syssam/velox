@@ -92,15 +92,11 @@ func (c *Cache) InspectContext(ctx context.Context, dir, pattern string, env []s
 	return pkg.ImportPath, pkg.Name, names, nil
 }
 
-// inspect is Inspect's work, which returns the package go list reports. A
-// file that only some builds include is refused: velox-gen generates one
-// model for every build. A file no build includes, such as one behind
-// //go:build ignore, and a _test.go file are not read.
-func (c *Cache) inspect(dir, pattern string, env []string) (*listed, []string, error) {
-	return c.inspectContext(context.Background(), dir, pattern, env)
-}
-
-// inspectContext is inspect, whose go commands ctx stops.
+// inspectContext is Inspect's work, which returns the package go list
+// reports; ctx stops its go commands. A file that only some builds include
+// is refused: velox-gen generates one model for every build. A file no
+// build includes, such as one behind //go:build ignore, and a _test.go file
+// are not read.
 func (c *Cache) inspectContext(ctx context.Context, dir, pattern string, env []string) (*listed, []string, error) {
 	pkg, err := c.listContext(ctx, dir, pattern, env)
 	if err != nil {
@@ -157,19 +153,20 @@ func prefixFiles(err error, dir string) error {
 // Load loads the schema package that pattern names, from the module that
 // holds dir, by compiling and running a program that marshals its schemas.
 // env is the environment of the go commands it runs; nil means os.Environ().
+// ctx stops the program; Load installs no signal handler.
 //
 // It finds the schemas by the discovery rule (see classify) in the package's
 // export data, and refuses what looks like a schema and is not one. Those
 // refusals, and the misuses of the DSL the model reports, such as a
 // builder's, are returned as *Error values joined with errors.Join, each with
 // the position of the type or element when it has one.
-func Load(dir, pattern string, env []string) (*loadjson.Model, error) {
-	return NewCache().Load(dir, pattern, env)
+func Load(ctx context.Context, dir, pattern string, env []string) (*loadjson.Model, error) {
+	return NewCache().Load(ctx, dir, pattern, env)
 }
 
 // Load is the package's Load, whose go commands and files c keeps.
-func (c *Cache) Load(dir, pattern string, env []string) (*loadjson.Model, error) {
-	pkg, cands, err := c.inspect(dir, pattern, env)
+func (c *Cache) Load(ctx context.Context, dir, pattern string, env []string) (*loadjson.Model, error) {
+	pkg, cands, err := c.inspectContext(ctx, dir, pattern, env)
 	if err != nil {
 		return nil, err
 	}
@@ -181,10 +178,9 @@ func (c *Cache) Load(dir, pattern string, env []string) (*loadjson.Model, error)
 	if err != nil {
 		return nil, err
 	}
+	// ctx stops go run, and tmp is removed. A process a signal ends leaves
+	// tmp behind; the next Load sweeps it (SweepStaleDirs).
 	defer func() { _ = os.RemoveAll(tmp) }()
-	// A deferred call does not run when a signal ends the process, as
-	// ci-local's fail-fast does: the handler removes tmp then.
-	defer removeOnSignal(tmp)()
 	exp, err := c.exports(pkg.Module.Dir, pkg.ImportPath, env)
 	if err != nil {
 		return nil, fmt.Errorf("loading %s:\n%w", pkg.ImportPath, err)
@@ -199,7 +195,7 @@ func (c *Cache) Load(dir, pattern string, env []string) (*loadjson.Model, error)
 	if err := os.WriteFile(filepath.Join(tmp, "main.go"), program(pkg.ImportPath, names), 0o644); err != nil {
 		return nil, err
 	}
-	out, stderr, err := c.run(pkg.Module.Dir, env, "run", "./"+filepath.Base(tmp))
+	out, stderr, err := c.runContext(ctx, pkg.Module.Dir, env, "run", "./"+filepath.Base(tmp))
 	if err != nil {
 		msg := strings.ReplaceAll(stderr, tmp, "velox-gen")
 		msg = strings.ReplaceAll(msg, filepath.Base(tmp), "velox-gen")

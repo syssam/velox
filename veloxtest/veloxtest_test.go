@@ -148,7 +148,7 @@ func TestSchemaIsVeloxGens(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
 		t.Fatal(err)
 	}
-	m, err := codegen.Load(root, "./internal/testmodel/schema", nil)
+	m, err := codegen.Load(context.Background(), root, "./internal/testmodel/schema", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

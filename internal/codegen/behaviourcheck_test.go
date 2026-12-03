@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -91,7 +92,7 @@ type checkEnv struct {
 func newCheckEnv(t *testing.T) *checkEnv {
 	t.Helper()
 	dir := module(t, map[string]string{"schema/schema.go": checkSchema})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

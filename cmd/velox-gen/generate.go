@@ -2,17 +2,14 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"github.com/syssam/velox/generate"
 	"github.com/syssam/velox/internal/codegen"
@@ -51,7 +48,11 @@ func runGenerate(f genFlags, pattern, dir string, env []string, stdout, stderr i
 	for _, s := range f.plugins {
 		cfg.Plugins = append(cfg.Plugins, generate.Plugin{Tool: s.name, Options: s.options})
 	}
-	_, err := generate.Run(context.Background(), dir, cfg)
+	// An interrupt stops the go commands Run runs, and their files are
+	// removed.
+	ctx, stop := notifyContext()
+	defer stop()
+	_, err := generate.Run(ctx, dir, cfg)
 	switch {
 	case err == nil:
 		return 0
@@ -109,7 +110,9 @@ func runGenerateVerify(f genFlags, pattern, dir string, env []string, stdout, st
 		return fail(err)
 	}
 	// One cache: the model and the output list and parse the schema once.
-	ctx := codegen.WithCache(context.Background())
+	sctx, stop := notifyContext()
+	defer stop()
+	ctx := codegen.WithCache(sctx)
 	gm, err := genrun.LoadModel(ctx, dir, pattern, out, pkg, env)
 	if err != nil {
 		return fail(err)
@@ -152,9 +155,8 @@ func runGenerateVerify(f genFlags, pattern, dir string, env []string, stdout, st
 	for i, r := range gm.Rels {
 		rels[i] = "g." + r
 	}
-	// An interrupt stops the check program, and its directory is removed.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	// An interrupt (ctx) stops the check program, and its directory is
+	// removed.
 	imports := [][2]string{{"g", outPath}}
 	return runProgram(ctx, mod, checkProgram(imports, types, rels), env, stdout, stderr)
 }

@@ -133,11 +133,12 @@ var ErrInterrupted = genrun.ErrInterrupted
 // An error names files relative to dir.
 //
 // ctx stops the go list commands that find the schema package, its module
-// and the generated package's import path, and the tool plugins.
+// and the generated package's import path, the build and run of the
+// program that loads the schema, and the tool plugins.
 // Run also checks ctx before it loads the schema and before it writes.
 // ctx is given to an in-process Plugin.Run.
-// The build and run of the program that loads the schema, and velox-gen's
-// checks of the schema's behaviour, do not see ctx.
+// velox-gen's checks of the schema's behaviour do not see ctx.
+// Run installs no signal handler but while it writes (ErrInterrupted).
 func Run(ctx context.Context, dir string, cfg Config) (Result, error) {
 	plugins := make([]genrun.Plugin, len(cfg.Plugins))
 	for i, p := range cfg.Plugins {

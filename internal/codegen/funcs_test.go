@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,7 +140,7 @@ func Check(s string) error {
 `,
 		"schema/internal/clock/clock.go": "package clock\n\nfunc Stamp() string { return \"stamp\" }\n",
 	})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

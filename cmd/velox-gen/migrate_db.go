@@ -21,6 +21,8 @@ import (
 	_ "modernc.org/sqlite"             // the sqlite driver
 
 	"github.com/syssam/velox"
+	"github.com/syssam/velox/internal/codegen"
+	"github.com/syssam/velox/internal/codegen/loadjson"
 )
 
 // openDB opens dsn with the driver of d: "pgx", "mysql" or "sqlite", whose
@@ -56,6 +58,14 @@ func notifyContext() (context.Context, context.CancelFunc) {
 		stop()
 	}()
 	return ctx, stop
+}
+
+// loadSchema is codegen.Load under notifyContext: an interrupt stops the
+// program Load runs, and Load removes its directory.
+func loadSchema(dir, pattern string, env []string) (*loadjson.Model, error) {
+	ctx, stop := notifyContext()
+	defer stop()
+	return codegen.Load(ctx, dir, pattern, env)
 }
 
 // signalContext is the context of a subcommand that opens a database:

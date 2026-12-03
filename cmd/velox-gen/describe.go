@@ -25,7 +25,7 @@ func runDescribe(args []string, dir string, env []string, stdout, stderr io.Writ
 		if err != nil {
 			return err
 		}
-		m, err := codegen.Load(dir, pattern, env)
+		m, err := loadSchema(dir, pattern, env)
 		if err != nil {
 			return err
 		}

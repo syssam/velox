@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -67,7 +68,7 @@ type C struct{ mixin.Schema }
 func mixinModule(t *testing.T) (*Graph, string) {
 	t.Helper()
 	dir := module(t, map[string]string{"schema/entities.go": mixinEntities, "schema/mixins.go": mixinTypes})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ type Note struct{ schema.Schema }
 
 func (Note) Mixin() []schema.Mixin { return []schema.Mixin{G[int]{}} }
 `})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +288,7 @@ type Note struct{ schema.Schema }
 
 func (Note) Mixin() []schema.Mixin { return []schema.Mixin{tenancy.InOrg{}} }
 `})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}

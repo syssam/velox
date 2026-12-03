@@ -45,7 +45,7 @@ func NoSchemas(importPath string) error {
 //     package embeds, which is likely a schema with a lower-case name.
 //
 // Only the files of the package's build are read: a _test.go file is not, and
-// a file that only some builds include is refused (see inspect).
+// a file that only some builds include is refused (see inspectContext).
 
 // candSpec is what candidates records of one type declaration.
 type candSpec struct {

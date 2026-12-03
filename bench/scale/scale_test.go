@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -398,7 +399,7 @@ func lowerProbe(t *testing.T, schemas map[string]string, through bool) {
 	if err := tempmod.Write(dir, root, schemas); err != nil {
 		t.Fatal(err)
 	}
-	m, err := codegen.Load(dir, "./schema", append(os.Environ(), "GOFLAGS="+tempmod.GoFlags("-mod=mod"), "GOPROXY=off", "GOWORK=off"))
+	m, err := codegen.Load(context.Background(), dir, "./schema", append(os.Environ(), "GOFLAGS="+tempmod.GoFlags("-mod=mod"), "GOPROXY=off", "GOWORK=off"))
 	if err != nil {
 		t.Fatal(err)
 	}

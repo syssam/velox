@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"context"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -75,7 +76,7 @@ var (
 func esCheck(t *testing.T, decls string) error {
 	t.Helper()
 	dir := module(t, map[string]string{"schema/schema.go": esCheckSchema, "schema/membership.go": esCheckHeader + decls})
-	m, err := Load(dir, "./schema", offline())
+	m, err := Load(context.Background(), dir, "./schema", offline())
 	if err != nil {
 		t.Fatal(err)
 	}
