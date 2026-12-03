@@ -425,7 +425,7 @@ A `//go:generate go run generate.go` line in another file of the package
 runs it.
 
 Generated code carries a version constant (today
-`velox.GeneratedCodeIsVersion34`). If you update velox and the shape of
+`velox.GeneratedCodeIsVersion35`). If you update velox and the shape of
 generated code has changed, the old `veloxgen` stops compiling until you run
 velox-gen again. [stability.md](stability.md) explains the rule.
 
@@ -1422,6 +1422,61 @@ velox-gen refuses a Via of no edge or of more than two, a Via through a
 many-to-many edge, and a Via of one edge without `Where`. A Via's `Where`
 cannot name another Via
 ([ADR 0194](decisions/0194-via-edges.md)).
+
+#### Trees: Recursive
+
+`Recursive` follows a Via's one edge, of a schema to itself, at any depth:
+
+```go
+func (Environment) Edges() []schema.Edge {
+	return []schema.Edge{
+		edge.To("children", Environment.Type).From("parent").Unique().Field("parent_id"),
+		edge.Via("descendants", "children").Recursive(), // every row below
+		edge.Via("ancestors", "parent").Recursive(),     // every row above
+	}
+}
+
+func (Environment) Indexes() []schema.Index {
+	return []schema.Index{index.Fields("parent_id")}
+}
+```
+
+A recursive Via is to many, even over a to-one edge such as `parent`. Each
+read is one statement: a `WITH RECURSIVE` inside the subquery, the `EXISTS`
+or the join the relation already reads. `With` and `LoadEach` walk from
+every owner at once and keep each row's owner. `CountEach`, `Has`,
+`HasWith`, the aggregates and `QueryX` read it as they read any Via; `Join`
+refuses it, as it refuses any to-many relation. A row reached twice, as in
+a cycle in the data, is read once, and a cycle ends the walk: a row in a
+cycle is its own descendant.
+
+The schema's Read policy, its interceptors, such as soft delete's, and
+`WithFilter`'s filters apply to every step. A row the reader cannot see
+hides every row below it, for `descendants`, and every row above it, for
+`ancestors`, as a loop that loads one level at a time under the policy
+would. `Where` narrows the rows the walk reaches, not the walk:
+
+```go
+edge.Via("overdue_descendants", "children").Recursive().Where(velox.FieldLT("due", time.Now()))
+```
+
+finds an overdue grandchild under a child that is not overdue.
+
+Each step reads rows by the edge's column: `parent_id` for `descendants`,
+the primary key for `ancestors`. Without an index on `parent_id`, each step
+scans the table; velox-gen warns of it, and adds no index, as it adds none
+for a foreign key. On PostgreSQL, a tree loaded in bulk also needs fresh
+statistics (`ANALYZE`) before the planner uses the index. On MySQL a walk
+deeper than `cte_max_recursion_depth` (1000 by default) fails. With the
+index, the recursive read took 5% to 42% of the time of a loop of
+`LoadEach` of `children` on a chain of 50, and was as fast or faster on
+PostgreSQL and MySQL on wide trees; on SQLite, where a statement costs no
+round trip, the loop was 25% faster on a tree 10 wide and 3 deep (ADR
+0196's figures).
+
+velox-gen refuses `Recursive` on a path of two edges, on an edge to another
+schema and on a many-to-many edge
+([ADR 0196](decisions/0196-recursive-via.md)).
 
 ### Linking rows
 

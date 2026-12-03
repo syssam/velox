@@ -16,8 +16,9 @@ for `velox.Predicate`, which `Via`'s `Where` takes.
   `Descriptor`.
 - `[edge.go:InverseBuilder]`: `Ref` plus the same options.
 - `[edge.go:Via]` `Via(name string, path ...string) *ViaBuilder`, with
-  `Where`, `Comment`, `Annotations` and `Descriptor`; nothing that stores
-  an edge (ADR 0194).
+  `Where`, `Recursive`, `Comment`, `Annotations` and `Descriptor`; nothing
+  that stores an edge (ADR 0194). `Recursive` follows one edge of a schema
+  to itself at any depth (ADR 0196).
 - `[edge.go:StorageOption]` constructors `Table`, `Column`, `Columns`,
   `Symbol`, `Symbols`.
 - `[edge.go:Action]` with `Cascade`, `SetNull`, `Restrict`, `NoAction`.
@@ -32,7 +33,9 @@ for `velox.Predicate`, which `Via`'s `Where` takes.
   `[edge.go:ViaBuilder.Where]`).
 - An inline `To(...).From(name)` puts the inverse in the root edge's `Ref`;
   `Descriptor` returns the root (`[edge.go:AssocBuilder.From]`).
-- Enforced by velox-gen: `Table` only on many-to-many edges; `SetNull` needs a
+- Enforced by velox-gen: `Recursive` only on a Via of one edge of the
+  schema to itself that is not many-to-many (`[edge.go:ViaBuilder.Recursive]`);
+  `Table` only on many-to-many edges; `SetNull` needs a
   NULL-able key; both sides of a relation must agree on `OnDelete`
   (`[edge.go:Table]`, `[edge.go:OnDelete]` docs).
 

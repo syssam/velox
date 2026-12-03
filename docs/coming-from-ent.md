@@ -270,6 +270,15 @@ is read only: write the edges it is derived from. It is not ent's
 cannot go through a many-to-many edge, and has at most two edges
 ([decision 0194](decisions/0194-via-edges.md)).
 
+**A tree is `edge.Via(...).Recursive()`.** ent reads a node's descendants
+with a loop of `QueryChildren()`, one query a level, or with a raw
+`WITH RECURSIVE`. velox's `edge.Via("descendants", "children").Recursive()`
+and `edge.Via("ancestors", "parent").Recursive()` are edges that `With`,
+`Has`, `Count` and `QueryDescendants` read in one statement, with the Read
+policy applied at each step: a row the reader cannot see hides the rows
+below it. Index the parent column; velox-gen warns when it is not
+([decision 0196](decisions/0196-recursive-via.md)).
+
 ## Queries and writes
 
 | ent | velox |

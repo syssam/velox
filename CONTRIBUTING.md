@@ -392,6 +392,11 @@ check from the script.
 (with the database variables set) measures the read path on every database;
 `docs/decisions/0018-pgx-stdlib-scan-wrapper.md` has its before and after.
 
+`go test -run '^$' -bench '^BenchmarkTree$' -count 6 ./internal/integration`
+(with the database variables set) compares a recursive Via's `With` with a
+loop of `LoadEach`, one level a statement, on every database;
+`docs/decisions/0196-recursive-via.md` has the figures.
+
 `go test -run '^$' -bench BenchmarkInsert -count 10 ./internal/apitest`
 measures one Insert on SQLite, without and with hooks; ADR 0193 has its
 before and after.
