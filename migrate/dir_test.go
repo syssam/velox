@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"maps"
@@ -22,6 +23,36 @@ import (
 	"github.com/syssam/velox/migrate"
 	"github.com/syssam/velox/schema/field"
 )
+
+// brokenFS is a file system whose reads all fail with err.
+type brokenFS struct{ err error }
+
+func (b brokenFS) Open(string) (fs.File, error) { return nil, b.err }
+
+// TestReadDirKeepsCause: a directory the file system cannot read is an
+// *Error of Code "directory" that wraps the file system's error.
+func TestReadDirKeepsCause(t *testing.T) {
+	t.Parallel()
+	_, err := migrate.ReadDir(brokenFS{err: fs.ErrPermission})
+	e, ok := errors.AsType[*migrate.Error](err)
+	if !ok || e.Code != "directory" {
+		t.Fatalf("ReadDir(broken) = %#v, want an *Error of Code directory", err)
+	}
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("errors.Is(%v, fs.ErrPermission) = false, want true", err)
+	}
+}
+
+// TestSchemaJSONKeepsCause: a schema.json that is not JSON is an *Error that
+// wraps the decoder's error.
+func TestSchemaJSONKeepsCause(t *testing.T) {
+	t.Parallel()
+	var s migrate.Schema
+	err := s.UnmarshalJSON([]byte("{"))
+	if _, ok := errors.AsType[*json.SyntaxError](err); !ok {
+		t.Errorf("UnmarshalJSON(%q) = %#v, want a wrapped *json.SyntaxError", "{", err)
+	}
+}
 
 // sumFS is a directory of the files, with the velox.sum they should have.
 func sumFS(t *testing.T, files map[string]string) fstest.MapFS {

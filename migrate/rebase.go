@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strings"
 	"testing/fstest"
 )
 
@@ -60,7 +61,8 @@ func Rebase(fsys fs.FS, paths []string, to *Schema) (map[string][]byte, map[stri
 	}
 	var snap Schema
 	if err := snap.UnmarshalJSON(bytes.TrimPrefix(files["schema.json"], bom)); err != nil {
-		return nil, nil, &Error{Code: "directory", Pos: "schema.json", Reason: "the file does not read, as after a merge's conflict: keep the main branch's and rebase again (" + err.Error() + ")"}
+		why := strings.TrimPrefix(strings.TrimPrefix(err.Error(), "migrate: "), "schema.json: ")
+		return nil, nil, &Error{Code: "directory", Pos: "schema.json", Reason: "the file does not read, as after a merge's conflict: keep the main branch's and rebase again (" + why + ")", cause: err}
 	}
 
 	// The moved files, by version, and the last version of the others.

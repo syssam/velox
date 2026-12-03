@@ -14,10 +14,11 @@ type Error struct {
 	Code   string // names the failure for programs; the package doc lists the codes
 	Reason string
 
-	cause error // the driver's error behind a refusal, when there is one
+	cause error // the error behind a refusal, when there is one
 }
 
-// Unwrap is the driver's error behind the refusal, or nil.
+// Unwrap is the error behind the refusal, such as a driver's or the file
+// system's, or nil.
 func (e *Error) Unwrap() error { return e.cause }
 
 // Error is "migrate: " and the non-empty of Pos, Object and Reason, joined

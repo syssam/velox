@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -68,6 +69,9 @@ func TestRebase(t *testing.T) {
 	_, _, err = migrate.Rebase(conflicted, []string{"0003_mine.sql"}, to)
 	if e, ok := errors.AsType[*migrate.Error](err); !ok || e.Pos != "schema.json" {
 		t.Errorf("a conflicted schema.json: %v", err)
+	}
+	if strings.Count(err.Error(), "migrate:") != 1 || errors.Unwrap(err) == nil {
+		t.Errorf("a conflicted schema.json: %q, want one prefix and a cause", err)
 	}
 	// The others still share a version: the result is refused as ReadDir refuses it.
 	if _, _, err := migrate.Rebase(fsys, []string{"0003_mine.sql"}, to); err == nil {

@@ -57,14 +57,18 @@ type pgSession struct {
 }
 
 // wrap is err, from what the runner was doing, as "migrate: <what>: <err>".
-// ctx's own error, ErrLockWait and this package's error types are returned
-// as they are.
+// When ctx is done, the error also wraps ctx's own, so errors.Is finds
+// context.Canceled or context.DeadlineExceeded. ErrLockWait and this
+// package's error types are returned as they are.
 func wrap(ctx context.Context, what string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
+	if cerr := ctx.Err(); cerr != nil {
+		if errors.Is(err, cerr) {
+			return fmt.Errorf("migrate: %s: %w", what, err)
+		}
+		return fmt.Errorf("migrate: %s: %w: %w", what, cerr, err)
 	}
 	_, isError := errors.AsType[*Error](err)
 	_, isChecksum := errors.AsType[*ChecksumError](err)
@@ -493,10 +497,11 @@ func (s *session) undo(ctx context.Context, q string, args ...any) {
 }
 
 // The minimum versions.
+const minPostgres = 140000
+
 var (
-	minPostgres = 140000
-	minMySQL    = [3]int{8, 4, 0}
-	minSQLite   = [3]int{3, 35, 0}
+	minMySQL  = [3]int{8, 4, 0}
+	minSQLite = [3]int{3, 35, 0}
 )
 
 // checkVersion refuses a server below PostgreSQL 14 (server_version_num),

@@ -42,7 +42,7 @@ func knownDialect(d velox.Dialect) bool {
 func (s *Schema) UnmarshalJSON(data []byte) error {
 	var in snapshot
 	if err := json.Unmarshal(data, &in); err != nil {
-		return &Error{Code: "json", Reason: "schema.json: " + err.Error()}
+		return &Error{Code: "json", Reason: "schema.json: " + err.Error(), cause: err}
 	}
 	if in.Version != snapshotVersion {
 		return &Error{Code: "version", Reason: fmt.Sprintf("schema.json is version %d; this velox reads version %d", in.Version, snapshotVersion)}

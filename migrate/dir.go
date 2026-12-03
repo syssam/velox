@@ -237,7 +237,7 @@ func inSum(name string) bool {
 func topFiles(fsys fs.FS) (map[string][]byte, error) {
 	ents, err := fs.ReadDir(fsys, ".")
 	if err != nil {
-		return nil, &Error{Code: "directory", Reason: err.Error()}
+		return nil, &Error{Code: "directory", Reason: err.Error(), cause: err}
 	}
 	out := map[string][]byte{}
 	for _, e := range ents {
@@ -246,7 +246,7 @@ func topFiles(fsys fs.FS) (map[string][]byte, error) {
 		}
 		data, err := fs.ReadFile(fsys, e.Name())
 		if err != nil {
-			return nil, &Error{Code: "directory", Reason: err.Error()}
+			return nil, &Error{Code: "directory", Reason: err.Error(), cause: err}
 		}
 		out[e.Name()] = data
 	}
@@ -304,7 +304,7 @@ func ReadDir(fsys fs.FS) (*Dir, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, &SumError{Path: "velox.sum"}
 	case err != nil:
-		return nil, &Error{Code: "directory", Reason: err.Error()}
+		return nil, &Error{Code: "directory", Reason: err.Error(), cause: err}
 	}
 	have = asText(have)
 	if !bytes.Equal(have, sumText(sums)) {
