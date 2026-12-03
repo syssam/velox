@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -122,7 +123,7 @@ func (m *Model) check() error {
 // check is Model.check of e; byName holds the model's entities.
 func (e *Entity) check(byName map[string]*Entity) error {
 	if e.Join && e.EdgeSchema {
-		return fmt.Errorf("it is both a join entity and an edge schema")
+		return errors.New("it is both a join entity and an edge schema")
 	}
 	for i, f := range e.Fields {
 		if f == nil {
@@ -189,7 +190,7 @@ func (ed *Edge) check(byName map[string]*Entity) error {
 	case ed.Join != "" && !byName[ed.Join].Join && !byName[ed.Join].EdgeSchema:
 		return fmt.Errorf("%s holds its links but is neither a join entity nor an edge schema", ed.Join)
 	case len(ed.Unfilled) > 0 && (ed.Join == "" || !byName[ed.Join].EdgeSchema):
-		return fmt.Errorf("it lists unfilled fields but goes through no edge schema")
+		return errors.New("it lists unfilled fields but goes through no edge schema")
 	case slices.ContainsFunc(ed.Unfilled, func(f string) bool { return byName[ed.Join].field(f) == nil }):
 		return fmt.Errorf("an unfilled field is not a field of %s", ed.Join)
 	case ed.Field != "" && byName[ed.FieldOn] == nil:

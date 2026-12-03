@@ -15,9 +15,9 @@ import (
 type Builder struct{ d *desc.Index }
 
 // Fields starts an index over the named fields. velox-gen refuses a JSON
-// field, which no index can cover but a GIN one, and an index that repeats
-// another of the schema or its mixins: the same columns in order, the same
-// Unique and sqlschema options.
+// field unless the index is GIN, given sqlschema.IndexType("GIN"). It
+// refuses an index that repeats another of the schema or its mixins: the
+// same columns in order, the same Unique and sqlschema options.
 func Fields(fields ...string) *Builder { return newBuilder(desc.Caller()).Fields(fields...) }
 
 // Edges starts an index over the foreign keys of the named edges.

@@ -2,6 +2,7 @@ package load
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -98,10 +99,10 @@ func lowerDefault(d *desc.Field) (map[string]string, error) {
 		return d.SchemaDefault, nil
 	}
 	if len(d.SchemaDefault) > 0 {
-		return nil, fmt.Errorf("the field has a database default of velox's mixin and a sqlschema default; give it one")
+		return nil, errors.New("the field has a database default of velox's mixin and a sqlschema default; give it one")
 	}
 	if a.Default != "" && a.DefaultExpr != "" {
-		return nil, fmt.Errorf("sqlschema.Default and DefaultExpr are both set; give one")
+		return nil, errors.New("sqlschema.Default and DefaultExpr are both set; give one")
 	}
 	out := map[string]string{}
 	if text := cmp.Or(a.Default, a.DefaultExpr); text != "" {
@@ -161,7 +162,7 @@ func checkPlacement(list []schema.Annotation, kind string) error {
 		return nil
 	}
 	if kind == "index" {
-		return fmt.Errorf("a sqlschema.Annotation is a schema's or a field's: put it there, not on an index")
+		return errors.New("a sqlschema.Annotation is a schema's or a field's: put it there, not on an index")
 	}
 	if kind != "edge" && a.NonUniqueFK {
 		return fmt.Errorf("sqlschema.NonUniqueFK is an edge's: put it on the edge whose foreign key it keeps from being unique, not on %s", article(kind))
@@ -205,7 +206,7 @@ func lowerSchema(list []schema.Annotation) ([]schema.Annotation, error) {
 	case a.Table != "":
 		out = append(out, &tableAnnotation{Schema: a.Schema, Table: a.Table})
 	case a.Schema != "":
-		return nil, fmt.Errorf("sqlschema.Schema without a Table: velox names the table with the schema, as sqlschema.SchemaTable")
+		return nil, errors.New("sqlschema.Schema without a Table: velox names the table with the schema, as sqlschema.SchemaTable")
 	}
 	if a.Collation != "" {
 		out = append(out, &collationAnnotation{Collation: a.Collation})

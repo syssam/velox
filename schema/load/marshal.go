@@ -25,9 +25,10 @@ import (
 // velox-gen writes calls it.
 //
 // The schemas come out sorted by name, and the output does not depend on the
-// order of the arguments. A schema that has a Hooks, Policy or Interceptors
-// method is refused: those are methods on the generated entity, not part of
-// the schema. Every misuse Marshal finds, that one, a schema declared twice,
+// order of the arguments. A Hooks, Policy or Interceptors method that a
+// schema has through an embedded type is refused: velox-gen binds only the
+// methods the schema declares itself, which it reads from the package's
+// source. Every misuse Marshal finds, that one, a schema declared twice,
 // and each misuse of a field or edge builder, is in the JSON, which velox-gen
 // reports; the error is only that of encoding the JSON.
 func Marshal(pkgPath string, schemas ...schema.Interface) ([]byte, error) {
