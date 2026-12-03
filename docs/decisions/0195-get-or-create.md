@@ -153,6 +153,11 @@ GetOrCreate inserts a live row (`TestGetOrCreateSoftDeleted`).
   so the method binds its own copy.
 - The engine copies the found row into the entity with reflect, through
   the entity's `Kit`: no generic copy is compiled.
+- On PostgreSQL and SQLite, a Rewrite hook that drops the insert's
+  RETURNING leaves no row back for an insert that wrote one: GetOrCreate
+  reads the row again, finds it, and reports `created` false. The entity
+  holds the right row. Counting the rows another way for such an insert
+  would change every insert's read-back for one hook's shape.
 
 ## Rejected
 

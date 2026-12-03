@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/syssam/velox"
+	"github.com/syssam/velox/internal/apitest/fixture"
 	"github.com/syssam/velox/internal/fakeconn"
 	"github.com/syssam/velox/schema"
 	"github.com/syssam/velox/schema/edge"
@@ -13,13 +14,15 @@ import (
 // The entities of the Via binding tests. Each vaOwner kind has posts and a
 // Via, published, of them; its schema value, a vaSchema, declares the
 // Via's Where conditions, which velox reads when it binds the entity.
-// vaPost has a Via of its own, siblings, which no Where may name.
+// vaPost has a Via of its own, siblings, which no Where may name, at any
+// depth: kin, a declared edge, leads to it.
 
 type vaPost struct {
 	ID       int64
 	OwnerID  int64
 	Status   string
 	Siblings velox.Many[vaPost]
+	Kin      velox.Many[vaPost]
 }
 
 var vaPostMeta velox.MetaOnce[vaPost]
@@ -30,13 +33,14 @@ func (*vaPost) VeloxMeta() *velox.Meta[vaPost] {
 			Table:      "va_posts",
 			Columns:    []velox.ColumnDescriptor{{Field: "ID", Name: "id"}, {Field: "OwnerID", Name: "owner_id"}, {Field: "Status", Name: "status"}},
 			PrimaryKey: []int{0},
-			Edges:      []velox.EdgeDescriptor{velox.Via(velox.EdgeThrough[vaGood, vaPost]("siblings", 1, 0, 0, 1), false)},
-			FieldPtr:   func(x *vaPost, i int) any { return [...]any{&x.ID, &x.OwnerID, &x.Status}[i] },
+			Edges: []velox.EdgeDescriptor{
+				velox.Via(velox.EdgeThrough[vaGood, vaPost]("siblings", 1, 0, 0, 1), false),
+				velox.EdgeTo[vaPost]("kin", 1, 1),
+			},
+			Entities: fixture.Entities(velox.LinkEntity[vaPost]("vaPost", "va_posts")),
+			FieldPtr: func(x *vaPost, i int) any { return [...]any{&x.ID, &x.OwnerID, &x.Status}[i] },
 			EdgeFieldPtr: func(x *vaPost, i int) any {
-				if i == 0 {
-					return &x.Siblings
-				}
-				return nil
+				return [...]any{&x.Siblings, &x.Kin}[i]
 			},
 		}
 	})
@@ -143,6 +147,15 @@ func (*vaNamesVia) VeloxMeta() *velox.Meta[vaNamesVia] {
 	return vaNamesViaMeta.Load(vaDescriptor(s, true, func(x *vaNamesVia) *vaOwner { return &x.vaOwner }))
 }
 
+type vaNestedVia struct{ vaOwner }
+
+var vaNestedViaMeta velox.MetaOnce[vaNestedVia]
+
+func (*vaNestedVia) VeloxMeta() *velox.Meta[vaNestedVia] {
+	s := vaSchema{[]*edge.ViaBuilder{edge.Via("published", "posts").Where(velox.HasEdgeWith("kin", velox.HasEdge("siblings")))}}
+	return vaNestedViaMeta.Load(vaDescriptor(s, true, func(x *vaNestedVia) *vaOwner { return &x.vaOwner }))
+}
+
 // vaHasSQL is the SQL of a read of the E that have a published post.
 func vaHasSQL[E any, PE velox.Entity[E]](t *testing.T) (string, error) {
 	t.Helper()
@@ -175,6 +188,7 @@ func TestViaBindRefusals(t *testing.T) {
 		{"a Where velox-gen did not mark", vaHasSQL[vaUnfiltered], `published: the schema's Via has Where conditions the generated code does not know of`},
 		{"no such column", vaHasSQL[vaBadColumn], `condition 0 of its Where, on apitest.vaPost`},
 		{"a Via named", vaHasSQL[vaNamesVia], `condition 0 of its Where: it names the Via edge apitest.vaPost.siblings; a Via's conditions name declared edges only`},
+		{"a Via named through a declared edge", vaHasSQL[vaNestedVia], `condition 0 of its Where: it names the Via edge apitest.vaPost.siblings; a Via's conditions name declared edges only`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := c.sql(t)
