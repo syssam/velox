@@ -413,6 +413,50 @@ func (q InsertQuery[E]) Exec[_ Lazy[E]](ctx context.Context) error {
 	return err
 }
 
+// GetOrCreate reads into *x the row whose OnConflict columns hold x's
+// values, or inserts x when there is none, and reports whether it
+// inserted:
+//
+//	created, err := db.Insert(&u).OnConflict(veloxgen.Users.Email).GetOrCreate(ctx)
+//
+// It first reads the row as a query does, under the entity's Read policy,
+// its interceptors and the WithFilter filters, by x's values once its
+// defaults and Set's column setters are stored, and by OnConflictWhere's
+// conditions. A row found becomes *x, and nothing is inserted: no insert
+// hook runs. Otherwise it inserts x as Exec does, its hooks, validators,
+// Insert policy and change recording included, keeping the existing row on
+// a conflict, which another insert may have made since the read. After
+// such a conflict it reads the row again, by x's values as the hooks left
+// them, so that a column a hook fills, such as a scope's, counts there; the
+// insert hooks have then run. It inserts once at most, and opens no
+// transaction: each step is one statement.
+//
+// The second read failing to see the row fails with a *PolicyError, as an
+// upsert whose conditions hide the conflicting row does: the row exists,
+// and the Read policy, an interceptor or a filter hides it. A soft-deleted
+// row whose unique key is not partial is such a row. A unique violation on
+// another key is returned as it is.
+//
+// OnConflict's columns must be the primary key or a unique index of the
+// entity, in any order, and none may hold NULL. GetOrCreate fails before
+// anything is sent without them, after Update, UpdateAll, UpdateSet,
+// UpdateWhere, DoNothing or OnConstraint, on an InsertAll or an
+// InsertBulk, and with an edge setter, which a row it finds would not get.
+// OnConflictWhere's partial index fails on MySQL, as in Exec.
+//
+// On PostgreSQL and SQLite the insert is ON CONFLICT (cols) DO NOTHING; on
+// MySQL it is a plain INSERT, whose duplicate key is the conflict. Neither
+// ends a transaction it runs in.
+func (q InsertQuery[E]) GetOrCreate[_ Lazy[E]](ctx context.Context) (bool, error) {
+	cf, err := q.check()
+	if err != nil {
+		return false, err
+	}
+	// send inserts with the clause GetOrCreateConflict gives: none on MySQL.
+	q.conflict = engine.GetOrCreateConflict(&q.db.e, cf)
+	return engine.GetOrCreate(ctx, &q.db.e, q.meta.Info, unsafe.Pointer(q.one), q.set, cf, q.send)
+}
+
 // SQL returns the first statement and arguments Exec would send for ctx, or
 // the error Exec would fail with before sending it; it sends nothing, and
 // returns "" for an InsertAll of nothing. It runs every stage Exec runs

@@ -194,6 +194,18 @@ func (q TableInsert) Exec(ctx context.Context) error {
 	return err
 }
 
+// GetOrCreate is InsertQuery.GetOrCreate.
+func (q TableInsert) GetOrCreate(ctx context.Context) (bool, error) {
+	if err := q.check(); err != nil {
+		return false, err
+	}
+	ins := q
+	ins.conflict = GetOrCreateConflict(q.e, q.conflict)
+	return GetOrCreate(ctx, q.e, q.t.info, q.one, q.bulk, q.conflict, func(ctx context.Context, _ *DB, mu *MutationState) error {
+		return ins.send(ctx, mu)
+	})
+}
+
 // exec is Exec without the rows' Source.
 func (q TableInsert) exec(ctx context.Context) error {
 	if err := q.check(); err != nil {

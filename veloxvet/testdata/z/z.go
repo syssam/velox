@@ -22,6 +22,8 @@ func literals(ctx context.Context, db *velox.DB) {
 		Active: false,  // want `Active is false`
 		Seats:  int(0), // want `Seats is 0`
 	}).OnConflict().DoNothing().Exec(ctx)
+	_, _ = db.Insert(&gen.User{Name: "x", Seats: 0}).OnConflict().GetOrCreate(ctx) // want `Seats is 0`
+
 	db.Insert[gen.User](&gen.User{Active: false}).Exec(ctx) // want `Active is false`
 	db.Insert(&gen.User{Rate: 0.0}).Exec(ctx)               // want `Rate is 0, its zero value, which the field's default replaces: the insert stores 1.5; Users.Rate.Set\(0\) in the insert stores 0`
 	db.Insert(&gen.User{Big: 0}).Exec(ctx)                  // want `the insert stores 2e\+30;`

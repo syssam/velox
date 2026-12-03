@@ -32,6 +32,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   edges and one edge without `Where` (ADR 0194). New: `edge.Via`,
   `edge.ViaBuilder`, `velox.Via`, `plugin.Via`, `plugin.Entity.Vias`.
   `velox.GeneratedCodeIsVersion34` replaces Version33.
+- `InsertQuery.GetOrCreate(ctx) (bool, error)` reads into the entity the row
+  whose `OnConflict` columns hold its values, or inserts it, and reports
+  whether it inserted. A concurrent insert of the key is kept and read, so
+  racing callers get one row. A row the Read conditions hide fails with a
+  `*PolicyError`. `untyped.TableInsert.GetOrCreate` is the same (ADR 0195).
 - velox-graphql no longer writes `func (*E) NarrowIn`: `Narrow` reads a field
   that returns an interface or a union, such as a federation subgraph's
   `_entities`, when graphql-go says the type is one of its possible types.

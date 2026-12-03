@@ -317,6 +317,7 @@ func DecodeOrderValue(v any) (any, error) { return engine.DecodeOrderValue(v) }
 //	Update(cols ...int) TableInsert
 //	DoNothing() TableInsert
 //	Exec(ctx context.Context) error
+//	GetOrCreate(ctx context.Context) (bool, error)
 //	SQL(ctx context.Context) (string, []any, error)
 type TableInsert = engine.TableInsert
 

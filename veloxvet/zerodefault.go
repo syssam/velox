@@ -363,7 +363,7 @@ var (
 		"OnConflict": true, "Update": true, "UpdateAll": true, "UpdateSet": true,
 		"UpdateWhere": true, "OnConflictWhere": true, "OnConstraint": true, "DoNothing": true,
 	}
-	insertRuns = map[string]bool{"Exec": true, "SQL": true}
+	insertRuns = map[string]bool{"Exec": true, "SQL": true, "GetOrCreate": true}
 )
 
 // plain reports whether the query an Insert or InsertAll call starts is

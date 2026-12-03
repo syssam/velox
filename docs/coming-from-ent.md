@@ -283,6 +283,7 @@ cannot go through a many-to-many edge, and has at most two edges
 | `client.User.DeleteOneID(id).Exec(ctx)` | `db.Delete[veloxgen.User]().Where(U.ID.EQ(id)).One(ctx)`: `ErrNotFound` when no row went (decision 0122) |
 | `client.User.Delete().Exec(ctx)` (every row) | `db.Delete[veloxgen.User]().All().Exec(ctx)` |
 | `client.User.Create().OnConflict(...).UpdateNewValues()` | `db.Insert(&u).OnConflict(U.Email).UpdateAll().Exec(ctx)` |
+| none: a `Query` then a `Create`, or `Create().OnConflict(...).DoNothing()` then a `Query` | `created, err := db.Insert(&u).OnConflict(U.Email).GetOrCreate(ctx)`: reads the row by its unique key into `u`, or inserts `u`, keeping the row a concurrent insert made, and reads it then; a row the Read policy hides fails with a `*PolicyError` (decision 0195) |
 | `.OnConflict(...).UpdateAge()`, `.AddAge(1)`, `.SetAge(3)` on the upsert | `.OnConflict(U.Email).Update(U.Age)`, `.UpdateSet(U.Age.Add(1))`, `.UpdateSet(U.Age.Set(3))` |
 | `sql.ResolveWith(func(u *sql.UpdateSet){ u.Set(c, sql.Expr(...)) })`, `u.Excluded()` | `.UpdateSet(velox.SetExpr(U.Age, "? + ?", U.Age, velox.Excluded(U.Age)))` |
 | `sql.UpdateWhere(p)`, `sql.ConflictWhere(p)`, `sql.ConflictConstraint(name)` | `.UpdateWhere(p)`, `.OnConflictWhere(p)`, `.OnConstraint(name)` (PostgreSQL; `OnConflict`'s columns stay required) (decision 0111) |

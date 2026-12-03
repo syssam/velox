@@ -1779,6 +1779,45 @@ and `OnConstraint(name)` a PostgreSQL constraint. MySQL's `ON DUPLICATE KEY
 UPDATE` can say none of the three, so there they fail before anything is
 sent ([ADR 0111](decisions/0111-upsert-setters-hook-conditions-tx-hooks.md)).
 
+### Get or create
+
+`GetOrCreate` reads the row whose `OnConflict` columns hold the entity's
+values into the entity, or inserts the entity when there is none, and
+reports whether it inserted, as Django's `get_or_create` and Laravel's
+`firstOrCreate` do:
+
+```go
+u := veloxgen.User{Email: "a@example.com", Name: "Ann"}
+created, err := db.Insert(&u).OnConflict(U.Email).GetOrCreate(ctx)
+```
+
+It reads first, as a query does, under the Read policy, the interceptors
+and the filters. A row found becomes `u`, and no insert hook runs.
+Otherwise it inserts `u` as `Exec` does, keeping the existing row on a
+conflict: `ON CONFLICT (email) DO NOTHING` on PostgreSQL and SQLite, and a
+plain `INSERT` whose duplicate key is the conflict on MySQL. After a
+conflict, which a concurrent insert caused, it reads again. Of goroutines
+that race on one key, one inserts and every one gets the row. It inserts
+once at most and opens no transaction.
+
+The first read uses the entity's values with its defaults and `Set`'s
+setters in place. A column a hook fills, such as a scope's `org_id`, counts
+only on the insert and the second read. Leave it to the hook and a call that
+finds the row runs the insert hooks and sends an insert, which a
+PostgreSQL sequence counts; set it on the entity and the first read finds
+the row.
+
+A row the second read cannot see fails with a `*PolicyError`, as an
+upsert's hidden row does: it exists, and a Read policy, an interceptor or a
+filter hides it. So does a soft-deleted row under a unique key over every
+row; declare the key partial and name it with `OnConflictWhere` (see
+[Soft delete](#soft-delete)). A conflict on another unique key is returned
+as it is. `OnConflict` must name the primary key or a unique index, and
+`GetOrCreate` refuses `Update`, `UpdateAll`, `UpdateSet`, `UpdateWhere`,
+`DoNothing`, `OnConstraint`, `InsertAll`, `InsertBulk` and edge setters
+before anything is sent
+([ADR 0195](decisions/0195-get-or-create.md)).
+
 ### Update and Delete
 
 Updates are set-based: you say which columns change and which rows match.
@@ -2736,6 +2775,14 @@ db.Delete[veloxgen.Invoice]().
 
 The filter is an interceptor, so `WithoutPolicy` still hides deleted rows.
 A soft delete does not trigger `ON DELETE CASCADE`.
+
+A deleted row keeps its unique values, and velox-gen warns of each unique
+key over every row of such an entity. Declare the key partial, with
+`sqlschema.IndexWhere("deleted_at IS NULL")`, on PostgreSQL and SQLite.
+Under a key over every row, `GetOrCreate` of a deleted row's value fails
+with a `*PolicyError`, since the row exists and the filter hides it; with
+the partial key, named by `OnConflictWhere(T.DeletedAt.IsNull())`, it
+inserts a live row ([Get or create](#get-or-create)).
 
 A soft delete is a delete to a `WithFilter` filter, which is given
 `OpDelete`, and an update to the entity's policies. A `WithHooksAll` hook,

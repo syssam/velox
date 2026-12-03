@@ -625,6 +625,7 @@ func (p MutationPolicy) EvalMutation(ctx context.Context, m PrivacyMutation) err
 func (p QueryPolicy) EvalQuery(ctx context.Context, q PrivacyQuery) error
 func (q InsertQuery[E]) DoNothing[_ Lazy[E]]() InsertQuery[E]
 func (q InsertQuery[E]) Exec[_ Lazy[E]](ctx context.Context) error
+func (q InsertQuery[E]) GetOrCreate[_ Lazy[E]](ctx context.Context) (bool, error)
 func (q InsertQuery[E]) OnConflictWhere[_ Lazy[E]](ps ...Pred[E]) InsertQuery[E]
 func (q InsertQuery[E]) OnConflict[_ Lazy[E]](cols ...Column[E]) InsertQuery[E]
 func (q InsertQuery[E]) OnConstraint[_ Lazy[E]](name string) InsertQuery[E]
@@ -1601,6 +1602,7 @@ TableDelete.SQL(ctx context.Context) (string, []any, error)
 TableDelete.Where(ps ...Predicate) TableDelete
 TableInsert.DoNothing() TableInsert
 TableInsert.Exec(ctx context.Context) error
+TableInsert.GetOrCreate(ctx context.Context) (bool, error)
 TableInsert.OnConflict(cols ...int) TableInsert
 TableInsert.SQL(ctx context.Context) (string, []any, error)
 TableInsert.Update(cols ...int) TableInsert
