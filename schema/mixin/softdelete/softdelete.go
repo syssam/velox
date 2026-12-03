@@ -268,7 +268,7 @@ func (sd Mixin) softDelete(ctx context.Context, m *velox.Mutation, now time.Time
 		for _, s := range extra {
 			a, err := engine.NamedAssignment(in, s.Column, s.Value)
 			if err != nil {
-				return 0, fmt.Errorf("velox/softdelete: Assign: %w", err)
+				return 0, fmt.Errorf("velox/softdelete: %s: Assign: %w", in.Name, err)
 			}
 			if a.Column == col {
 				return 0, fmt.Errorf("velox/softdelete: %s: Assign sets %s, which the mixin sets", in.Name, Column)
