@@ -21,7 +21,7 @@ var LockTx = &analysis.Analyzer{
 	Doc:       lockTxDoc,
 	URL:       "https://pkg.go.dev/github.com/syssam/velox/veloxvet#LockTx",
 	Run:       runLockTx,
-	FactTypes: []analysis.Fact{(*LocksOnParam)(nil), (*TxCallback)(nil), (*QueryFrom)(nil)},
+	FactTypes: []analysis.Fact{(*locksOnParam)(nil), (*txCallback)(nil), (*queryFrom)(nil)},
 }
 
 // lockTxEnabled is LockTx's -enable flag.
@@ -54,17 +54,17 @@ ForShare was applied to it on some path. The check follows the query back
 through the function's local variables, reassignments, loops and branches
 to the handle it started from: the receiver of db.Query, the argument of
 untyped.Query, or the parameter a function returning a query started it
-from (a QueryFrom fact, with the conditions of its lock). The handle is a
+from (recorded with the conditions of its lock). The handle is a
 transaction's when it is a *velox.DB parameter of a function literal given
 to DB.Tx, or to a function, or a function literal, that hands its
-parameter only a transaction (a TxCallback fact; comparing the parameter
-with nil is allowed), when it is velox.TxFrom's or velox.UseTx's result,
+parameter only a transaction (comparing the parameter with nil is
+allowed), when it is velox.TxFrom's or velox.UseTx's result,
 or WithoutPolicy or Record of such a handle.
 
 A handle that is a parameter of the enclosing function, a query that is
 one, or a field of a parameter other than the receiver (an input struct's
 Tx, or a field of a field, in.Tx), is not reported there: the function
-gets a LocksOnParam fact, and each call of it, in this package or another,
+is recorded as one that locks that parameter, and each call of it, in this package or another,
 recursive calls included, is checked in its place, with the argument it
 passes, or what the struct literal or variable it passes stores in the
 field. A struct whose address goes anywhere else, or that is a call's
@@ -93,15 +93,15 @@ switch statement, or of a case, only the header counts. The lines inside
 a function literal's body belong to the literal's statements, not to the
 statement around it.`
 
-// LocksOnParam is the fact of a function that takes a row lock on a
+// locksOnParam is the fact of a function that takes a row lock on a
 // handle it is given, or on one of its own under a condition on its
 // parameters: each call of it is checked as the read would be.
-type LocksOnParam struct {
-	Locks []ParamLock
+type locksOnParam struct {
+	Locks []paramLock
 }
 
-// ParamLock is a lock of a LocksOnParam fact.
-type ParamLock struct {
+// paramLock is a lock of a locksOnParam fact.
+type paramLock struct {
 	// Param is the index of the parameter that holds the handle or the
 	// query, the receiver first; -1 for a handle that is not a parameter.
 	Param int
@@ -112,13 +112,13 @@ type ParamLock struct {
 	// Handle says what the handle is, for Param -1.
 	Handle string
 	// When are the conditions under which the lock is taken: when every
-	// LockCond of one of them holds. An empty one always holds.
-	When [][]LockCond
+	// lockCond of one of them holds. An empty one always holds.
+	When [][]lockCond
 }
 
-// LockCond is a condition on a parameter: it holds when the parameter's
+// lockCond is a condition on a parameter: it holds when the parameter's
 // value equals the constant Value, if Equal, or differs from it.
-type LockCond struct {
+type lockCond struct {
 	// Param is the parameter's index, the receiver first.
 	Param int
 	// Equal tells whether the parameter equals Value or differs from it.
@@ -129,12 +129,12 @@ type LockCond struct {
 	Kind constant.Kind
 }
 
-// AFact marks LocksOnParam as a go/analysis fact.
-func (*LocksOnParam) AFact() {}
+// AFact marks locksOnParam as a go/analysis fact.
+func (*locksOnParam) AFact() {}
 
 // String names the fact in analysistest's expectations, with p and the
 // index for a parameter and "own" for Param -1.
-func (f *LocksOnParam) String() string {
+func (f *locksOnParam) String() string {
 	var locks []string
 	for _, l := range f.Locks {
 		s := "own"
@@ -149,38 +149,38 @@ func (f *LocksOnParam) String() string {
 	return "LocksOnParam(" + strings.Join(locks, ", ") + ")"
 }
 
-// TxCallback is the fact of a function some of whose parameters are
+// txCallback is the fact of a function some of whose parameters are
 // functions that it calls only with a transaction's handle, or passes on
 // only to DB.Tx or to such a parameter: a function literal given there is
 // a transaction's closure.
-type TxCallback struct {
+type txCallback struct {
 	// Params are the parameters' indexes, the receiver first.
 	Params []int
 }
 
-// AFact marks TxCallback as a go/analysis fact.
-func (*TxCallback) AFact() {}
+// AFact marks txCallback as a go/analysis fact.
+func (*txCallback) AFact() {}
 
 // String names the fact in analysistest's expectations.
-func (f *TxCallback) String() string { return "TxCallback(" + indexes(f.Params) + ")" }
+func (f *txCallback) String() string { return "TxCallback(" + indexes(f.Params) + ")" }
 
-// QueryFrom is the fact of a function that returns a query started from
+// queryFrom is the fact of a function that returns a query started from
 // the handle, or the query, of some of its parameters on every path.
-type QueryFrom struct {
+type queryFrom struct {
 	// Params are the parameters' indexes, the receiver first.
 	Params []int
 	// Locked tells whether some path applies ForUpdate or ForShare.
 	Locked bool
 	// When are the conditions under which the returned query is locked,
-	// as ParamLock's When: an empty one always holds.
-	When [][]LockCond
+	// as paramLock's When: an empty one always holds.
+	When [][]lockCond
 }
 
-// AFact marks QueryFrom as a go/analysis fact.
-func (*QueryFrom) AFact() {}
+// AFact marks queryFrom as a go/analysis fact.
+func (*queryFrom) AFact() {}
 
 // String names the fact in analysistest's expectations.
-func (f *QueryFrom) String() string {
+func (f *queryFrom) String() string {
 	s := indexes(f.Params)
 	if f.Locked {
 		s += " locked" + whenString(f.When)
@@ -188,9 +188,9 @@ func (f *QueryFrom) String() string {
 	return "QueryFrom(" + s + ")"
 }
 
-// whenString spells conditions as LocksOnParam's String does: "" when
+// whenString spells conditions as locksOnParam's String does: "" when
 // they always hold.
-func whenString(when [][]LockCond) string {
+func whenString(when [][]lockCond) string {
 	if always(when) {
 		return ""
 	}
@@ -303,11 +303,11 @@ func param(i int, field string) *handle { return &handle{params: []pref{{i, fiel
 // qpath is a path to a query: the handle it started from and a call of
 // ForUpdate or ForShare on the path, nil when there is none, with the
 // conditions, besides those around the call, under which it locks: a
-// helper's, from its QueryFrom.
+// helper's, from its queryFrom.
 type qpath struct {
 	h    *handle
 	lock ssa.Instruction
-	gate []LockCond
+	gate []lockCond
 }
 
 // key identifies p among a value's paths.
@@ -343,7 +343,7 @@ const noLow = int(^uint(0) >> 1)
 type lockSum struct {
 	done  bool
 	own   bool // the function can carry a fact
-	locks []ParamLock
+	locks []paramLock
 	diags []analysis.Diagnostic
 }
 
@@ -354,7 +354,7 @@ type lockChecker struct {
 	ok   directives
 	sums map[*ssa.Function]*lockSum
 	cbs  map[*ssa.Function][]int
-	qfs  map[*ssa.Function]*QueryFrom
+	qfs  map[*ssa.Function]*queryFrom
 	txFn map[*ssa.Function]int8 // 1 a transaction's closure, -1 not, 0 being computed
 	// txDepth is the depth of each literal txClosure is computing, txLevel
 	// the count of them, and txHit the lowest depth of one that a use met
@@ -381,7 +381,7 @@ type lockChecker struct {
 	// prev are the locks of the previous pass over the package, which a
 	// call of a function whose summary is being computed sees; recur
 	// tells that a pass saw one.
-	prev  map[*ssa.Function][]ParamLock
+	prev  map[*ssa.Function][]paramLock
 	recur bool
 }
 
@@ -393,13 +393,13 @@ func runLockTx(pass *analysis.Pass) (any, error) {
 	c := &lockChecker{
 		pass: pass, pkg: pkg, ok: findDirectives(pass, lockDirective),
 		sums: map[*ssa.Function]*lockSum{}, cbs: map[*ssa.Function][]int{},
-		qfs: map[*ssa.Function]*QueryFrom{}, txFn: map[*ssa.Function]int8{},
+		qfs: map[*ssa.Function]*queryFrom{}, txFn: map[*ssa.Function]int8{},
 		txDepth: map[*ssa.Function]int{}, txHit: noLow,
 		hand: map[ssa.Value]*handle{}, paths: map[ssa.Value][]qpath{}, seen: map[token.Pos]bool{},
 		litCB: map[*ssa.Function]bool{},
 		low:   noLow, openH: map[ssa.Value]int{}, openP: map[ssa.Value]int{},
 		provH: map[ssa.Value]*handle{}, provP: map[ssa.Value][]qpath{},
-		prev: map[*ssa.Function][]ParamLock{},
+		prev: map[*ssa.Function][]paramLock{},
 	}
 	var roots []*ssa.Function
 	for _, fn := range funcs {
@@ -420,7 +420,7 @@ func runLockTx(pass *analysis.Pass) (any, error) {
 		}
 		changed := false
 		for fn, s := range c.sums {
-			if (&LocksOnParam{Locks: s.locks}).String() != (&LocksOnParam{Locks: c.prev[fn]}).String() {
+			if (&locksOnParam{Locks: s.locks}).String() != (&locksOnParam{Locks: c.prev[fn]}).String() {
 				changed = true
 			}
 			c.prev[fn] = s.locks
@@ -436,10 +436,10 @@ func runLockTx(pass *analysis.Pass) (any, error) {
 			continue
 		}
 		if len(s.locks) > 0 {
-			pass.ExportObjectFact(obj, &LocksOnParam{Locks: s.locks})
+			pass.ExportObjectFact(obj, &locksOnParam{Locks: s.locks})
 		}
 		if cb := c.callbacks(fn); len(cb) > 0 {
-			pass.ExportObjectFact(obj, &TxCallback{Params: cb})
+			pass.ExportObjectFact(obj, &txCallback{Params: cb})
 		}
 		if qf := c.queryFrom(fn); qf != nil {
 			pass.ExportObjectFact(obj, qf)
@@ -514,7 +514,7 @@ func (c *lockChecker) checkCall(s *lockSum, call ssa.CallInstruction) {
 		}
 		// The paths that lock under one gate are judged together, so that
 		// a report names every handle that is not a transaction's.
-		var gates [][]LockCond
+		var gates [][]lockCond
 		var hs []*handle
 		site := c.conds(call)
 		for _, p := range c.queryPaths(q) {
@@ -525,7 +525,7 @@ func (c *lockChecker) checkCall(s *lockSum, call ssa.CallInstruction) {
 			if !live {
 				continue
 			}
-			i := slices.IndexFunc(gates, func(g []LockCond) bool { return slices.Equal(g, gate) })
+			i := slices.IndexFunc(gates, func(g []lockCond) bool { return slices.Equal(g, gate) })
 			if i < 0 {
 				gates, hs = append(gates, gate), append(hs, &handle{})
 				i = len(gates) - 1
@@ -600,7 +600,7 @@ func nameOr(s, or string) string {
 // parameter's lock goes into the function's fact, any other is reported,
 // unless gate depends on the function's parameters, which the callers
 // then decide.
-func (c *lockChecker) oblige(s *lockSum, h *handle, gate []LockCond, call ssa.CallInstruction, msg func(string) string) {
+func (c *lockChecker) oblige(s *lockSum, h *handle, gate []lockCond, call ssa.CallInstruction, msg func(string) string) {
 	gate, live := normalize(gate)
 	if !live {
 		return
@@ -623,34 +623,34 @@ func (c *lockChecker) oblige(s *lockSum, h *handle, gate []LockCond, call ssa.Ca
 }
 
 // addLock adds a lock on param, or its field, under gate to s.
-func (s *lockSum) addLock(param int, field, desc string, gate []LockCond) {
-	i := slices.IndexFunc(s.locks, func(l ParamLock) bool { return l.Param == param && l.Field == field })
+func (s *lockSum) addLock(param int, field, desc string, gate []lockCond) {
+	i := slices.IndexFunc(s.locks, func(l paramLock) bool { return l.Param == param && l.Field == field })
 	if i < 0 {
-		s.locks = append(s.locks, ParamLock{Param: param, Field: field, Handle: desc})
+		s.locks = append(s.locks, paramLock{Param: param, Field: field, Handle: desc})
 		i = len(s.locks) - 1
 	}
 	l := &s.locks[i]
 	switch {
 	case always(l.When):
 	case len(gate) == 0 || len(l.When) >= maxGates:
-		l.When = [][]LockCond{{}}
+		l.When = [][]lockCond{{}}
 	default:
-		if !slices.ContainsFunc(l.When, func(g []LockCond) bool { return slices.Equal(g, gate) }) {
+		if !slices.ContainsFunc(l.When, func(g []lockCond) bool { return slices.Equal(g, gate) }) {
 			l.When = append(l.When, gate)
-			slices.SortFunc(l.When, func(a, b []LockCond) int { return slices.CompareFunc(a, b, compareCond) })
+			slices.SortFunc(l.When, func(a, b []lockCond) int { return slices.CompareFunc(a, b, compareCond) })
 		}
 	}
 }
 
 // always reports whether the conditions when always hold.
-func always(when [][]LockCond) bool {
-	return slices.ContainsFunc(when, func(g []LockCond) bool { return len(g) == 0 })
+func always(when [][]lockCond) bool {
+	return slices.ContainsFunc(when, func(g []lockCond) bool { return len(g) == 0 })
 }
 
 // normalize drops the repeated conditions of gate and reports whether
 // they can all hold.
-func normalize(gate []LockCond) ([]LockCond, bool) {
-	var out []LockCond
+func normalize(gate []lockCond) ([]lockCond, bool) {
+	var out []lockCond
 	for _, c := range gate {
 		if slices.Contains(out, c) {
 			continue
@@ -673,7 +673,7 @@ func normalize(gate []LockCond) ([]LockCond, bool) {
 
 // compareCond orders conditions by parameter, value and Equal, so that a
 // gate and a fact have one spelling.
-func compareCond(a, b LockCond) int {
+func compareCond(a, b lockCond) int {
 	if a.Param != b.Param {
 		return a.Param - b.Param
 	}
@@ -693,8 +693,8 @@ func compareCond(a, b LockCond) int {
 // argument is decided, one on the caller's parameter becomes the caller's,
 // and any other is dropped, as if it held. live is false when a condition
 // does not hold.
-func (c *lockChecker) translate(g []LockCond, cm *ssa.CallCommon) ([]LockCond, bool) {
-	var out []LockCond
+func (c *lockChecker) translate(g []lockCond, cm *ssa.CallCommon) ([]lockCond, bool) {
+	var out []lockCond
 	for _, cond := range g {
 		a := arg(cm, cond.Param)
 		if k, ok := a.(*ssa.Const); ok {
@@ -714,7 +714,7 @@ func (c *lockChecker) translate(g []LockCond, cm *ssa.CallCommon) ([]LockCond, b
 }
 
 // evalCond decides cond on the constant k.
-func evalCond(cond LockCond, k *ssa.Const) (holds, known bool) {
+func evalCond(cond lockCond, k *ssa.Const) (holds, known bool) {
 	v, kind, ok := constKey(k)
 	if !ok || kind != cond.Kind {
 		return false, false
@@ -776,8 +776,8 @@ func (c *lockChecker) rootParam(v ssa.Value) (int, bool) {
 // under which ins runs: those of the if statements whose one branch
 // dominates it, and, in a function literal made at one place, those of the
 // place.
-func (c *lockChecker) conds(ins ssa.Instruction) []LockCond {
-	var out []LockCond
+func (c *lockChecker) conds(ins ssa.Instruction) []lockCond {
+	var out []lockCond
 	for ins != nil {
 		b := ins.Block()
 		for a := b.Idom(); a != nil; a = a.Idom() {
@@ -805,7 +805,7 @@ func (c *lockChecker) conds(ins ssa.Instruction) []LockCond {
 }
 
 // condOf is the condition that v is taken, or not, on a parameter.
-func (c *lockChecker) condOf(v ssa.Value, taken bool) (LockCond, bool) {
+func (c *lockChecker) condOf(v ssa.Value, taken bool) (lockCond, bool) {
 	switch v := v.(type) {
 	case *ssa.UnOp:
 		if v.Op == token.NOT {
@@ -813,7 +813,7 @@ func (c *lockChecker) condOf(v ssa.Value, taken bool) (LockCond, bool) {
 		}
 	case *ssa.BinOp:
 		if v.Op != token.EQL && v.Op != token.NEQ {
-			return LockCond{}, false
+			return lockCond{}, false
 		}
 		x, y := v.X, v.Y
 		if _, ok := x.(*ssa.Const); ok {
@@ -821,41 +821,41 @@ func (c *lockChecker) condOf(v ssa.Value, taken bool) (LockCond, bool) {
 		}
 		k, ok := y.(*ssa.Const)
 		if !ok {
-			return LockCond{}, false
+			return lockCond{}, false
 		}
 		i, ok := c.rootParam(x)
 		if !ok {
-			return LockCond{}, false
+			return lockCond{}, false
 		}
 		val, kind, ok := constKey(k)
 		if !ok {
-			return LockCond{}, false
+			return lockCond{}, false
 		}
-		return LockCond{Param: i, Equal: (v.Op == token.EQL) == taken, Value: val, Kind: kind}, true
+		return lockCond{Param: i, Equal: (v.Op == token.EQL) == taken, Value: val, Kind: kind}, true
 	}
 	if b, ok := v.Type().Underlying().(*types.Basic); !ok || b.Info()&types.IsBoolean == 0 {
-		return LockCond{}, false
+		return lockCond{}, false
 	}
 	i, ok := c.rootParam(v)
 	if !ok {
-		return LockCond{}, false
+		return lockCond{}, false
 	}
-	return LockCond{Param: i, Equal: taken, Value: "true", Kind: constant.Bool}, true
+	return lockCond{Param: i, Equal: taken, Value: "true", Kind: constant.Bool}, true
 }
 
-// locksOf is the LocksOnParam of a call's function: by its summary in this
+// locksOf is the locksOnParam of a call's function: by its summary in this
 // package, else by its fact. nil when it has none.
-func (c *lockChecker) locksOf(fn *ssa.Function, obj *types.Func) *LocksOnParam {
+func (c *lockChecker) locksOf(fn *ssa.Function, obj *types.Func) *locksOnParam {
 	if fn != nil && fn.Pkg == c.pkg && len(fn.Blocks) > 0 {
 		if fn.Parent() != nil {
 			return nil
 		}
 		if s := c.summary(fn); len(s.locks) > 0 {
-			return &LocksOnParam{Locks: s.locks}
+			return &locksOnParam{Locks: s.locks}
 		}
 		return nil
 	}
-	var f LocksOnParam
+	var f locksOnParam
 	if obj.Pkg() != c.pass.Pkg && c.pass.ImportObjectFact(obj, &f) {
 		return &f
 	}
@@ -1431,9 +1431,9 @@ func (c *lockChecker) callQueryPaths(v *ssa.Call) []qpath {
 }
 
 // fromPaths is the paths of the query the call v returns, a function whose
-// QueryFrom is qf: the handles of the arguments it starts from, and one
+// queryFrom is qf: the handles of the arguments it starts from, and one
 // locked path for each of qf's conditions that can hold.
-func (c *lockChecker) fromPaths(v *ssa.Call, qf *QueryFrom) []qpath {
+func (c *lockChecker) fromPaths(v *ssa.Call, qf *queryFrom) []qpath {
 	h := &handle{}
 	for _, p := range qf.Params {
 		if a := arg(v.Common(), p); a != nil {
@@ -1446,7 +1446,7 @@ func (c *lockChecker) fromPaths(v *ssa.Call, qf *QueryFrom) []qpath {
 	}
 	when := qf.When
 	if len(when) == 0 {
-		when = [][]LockCond{{}} // a fact without conditions
+		when = [][]lockCond{{}} // a fact without conditions
 	}
 	for _, g := range when {
 		if gate, live := c.translate(g, v.Common()); live {
@@ -1456,25 +1456,25 @@ func (c *lockChecker) fromPaths(v *ssa.Call, qf *QueryFrom) []qpath {
 	return ps
 }
 
-// queryFromOf is the QueryFrom of a call's function: by its summary in
+// queryFromOf is the queryFrom of a call's function: by its summary in
 // this package, else by its fact.
-func (c *lockChecker) queryFromOf(fn *ssa.Function, obj *types.Func) *QueryFrom {
+func (c *lockChecker) queryFromOf(fn *ssa.Function, obj *types.Func) *queryFrom {
 	if fn != nil && fn.Pkg == c.pkg && len(fn.Blocks) > 0 {
 		if fn.Parent() != nil {
 			return nil
 		}
 		return c.queryFrom(fn)
 	}
-	var f QueryFrom
+	var f queryFrom
 	if obj.Pkg() != c.pass.Pkg && c.pass.ImportObjectFact(obj, &f) {
 		return &f
 	}
 	return nil
 }
 
-// queryFrom computes, once, fn's QueryFrom: nil unless fn returns one
+// queryFrom computes, once, fn's queryFrom: nil unless fn returns one
 // query, started from its parameters on every path.
-func (c *lockChecker) queryFrom(fn *ssa.Function) *QueryFrom {
+func (c *lockChecker) queryFrom(fn *ssa.Function) *queryFrom {
 	if f, ok := c.qfs[fn]; ok {
 		return f
 	}
@@ -1509,7 +1509,7 @@ func (c *lockChecker) queryFrom(fn *ssa.Function) *QueryFrom {
 		params = append(params, p.param)
 	}
 	slices.Sort(params)
-	f := &QueryFrom{Params: params}
+	f := &queryFrom{Params: params}
 	if len(s.locks) > 0 {
 		f.Locked, f.When = true, s.locks[0].When
 	}
@@ -1609,7 +1609,7 @@ func (c *lockChecker) txClosure(fn *ssa.Function) bool {
 
 // handsTx reports whether every use of the function value v hands it a
 // transaction's handle: it is called with one, passed to DB.Tx or to a
-// TxCallback parameter, or captured by a function literal that does one of
+// txCallback parameter, or captured by a function literal that does one of
 // these with it.
 func (c *lockChecker) handsTx(v ssa.Value) bool {
 	ok, used := c.uses(v, map[ssa.Value]bool{})
@@ -1801,7 +1801,7 @@ func (c *lockChecker) txArg(cm *ssa.CallCommon, j int) bool {
 			params = c.callbacks(fn)
 		}
 	} else {
-		var f TxCallback
+		var f txCallback
 		if obj.Pkg() != c.pass.Pkg && c.pass.ImportObjectFact(obj, &f) {
 			params = f.Params
 		}
@@ -1809,7 +1809,7 @@ func (c *lockChecker) txArg(cm *ssa.CallCommon, j int) bool {
 	return slices.Contains(params, j)
 }
 
-// callbacks computes, once, the parameters of fn that are TxCallback's.
+// callbacks computes, once, the parameters of fn that are txCallback's.
 func (c *lockChecker) callbacks(fn *ssa.Function) []int {
 	if ps, ok := c.cbs[fn]; ok {
 		return ps

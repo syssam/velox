@@ -21,7 +21,7 @@ var ZeroDefault = &analysis.Analyzer{
 	Doc:       zeroDefaultDoc,
 	URL:       "https://pkg.go.dev/github.com/syssam/velox/veloxvet#ZeroDefault",
 	Run:       runZeroDefault,
-	FactTypes: []analysis.Fact{(*Defaults)(nil)},
+	FactTypes: []analysis.Fact{(*defaults)(nil)},
 }
 
 const zeroDefaultDoc = `report a zero value that an insert replaces with the field's default
@@ -41,43 +41,44 @@ its fields and insert it. A zero set to its field is reported when it is
 set before the insert on a path that reaches it: not in a branch that
 returns first. An insert whose query is held in a variable or
 passed to a function is not followed. A default is known from the
-Descriptor velox-gen writes: a Defaults fact of the entity's type, exported
-while the check runs on the generated package.
+Descriptor velox-gen writes: the check records the entity type's defaults
+while it runs on the generated package, and reads them in the packages that
+use the type.
 
 A comment //velox:zero-ok on any line of the statement that holds the zero,
 or alone on the line before the statement, waives the report.`
 
-// Defaults is the fact of a velox entity type whose Descriptor gives some
+// defaults is the fact of a velox entity type whose Descriptor gives some
 // columns a Default that is not the zero value, or a DefaultFunc.
-type Defaults struct {
+type defaults struct {
 	// Handles is the name of the package's variable of the entity's
 	// handles, "" when there is none.
 	Handles string
 	// Fields are those fields, in the Descriptor's order.
-	Fields []DefaultField
+	Fields []defaultField
 }
 
-// DefaultField is a field of a Defaults fact.
-type DefaultField struct {
+// defaultField is a field of a defaults fact.
+type defaultField struct {
 	Name    string // the Go field's name
 	Default string // the Default as Go source, "" for a DefaultFunc
 }
 
 // field returns the field of d named name.
-func (d *Defaults) field(name string) (DefaultField, bool) {
+func (d *defaults) field(name string) (defaultField, bool) {
 	for _, f := range d.Fields {
 		if f.Name == name {
 			return f, true
 		}
 	}
-	return DefaultField{}, false
+	return defaultField{}, false
 }
 
-// AFact marks Defaults as a go/analysis fact.
-func (*Defaults) AFact() {}
+// AFact marks defaults as a go/analysis fact.
+func (*defaults) AFact() {}
 
 // String names the fact in analysistest's expectations.
-func (*Defaults) String() string { return "Defaults" }
+func (*defaults) String() string { return "Defaults" }
 
 // zeroDirective waives a ZeroDefault report, as directive waives an
 // Unbounded one.
@@ -99,7 +100,7 @@ func runZeroDefault(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// exportDefaults exports a Defaults fact for each entity type of the
+// exportDefaults exports a defaults fact for each entity type of the
 // package that a velox.Descriptor literal describes.
 func exportDefaults(pass *analysis.Pass) {
 	for _, f := range pass.Files {
@@ -112,14 +113,14 @@ func exportDefaults(pass *analysis.Pass) {
 			if e == nil || e.Obj().Pkg() != pass.Pkg {
 				return true
 			}
-			var fields []DefaultField
+			var fields []defaultField
 			for _, col := range elements(lit, "Columns") {
 				if name, def, ok := columnDefault(pass.TypesInfo, col); ok {
-					fields = append(fields, DefaultField{name, def})
+					fields = append(fields, defaultField{name, def})
 				}
 			}
 			if len(fields) > 0 {
-				pass.ExportObjectFact(e.Obj(), &Defaults{Handles: handlesVar(pass.Pkg, e), Fields: fields})
+				pass.ExportObjectFact(e.Obj(), &defaults{Handles: handlesVar(pass.Pkg, e), Fields: fields})
 			}
 			return false
 		})
@@ -299,7 +300,7 @@ func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) bool {
 type zero struct {
 	expr  ast.Expr
 	field string
-	defs  *Defaults
+	defs  *defaults
 }
 
 // function checks the body of one function, its literals included.
@@ -493,9 +494,9 @@ func (z *zeroChecker) literal(lit *ast.CompositeLit, skip map[string]bool) []zer
 	return out
 }
 
-// defaults is the Defaults fact of t, an entity type or a pointer to one,
+// defaults is the defaults fact of t, an entity type or a pointer to one,
 // or nil.
-func (z *zeroChecker) defaults(t types.Type) *Defaults {
+func (z *zeroChecker) defaults(t types.Type) *defaults {
 	if p, ok := types.Unalias(t).(*types.Pointer); ok {
 		t = p.Elem()
 	}
@@ -503,7 +504,7 @@ func (z *zeroChecker) defaults(t types.Type) *Defaults {
 	if !ok {
 		return nil
 	}
-	var d Defaults
+	var d defaults
 	if !z.pass.ImportObjectFact(n.Origin().Obj(), &d) {
 		return nil
 	}
@@ -559,7 +560,7 @@ type tracked struct {
 	id   *ast.Ident
 	call *ast.CallExpr
 	ptr  bool
-	defs *Defaults
+	defs *defaults
 
 	init *ast.CompositeLit // the literal v starts with
 	sets []zero            // the constant zeros set to v's fields

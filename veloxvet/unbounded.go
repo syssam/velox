@@ -18,7 +18,7 @@ var Unbounded = &analysis.Analyzer{
 	Doc:       unboundedDoc,
 	URL:       "https://pkg.go.dev/github.com/syssam/velox/veloxvet#Unbounded",
 	Run:       runUnbounded,
-	FactTypes: []analysis.Fact{(*FreshQuery)(nil)},
+	FactTypes: []analysis.Fact{(*freshQuery)(nil)},
 }
 
 const unboundedDoc = `report velox reads that fail with ErrUnbounded
@@ -35,8 +35,8 @@ reassignments and its branches, and reports a read only when no path to
 it applies a bound. A query from a parameter, a field, a closure's
 variable or a call it cannot see is not reported. A function that returns
 a new query with no bound on every path, such as velox-gen's QueryX
-methods, carries a FreshQuery fact, so a read of its result is checked
-in the packages that call it.
+methods, is recorded as one that returns an unbounded query, so a read of
+its result is checked in the packages that call it.
 
 A comment //velox:unbounded-ok on any line of the statement that holds
 the read, or alone on the line before the statement, waives the report:
@@ -45,15 +45,15 @@ header of an if, for or switch statement, or of a case, only the
 header counts. The lines inside a function literal's body belong to the
 literal's statements, not to the statement around it.`
 
-// FreshQuery is the fact of a function each of whose returns is a query
+// freshQuery is the fact of a function each of whose returns is a query
 // that velox started on that path, with no Limit and no AllowUnbounded.
-type FreshQuery struct{}
+type freshQuery struct{}
 
-// AFact marks FreshQuery as a go/analysis fact.
-func (*FreshQuery) AFact() {}
+// AFact marks freshQuery as a go/analysis fact.
+func (*freshQuery) AFact() {}
 
 // String names the fact in analysistest's expectations.
-func (*FreshQuery) String() string { return "FreshQuery" }
+func (*freshQuery) String() string { return "FreshQuery" }
 
 const (
 	veloxPath   = "github.com/syssam/velox"
@@ -213,7 +213,7 @@ type summary uint8
 
 const (
 	sumPending summary = iota + 1 // being computed: a recursive call
-	sumFresh                      // a FreshQuery
+	sumFresh                      // a freshQuery
 	sumOther
 )
 
@@ -238,7 +238,7 @@ func runUnbounded(pass *analysis.Pass) (any, error) {
 	c := &checker{pass: pass, pkg: pkg, sums: map[*ssa.Function]summary{}, ok: findDirectives(pass, directive)}
 	for _, fn := range funcs {
 		if obj, ok := fn.Object().(*types.Func); ok && obj.Pkg() == pass.Pkg && c.summary(fn) == sumFresh {
-			pass.ExportObjectFact(obj, &FreshQuery{})
+			pass.ExportObjectFact(obj, &freshQuery{})
 		}
 		c.report(fn)
 	}
@@ -418,7 +418,7 @@ func (c *checker) fresh(fn *ssa.Function, obj *types.Func) bool {
 		return c.summary(fn) == sumFresh
 	}
 	if obj != nil && obj.Pkg() != c.pass.Pkg {
-		return c.pass.ImportObjectFact(obj, &FreshQuery{})
+		return c.pass.ImportObjectFact(obj, &freshQuery{})
 	}
 	return false
 }

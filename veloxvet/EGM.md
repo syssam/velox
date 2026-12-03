@@ -13,16 +13,16 @@ whether a tracked variable's zero reaches the insert
 ## Interface
 - `[doc.go:Analyzers]` = `{Unbounded, ZeroDefault, LockTx}`.
 - `[unbounded.go:Unbounded]` (name `unbounded`) and fact
-  `[unbounded.go:FreshQuery]`; waiver `//velox:unbounded-ok`
+  `[unbounded.go:freshQuery]`; waiver `//velox:unbounded-ok`
   (`[unbounded.go:directive]`).
 - `[zerodefault.go:ZeroDefault]` (name `zerodefault`), fact
-  `[zerodefault.go:Defaults]`, which carries `[zerodefault.go:DefaultField]`
+  `[zerodefault.go:defaults]`, which carries `[zerodefault.go:defaultField]`
   structs; waiver `//velox:zero-ok` (`[zerodefault.go:zeroDirective]`).
 - `[locktx.go:LockTx]` (name `locktx`), flag `-locktx.enable`
-  (`[locktx.go:init]`), facts `[locktx.go:LocksOnParam]`,
-  `[locktx.go:TxCallback]` and `[locktx.go:QueryFrom]`; waiver
-  `//velox:lock-ok` (`[locktx.go:lockDirective]`). `LocksOnParam` carries
-  `[locktx.go:ParamLock]` structs, which carry `[locktx.go:LockCond]`.
+  (`[locktx.go:init]`), facts `[locktx.go:locksOnParam]`,
+  `[locktx.go:txCallback]` and `[locktx.go:queryFrom]`; waiver
+  `//velox:lock-ok` (`[locktx.go:lockDirective]`). `locksOnParam` carries
+  `[locktx.go:paramLock]` structs, which carry `[locktx.go:lockCond]`.
 - Child contract: [`./cmd/EGM.md`](./cmd/EGM.md) - the `veloxvet` command.
 
 ## Invariants
@@ -46,12 +46,12 @@ whether a tracked variable's zero reaches the insert
   `UpdateAll`, `UpdateSet`, `UpdateWhere`, `OnConflictWhere`, `OnConstraint`
   or `DoNothing`, then `Exec` or `SQL`. An insert that is a row of an
   `InsertBulk` is plain too (`[zerodefault.go:zeroChecker.plain]`).
-- The `Defaults` fact comes from `velox.Descriptor[E]` literals in the package
+- The `defaults` fact comes from `velox.Descriptor[E]` literals in the package
   that declares `E` (`[zerodefault.go:exportDefaults]`).
 - LockTx does nothing unless `-locktx.enable` is set
   (`[locktx.go:runLockTx]`). It reports a locking read (`ForUpdate` or
   `ForShare`, then a read) whose handle is not a transaction's on every path.
-  It also reports calls of helpers whose `LocksOnParam` fact locks the
+  It also reports calls of helpers whose `locksOnParam` fact locks the
   argument given (`[locktx.go:checkCall]`, `[locktx.go:handle.txOnly]`).
 - LockTx bounds: 64 query paths, 8 gates per lock, 16 fixpoint rounds
   (`[locktx.go:maxPaths]`, `[locktx.go:maxGates]`,
@@ -62,8 +62,8 @@ whether a tracked variable's zero reaches the insert
   `[directive.go:findDirectives]`).
 
 ## Side Effects
-- Exports object facts (`FreshQuery`, `Defaults`, `LocksOnParam`,
-  `TxCallback`, `QueryFrom`) and reports diagnostics via `pass.Reportf`; no
+- Exports object facts (`freshQuery`, `defaults`, `locksOnParam`,
+  `txCallback`, `queryFrom`) and reports diagnostics via `pass.Reportf`; no
   suggested fixes (`[unbounded.go:runUnbounded]`,
   `[zerodefault.go:report]`, `[locktx.go:runLockTx]`).
 - `init` registers `-enable` on `LockTx.Flags`, bound to a process-global
