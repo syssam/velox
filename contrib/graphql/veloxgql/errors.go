@@ -17,8 +17,9 @@ var (
 	// type or under another order than the query's, or whose values are not
 	// of the order's types.
 	ErrBadCursor = errors.New("malformed cursor")
-	// ErrPageTooLarge: first or last over the MaxPage of
-	// the limits (LimitsOf).
+	// ErrPageTooLarge: first or last over the MaxPage of the limits
+	// (LimitsOf). gqlgraph.ResolveNodes returns it for more IDs than
+	// MaxPage, and gqlgraph.IDs for more than gqlgraph.MaxIDs.
 	ErrPageTooLarge = errors.New("page is over the maximum")
 	// ErrBadPagination: first or last below 0, both given, or an orderBy over
 	// the MaxOrderTerms of the limits (LimitsOf).
@@ -39,12 +40,16 @@ var (
 	// ErrEmpty<T>WhereInput. An and leaves such an input out.
 	ErrEmptyWhereInput = errors.New("empty predicate where input")
 	// ErrTooCostly: a request whose gqlgenx.Cost is over the MaxCost of the
-	// adapter's limits. It is returned with the code CodeTooCostly, before
+	// adapter's limits, or whose introspection is over their
+	// MaxIntrospectionCost. It is returned with the code CodeTooCostly, before
 	// any statement runs.
 	ErrTooCostly = errors.New("request is too costly")
-	// ErrRequestTooLarge: a request whose query is over the MaxFields of the
-	// limits, or whose body is over gqlgenx.MaxBodyBytes. Nothing of it was
-	// validated.
+	// ErrRequestTooLarge: a request over a limit gqlgenx.RequestLimit
+	// enforces: its query or its variables over MaxBodyBytes, or its query
+	// over MaxFields, MaxFragments, MaxDepth, MaxNameBytes or
+	// MaxLiteralBytes, or its variables over MaxDepth or MaxVariableNodes.
+	// It is also a body over gqlgenx.MaxBodyBytes. Nothing of the request
+	// was validated.
 	ErrRequestTooLarge = errors.New("request is too large")
 	// ErrResponseTooLarge: the strings and bytes of a response are over the
 	// MaxResponseBytes of the limits. The request stops there, and its data is null.

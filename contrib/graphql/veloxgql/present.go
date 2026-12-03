@@ -24,8 +24,11 @@ const (
 	// CodeNotFound: an edge setter's key names no row the caller may see or
 	// change (a *velox.EdgeError of velox.ErrNotFound).
 	CodeNotFound = gqlcore.CodeNotFound
-	// CodeTooCostly: the request costs more than Limits.MaxCost allows
-	// (ErrTooCostly). It is not a bad argument: the client can ask for less.
+	// CodeTooCostly: the request costs more than Limits.MaxCost or
+	// Limits.MaxIntrospectionCost allows (ErrTooCostly), or its response
+	// grew over MaxResponseBytes (ErrResponseTooLarge) or MaxErrors
+	// (ErrTooManyErrors). It is not a bad argument: the client can ask for
+	// less.
 	CodeTooCostly = "COST_LIMIT_EXCEEDED"
 	// CodeTimeout: the request ran over Limits.Timeout (ErrTimeout).
 	CodeTimeout = "TIMEOUT"
