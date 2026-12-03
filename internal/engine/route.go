@@ -234,7 +234,7 @@ type routeCtx struct {
 // on db.Ex.
 type router struct {
 	One *shardConn // Open's primary and WithReplicas's replicas; nil when sharded
-	// shards are OpenShards's, by name, and shardFor its WithShardFor; nil
+	// Shards are OpenShards's, by name, and ShardFor its WithShardFor; nil
 	// on a DB that is not sharded.
 	Shards   map[string]*shardConn
 	ShardFor func(ctx context.Context) (string, error)
@@ -253,7 +253,7 @@ type shardConn struct {
 // replica is one of a shard's replicas.
 type replica struct {
 	ex executor
-	// downUntil is the time, in Unix nanoseconds, until which the replica is
+	// DownUntil is the time, in Unix nanoseconds, until which the replica is
 	// in back-off and skipped; 0 when it never was.
 	DownUntil atomic.Int64
 }
@@ -263,7 +263,7 @@ type replica struct {
 type Target struct {
 	Ex      executor
 	Sh      *shardConn // the shard it is on; nil on a DB without a router and in a transaction
-	Replica int        // index into sh.replicas; -1 for the primary
+	Replica int        // index into Sh.Replicas; -1 for the primary
 }
 
 // newRouter returns the router of an unsharded DB of dialect d on primary
@@ -427,9 +427,6 @@ func ConnExec(c Conn) executor { return c.ex }
 
 func connOnly(c Conn) Dialect { return c.only }
 
-// NewConn is the Conn on ex, valid only on the dialect only.
-func NewConn(ex executor, only Dialect) Conn { return Conn{ex: ex, only: only} }
-
 // failoverable reports whether err, from a read on a replica (the query call or
 // its rows), is a connection error after which the read is retried on the
 // primary: the replica was not reached, its connection is gone, or its server
@@ -590,8 +587,8 @@ func (db *DB) route(ctx context.Context, st *Statement) (Target, error) {
 	sh := db.Rt.One
 	var rc routeCtx // read once, on a sharded DB here, else for a read below
 	switch {
-	case stmtPin(st).Ex != nil:
-		sh = stmtPin(st).Sh // a With load: its query's shard
+	case st.pin.Ex != nil:
+		sh = st.pin.Sh // a With load: its query's shard
 	case sh == nil:
 		rc, _ = ctx.Value(routeKey{}).(routeCtx)
 		var err error
@@ -606,8 +603,8 @@ func (db *DB) route(ctx context.Context, st *Statement) (Target, error) {
 	fallback := false
 	switch {
 	case !st.Op.Reads(): // a write, Exec's raw SQL included
-	case stmtPin(st).Ex != nil:
-		t = stmtPin(st)
+	case st.pin.Ex != nil:
+		t = st.pin
 		if t.Replica >= 0 && t.Sh.Replicas[t.Replica].DownUntil.Load() != 0 && !t.Sh.Replicas[t.Replica].Up(time.Now().UnixNano()) {
 			// The replica has failed since the query read it, on an earlier
 			// load: this one goes straight to the primary, as it would
@@ -659,6 +656,6 @@ func (db *DB) fallBack(st *Statement, t Target) Target {
 	t.Sh.Replicas[t.Replica].Down(db.Cfg.Backoff)
 	p := Target{Ex: t.Sh.Primary, Sh: t.Sh, Replica: -1}
 	st.Route = Route{Shard: t.Sh.Name, Replica: -1, Fallback: true}
-	setStmtRan(st, p)
+	st.ran = p
 	return p
 }

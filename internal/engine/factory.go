@@ -85,7 +85,7 @@ func factoryPrefill(db *DB, in *EntityInfo, rows []unsafe.Pointer, given []int, 
 	for col := range in.Columns {
 		c := &in.Columns[col]
 		if col == gen || slices.Contains(given, col) || c.Nullable || c.HasDefault || c.DefaultFunc != nil ||
-			HasDBDefault(c, db.D) || c.Version || c.Codec {
+			hasDBDefault(c, db.D) || c.Version || c.Codec {
 			continue
 		}
 		if _, ok := linkAt(links, col); ok {
@@ -209,7 +209,7 @@ func factoryParent(ctx context.Context, db *DB, in *EntityInfo, l Link) (any, er
 	if slices.Contains(chain, l.Target) {
 		return nil, fmt.Errorf("velox: %s: factory: relation %s needs a new %s, which needs one in turn: give %s a value", in.Name, l.Name, l.Target.Name, in.Columns[l.OwnerCol].Field)
 	}
-	t := InfoTable(l.Target)
+	t := infoTable(l.Target)
 	row := t.New()
 	if err := InsertTable(db, t, row).Exec(context.WithValue(ctx, factoryKey{}, chain)); err != nil {
 		return nil, fmt.Errorf("velox: %s: factory: a new %s for relation %s: %w", in.Name, l.Target.Name, l.Name, err)

@@ -90,7 +90,7 @@ func BeforeCommit(db *DB, fn func(context.Context) error) error {
 		return err
 	}
 	if f.beforeDone {
-		return errors.New("velox: BeforeCommit: the transaction is committing")
+		return txRefusalError{"velox: BeforeCommit: the transaction is committing", ErrNoTx}
 	}
 	f.before = append(f.before, fn)
 	return nil
@@ -200,9 +200,10 @@ func (f *txFrame) closeAfter() []func(context.Context) {
 	return out
 }
 
-// runAfter runs fns, a committed transaction's AfterCommit functions, in
-// order, on ctx without its cancellation or deadline. A panic in one does
-// not stop the others; the first is raised again once all have run.
+// runAfter runs fns, a finished transaction's AfterCommit functions after a
+// commit and its AfterRollback ones after a rollback, in order, on ctx
+// without its cancellation or deadline. A panic in one does not stop the
+// others; the first is raised again once all have run.
 func runAfter(ctx context.Context, fns []func(context.Context)) {
 	if len(fns) == 0 {
 		return

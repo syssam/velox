@@ -465,7 +465,7 @@ func (db *DB) prepare(ctx context.Context, st *Statement) error {
 	if err := db.scope(ctx, st); err != nil {
 		return err
 	}
-	if snap.returning && len(st.Returning) == 0 && stmtUpsertPolicy(st) {
+	if snap.returning && len(st.Returning) == 0 && st.upsertPolicy {
 		return fmt.Errorf("velox: %s: a Rewrite hook dropped the RETURNING of an upsert whose update branch the policy conditions; velox reads the row back to find a row the policy hides", snap.entity.Name)
 	}
 	keyReturning(db.D, st)
@@ -662,7 +662,7 @@ func (db *DB) sendStatement(ctx context.Context, st *Statement, t Target, read f
 		// its Route says, the primary.
 		t = Target{Ex: t.Sh.Primary, Sh: t.Sh, Replica: -1}
 	}
-	setStmtRan(st, t)
+	st.ran = t
 	if read == nil {
 		r, err := t.Ex.Exec(ctx, st.SQL, st.Args)
 		if !st.Op.Reads() {
@@ -709,7 +709,7 @@ func (db *DB) sendStatement(ctx context.Context, st *Statement, t Target, read f
 	// cleanly, while pgx also reports read's own scan error through
 	// rows.Err(), where a Scanner's io.ErrUnexpectedEOF would look like one.
 	if rerr == nil && rowsErr != nil && db.broken(ctx, t, rowsErr) {
-		if stmtHanded(st) {
+		if st.handed {
 			// Iter has handed the caller a row, which cannot be taken
 			// back: the error is returned, and only the replica pays.
 			t.Sh.Replicas[t.Replica].Down(db.Cfg.Backoff)

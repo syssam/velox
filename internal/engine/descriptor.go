@@ -379,6 +379,3 @@ func SetEdgeThrough(e *EdgeDescriptor, t *Through) { e.through = t }
 func SetEdgeVia(e *EdgeDescriptor, filtered, recursive bool) {
 	e.via = &viaEdge{filtered: filtered, recursive: recursive}
 }
-
-// EdgeThroughOf is the join entity of e; nil when e has none.
-func EdgeThroughOf(e EdgeDescriptor) *Through { return e.through }

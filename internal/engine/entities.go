@@ -109,7 +109,7 @@ func PackageEntities(in *EntityInfo, err error) ([]*EntityInfo, error) {
 	}
 	t, err := in.entityTable()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("velox: %w", err)
 	}
 	out := make([]*EntityInfo, 0, len(t.links))
 	var errs []error

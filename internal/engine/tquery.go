@@ -543,7 +543,7 @@ func (q TableQuery) each() EachQuery {
 // owner (Rel.LimitEach; 0 for no limit).
 func (q TableQuery) LoadEach(ctx context.Context, owner Table, edge, each int, owners []any) ([]TableRows, error) {
 	os := owner.state()
-	ps, err := tableOwners(os, owners)
+	ps, err := os.rowsOf(owners)
 	if err != nil {
 		return nil, err
 	}
@@ -561,17 +561,11 @@ func (q TableQuery) LoadEach(ctx context.Context, owner Table, edge, each int, o
 // CountEach is the package's CountEach, untyped, as LoadEach is LoadEach.
 func (q TableQuery) CountEach(ctx context.Context, owner Table, edge int, owners []any) ([]int64, error) {
 	os := owner.state()
-	ps, err := tableOwners(os, owners)
+	ps, err := os.rowsOf(owners)
 	if err != nil {
 		return nil, err
 	}
 	return CountEach(ctx, q.each(), os.info, os.err, LoadSpec{Rel: int32(edge), Target: q.t.target}, ps)
-}
-
-// tableOwners is os.rowsOf(owners): the owner Table's error when it is
-// invalid, as LoadEach and CountEach report it.
-func tableOwners(os *table, owners []any) ([]unsafe.Pointer, error) {
-	return os.rowsOf(owners)
 }
 
 // prepare is the statement a run of q sends, checked as the untyped entry

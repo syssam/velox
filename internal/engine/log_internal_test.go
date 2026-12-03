@@ -43,7 +43,7 @@ func TestShownArgsUnknown(t *testing.T) {
 	if s := ShownArgs(Postgres, st); len(s) != 2 || s[0] != ArgSensitive || s[1] != ArgShown {
 		t.Errorf("rendered: %v", s)
 	}
-	if got := MaskedArgs(Postgres, st); got[0] != SensitiveArg || got[1] != 2 {
+	if got := masked(ShownArgs(Postgres, st), st.Args); got[0] != SensitiveArg || got[1] != 2 {
 		t.Errorf("masked: %v", got)
 	}
 	st.Args = []any{"s"}
@@ -62,7 +62,7 @@ func TestRedactedErrorNamesSafeErrors(t *testing.T) {
 	st := &Statement{Entity: &EntityInfo{Name: "gen.Invoice"}}
 	wrap := func(e error) error { return fmt.Errorf("velox: value 'the-secret': %w", e) }
 	for _, s := range safeSentinels {
-		got := RedactedError(st, wrap(s))
+		got := redactedError(st, wrap(s))
 		if want := "velox: gen.Invoice: " + s.Error(); !strings.HasPrefix(got, want) {
 			t.Errorf("%v: got %q, want prefix %q", s, got, want)
 		}
@@ -87,7 +87,7 @@ func TestRedactedErrorNamesSafeErrors(t *testing.T) {
 		{"no shard", wrap(ErrNoShard), "*fmt.wrapError > *errors.errorString;"},
 		{"timeout", wrap(ErrTimeout), "velox: gen.Invoice: " + ErrTimeout.Error() + "; the message"},
 	} {
-		got := RedactedError(st, c.err)
+		got := redactedError(st, c.err)
 		if strings.Contains(got, "velox's deadline passed") {
 			t.Errorf("%s: names the timeout twice: %q", c.name, got)
 		}

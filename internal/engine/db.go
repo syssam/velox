@@ -41,11 +41,11 @@ type config struct {
 	// connection only warns (heldWatch).
 	HeldWaitLimit time.Duration
 	Replicas      []Conn // WithReplicas
-	// pinWindow is WithPinWindow's: how long a write pins its session.
+	// PinWindow is WithPinWindow's: how long a write pins its session.
 	PinWindow time.Duration
-	// backoff is WithReplicaBackoff's: how long a failed replica is skipped.
+	// Backoff is WithReplicaBackoff's: how long a failed replica is skipped.
 	Backoff time.Duration
-	// shardFor is WithShardFor's; nil: none.
+	// ShardFor is WithShardFor's; nil: none.
 	ShardFor func(ctx context.Context) (string, error)
 	// Hooks are WithEntityHooks's, by entity; nil: none.
 	Hooks map[*EntityInfo][]HookFn

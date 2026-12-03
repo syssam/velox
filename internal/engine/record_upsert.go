@@ -9,7 +9,7 @@ import (
 )
 
 // insertSend sends st, a recorded insert of rows, on tx, and returns the
-// rows it affected (-1 when the driver did not say): sendOne or SendBatch,
+// rows it affected (-1 when the driver did not say): sendOne or sendBatch,
 // with the caller's bookkeeping.
 type insertSend func(ctx context.Context, tx *DB, st *Statement) (int64, error)
 
@@ -74,7 +74,7 @@ func recordInsertRow(ctx context.Context, db *DB, p unsafe.Pointer, st *Statemen
 			primeVersion(ctx, db) // before bidiInsert's transaction
 			cp.returnOld = returnsOld(ctx, db)
 		}
-		setStmtBidi(&cp, &bidiStep{Keys: keys, Vals: vs, Insert: true})
+		cp.bidi = &bidiStep{Keys: keys, Vals: vs, Insert: true}
 		err = bidiInsert(ctx, db, in, p, keys, vs, gen >= 0, cp.Conflict != nil, send)
 	} else {
 		var old *bool
@@ -171,7 +171,7 @@ func insertReturning(ctx context.Context, tx *DB, st *Statement, rows []unsafe.P
 	cols := everyColumn(in)
 	st.Returning, st.ret = cols, cols
 	var news []unsafe.Pointer
-	err := returnedRows(ctx, tx, st, InfoTable(in), cols, false, false, func(got, _ []unsafe.Pointer) error {
+	err := returnedRows(ctx, tx, st, infoTable(in), cols, false, false, func(got, _ []unsafe.Pointer) error {
 		news = got
 		if InfoBidi(in) || len(base) == 0 {
 			return nil
@@ -260,7 +260,7 @@ func readStored(ctx context.Context, tx *DB, in *EntityInfo, rows []unsafe.Point
 			keys = append(keys, m)
 		}
 	}
-	t := InfoTable(in)
+	t := infoTable(in)
 	rdb := tx.WithoutPolicy("velox: the rows a recorded insert wrote")
 	q := QueryTable(rdb, t).Where(keysIn(t, keys)).columns(everyColumn(in)...).AllowUnbounded()
 	q.st.unscoped = true
@@ -297,7 +297,7 @@ func mirrorCopy(in *EntityInfo, p unsafe.Pointer) unsafe.Pointer {
 // so that what the caller later does to its entity, or to what its fields
 // point to, never reaches a recorded Change.
 func ownCopy(in *EntityInfo, p unsafe.Pointer) unsafe.Pointer {
-	dst := InfoTable(in).state().newRow()
+	dst := infoTable(in).state().newRow()
 	for i := range in.Columns {
 		copyColumn(in, i, dst, p)
 	}
@@ -385,7 +385,7 @@ type conflictRead struct {
 // columns, before st is sent, and keeps them by primary key.
 func lockConflicts(ctx context.Context, tx *DB, st *Statement, rows []unsafe.Pointer, gen int) (*conflictRead, error) {
 	in := st.Entity
-	cr := &conflictRead{in: in, t: InfoTable(in), cols: st.Conflict.Columns, gen: gen}
+	cr := &conflictRead{in: in, t: infoTable(in), cols: st.Conflict.Columns, gen: gen}
 	keys := cr.keys(rows)
 	got, err := cr.read(ctx, tx, keys, true)
 	if err != nil {
@@ -498,7 +498,7 @@ func (cr *conflictRead) read(ctx context.Context, tx *DB, keys [][]any, lock boo
 // RETURNING every column instead of what PlanInsert set (st.ret), and
 // returns the rows that come back, as stored. The columns PlanInsert would
 // have read back are copied into the entities (fillUpserted). It checks the count as
-// sendOne and SendBatch do (CheckUpserted).
+// sendOne and sendBatch do (CheckUpserted).
 func (cr *conflictRead) returning(ctx context.Context, tx *DB, st *Statement, rows []unsafe.Pointer) ([]unsafe.Pointer, error) {
 	in, base := cr.in, st.ret
 	cols := everyColumn(in)
@@ -541,13 +541,13 @@ func fillUpserted(in *EntityInfo, st *Statement, base []int, news, rows []unsafe
 // update branch's condition left, is not returned. No read comes first: the
 // values are those the INSERT itself saw. The columns PlanInsert would have
 // read back are copied into the entities (fillUpserted). It checks the count as sendOne and
-// SendBatch do (CheckUpserted).
+// sendBatch do (CheckUpserted).
 func returningBoth(ctx context.Context, tx *DB, st *Statement, rows []unsafe.Pointer) ([]ChangeRow, error) {
 	in, base := st.Entity, st.ret
 	cols := everyColumn(in)
 	st.Returning, st.ret = cols, cols
 	var out []ChangeRow
-	err := returnedRows(ctx, tx, st, InfoTable(in), cols, true, true, func(olds, news []unsafe.Pointer) error {
+	err := returnedRows(ctx, tx, st, infoTable(in), cols, true, true, func(olds, news []unsafe.Pointer) error {
 		out = make([]ChangeRow, len(olds))
 		for i, old := range olds {
 			out[i] = ChangeRow{Op: OpUpdate, In: in, Old: old, New: news[i]}

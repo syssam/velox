@@ -21,8 +21,8 @@ type bulkRows struct{ rows []BulkRow }
 // BulkSetters is the Setters of an InsertBulk of rows.
 func BulkSetters(rows []BulkRow) Setters { return Setters{bulk: &bulkRows{rows: rows}} }
 
-// IsBulk reports whether s is an InsertBulk's (BulkSetters).
-func IsBulk(s Setters) bool { return s.bulk != nil }
+// isBulk reports whether s is an InsertBulk's (BulkSetters).
+func isBulk(s Setters) bool { return s.bulk != nil }
 
 // BulkRow is one row of an InsertBulk: the row, the setters of the Insert
 // it came from, and why that Insert cannot be one of a bulk.
@@ -65,7 +65,7 @@ func InsertBulk(ctx context.Context, db *DB, in *EntityInfo, set Setters, cf *Co
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	t := InfoTable(in).state()
+	t := infoTable(in).state()
 	return bulkHooks(ctx, db, in, mus, 0, func(ctx context.Context) error {
 		var res Result
 		err := insertBulk(ctx, t, db, bulkGroups(t, in, rows, mus, cf), &res)
@@ -78,11 +78,11 @@ func InsertBulk(ctx context.Context, db *DB, in *EntityInfo, set Setters, cf *Co
 	})
 }
 
-// InsertBulkSQL is InsertBulk's SQL: the first statement Exec would send,
+// insertBulkSQL is InsertBulk's SQL: the first statement Exec would send,
 // the INSERT of the first row's group, or the error Exec would fail with
 // before sending it. It prepares and asks the Insert policy about every
 // row, as Exec does.
-func InsertBulkSQL(ctx context.Context, db *DB, in *EntityInfo, set Setters, cf *ConflictClause) (string, []any, error) {
+func insertBulkSQL(ctx context.Context, db *DB, in *EntityInfo, set Setters, cf *ConflictClause) (string, []any, error) {
 	if !IsDryRun(ctx) {
 		ctx = DryRunContext(ctx)
 	}
@@ -91,7 +91,7 @@ func InsertBulkSQL(ctx context.Context, db *DB, in *EntityInfo, set Setters, cf 
 	if err != nil || len(rows) == 0 {
 		return "", nil, err
 	}
-	t := InfoTable(in).state()
+	t := infoTable(in).state()
 	var (
 		q    string
 		args []any
@@ -143,7 +143,7 @@ func prepareBulk(in *EntityInfo, rows []BulkRow, set Setters, cf *ConflictClause
 	mus := make([]*MutationState, len(rows))
 	for i, r := range rows {
 		FillDefaults(in, r.p)
-		if _, err := PrepareInsert(in, r.set, []unsafe.Pointer{r.p}, cf != nil, false); err != nil {
+		if _, err := prepareInsert(in, r.set, []unsafe.Pointer{r.p}, cf != nil, false); err != nil {
 			return nil, err
 		}
 		mus[i] = &MutationState{Op: OpInsert, Dry: dry, Rows: []unsafe.Pointer{r.p}}

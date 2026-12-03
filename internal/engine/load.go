@@ -557,7 +557,7 @@ func loadOne(ctx context.Context, db *DB, pin Target, owner *EntityInfo, ptrs []
 		for i, g := range ownerKey {
 			idx[i] = x.Of(g)
 		}
-		picked = PtrParts(infoKit(t).Pick(all, targets, idx))
+		picked = ptrParts(infoKit(t).Pick(all, targets, idx))
 	}
 	for i, p := range ptrs {
 		h := (*Holder)(unsafe.Add(p, r.Off))
@@ -566,7 +566,7 @@ func loadOne(ctx context.Context, db *DB, pin Target, owner *EntityInfo, ptrs []
 		case r.Many && all != nil:
 			h.V = picked[i]
 		case r.Many:
-			h.V = PtrParts([]any{infoKit(t).Empty()})[0] // no keys, so nothing was fetched: still loaded, and empty
+			h.V = ptrParts([]any{infoKit(t).Empty()})[0] // no keys, so nothing was fetched: still loaded, and empty
 		case len(idx) > 0:
 			h.V = infoKit(t).Ptr(targets[idx[0]])
 		default:
@@ -803,7 +803,7 @@ func fetchPart(ctx context.Context, db *DB, pin Target, t *EntityInfo, cols []in
 // owner key too, read from the join entity. st holds, once it returns, where
 // it ran. pin, when set, is where it runs: a With load's (DB.LoadPin).
 func readPart(ctx context.Context, db *DB, pin Target, st *Statement, t *EntityInfo, cols []int, with []LoadSpec, joins *JoinScan) (any, []any, error) {
-	setStmtPin(st, pin)
+	st.pin = pin
 	var part any
 	var owners []any
 	read := func(r Rows) (err error) {
@@ -870,12 +870,12 @@ func loadJoined(ctx context.Context, db *DB, pin Target, target *EntityInfo, r *
 	return LoadRelations(ctx, db, pin, target, joined, sp.With, maxRows)
 }
 
-// PtrParts returns each []E of parts, which a kit's Pick gave, as a []*E of
+// ptrParts returns each []E of parts, which a kit's Pick gave, as a []*E of
 // pointers to its rows, all the slices cut from one array of pointers. It is
 // not generic, so it is compiled once, where a kit's closure would be
 // compiled for each entity; reflect makes the slices of the entity's pointer
 // type, which Many.Get asserts, and a []*E compares deeply as a []E does.
-func PtrParts(parts []any) []any {
+func ptrParts(parts []any) []any {
 	n := 0
 	for _, p := range parts {
 		n += reflect.ValueOf(p).Len()

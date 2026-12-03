@@ -222,8 +222,8 @@ func validate(info *EntityInfo) error {
 // it uses is not compiled into the generic code that calls it.
 func Elem(p any) any { return reflect.ValueOf(p).Elem().Interface() }
 
-// The functions below reach what EntityInfo keeps private, for the code around
-// velox's generic API.
+// The functions below reach what EntityInfo keeps private, for the root's
+// binding of a descriptor to its generic types and for the engine's own use.
 func infoKit(in *EntityInfo) *Kit { return in.kit }
 
 // SetInfoKit sets in's kit, once its metadata is built.
@@ -231,9 +231,6 @@ func SetInfoKit(in *EntityInfo, k *Kit) { in.kit = k }
 
 // SetInfoCheck sets the function that checks a column's value, Descriptor.Check.
 func SetInfoCheck(in *EntityInfo, f func(col int, v any) error) { in.check = f }
-
-// InfoHooks is in's hooks, outermost first.
-func InfoHooks(in *EntityInfo) []HookFn { return in.hooks }
 
 // InfoBidi reports whether a link of in is two rows, (a, b) and (b, a).
 func InfoBidi(in *EntityInfo) bool { return in.bidi }
@@ -243,23 +240,11 @@ func infoBidiKeys(in *EntityInfo) []bidiKey { return in.bidiKeys }
 // InfoPolicy is in's policy; nil when it has none.
 func InfoPolicy(in *EntityInfo) *EntityPolicy { return in.policy }
 
-// InfoFilters is in's interceptors' Filters, in order.
-func InfoFilters(in *EntityInfo) []FilterFn { return in.filters }
-
-// SetInfoFilters sets in's interceptors' Filters.
-func SetInfoFilters(in *EntityInfo, fs []FilterFn) { in.filters = fs }
-
 // HasRowFilter reports whether in's rows are filtered for reads: by its
 // interceptors, or by a Read policy.
 func HasRowFilter(in *EntityInfo) bool {
 	return len(in.filters) > 0 || in.policy.reads()
 }
-
-// InfoRels is in's relations, in the order of the generated shape.
-func InfoRels(in *EntityInfo) []*relation { return in.rels }
-
-// SetInfoPolicy sets in's policy.
-func SetInfoPolicy(in *EntityInfo, p *EntityPolicy) { in.policy = p }
 
 // rootPkg is the import path of the root package, which holds One and Many.
 var rootPkg = strings.TrimSuffix(reflect.TypeFor[Holder]().PkgPath(), "/internal/engine")

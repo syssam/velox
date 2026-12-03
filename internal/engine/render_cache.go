@@ -69,10 +69,10 @@ func Fingerprint(text string) string {
 // A cache that stopped adding would render every later shape each time.
 // Eviction runs on a miss only, which renders anyway.
 type RenderCache struct {
-	mu    sync.RWMutex
-	M     map[*EntityInfo]map[string]shapeEntry // entity, then shape
-	order []shapeRef                            // every shape held, for eviction
-	Bytes int                                   // key, text and fingerprint bytes held
+	mu       sync.RWMutex
+	byEntity map[*EntityInfo]map[string]shapeEntry // entity, then shape
+	order    []shapeRef                            // every shape held, for eviction
+	bytes    int                                   // key, text and fingerprint bytes held
 	// MaxShapes and MaxBytes bound the cache; 0 is DefaultMaxShapes and
 	// DefaultMaxCacheBytes, and below 0 caches nothing. Set before first use.
 	MaxShapes, MaxBytes int
@@ -96,7 +96,7 @@ func (c *RenderCache) Get(d Dialect, st *Statement) (cached, []any, error) {
 	var buf [256]byte
 	key := ShapeKey(buf[:0], d, st)
 	c.mu.RLock()
-	held, ok := c.M[st.Entity][string(key)]
+	held, ok := c.byEntity[st.Entity][string(key)]
 	c.mu.RUnlock()
 	if ok {
 		w := writer{d: d, in: st.Entity, argsOnly: true, args: make([]any, 0, 8)}
@@ -126,23 +126,23 @@ func (c *RenderCache) add(in *EntityInfo, key string, e cached) {
 	if maxN == 0 || size > maxB {
 		return
 	}
-	if _, dup := c.M[in][key]; dup { // another goroutine may have added it
+	if _, dup := c.byEntity[in][key]; dup { // another goroutine may have added it
 		return
 	}
-	for len(c.order) >= maxN || c.Bytes+size > maxB {
+	for len(c.order) >= maxN || c.bytes+size > maxB {
 		c.evict()
 	}
-	if c.M == nil {
-		c.M = make(map[*EntityInfo]map[string]shapeEntry)
+	if c.byEntity == nil {
+		c.byEntity = make(map[*EntityInfo]map[string]shapeEntry)
 	}
-	shapes := c.M[in]
+	shapes := c.byEntity[in]
 	if shapes == nil {
 		shapes = make(map[string]shapeEntry)
-		c.M[in] = shapes
+		c.byEntity[in] = shapes
 	}
 	shapes[key] = shapeEntry{e, len(c.order)}
 	c.order = append(c.order, shapeRef{in, key})
-	c.Bytes += size
+	c.bytes += size
 }
 
 // evict drops one shape, drawn uniformly from all held, and its entity's
@@ -152,20 +152,20 @@ func (c *RenderCache) add(in *EntityInfo, key string, e cached) {
 func (c *RenderCache) evict() {
 	i := rand.IntN(len(c.order))
 	r := c.order[i]
-	shapes := c.M[r.in]
+	shapes := c.byEntity[r.in]
 	e := shapes[r.key]
 	delete(shapes, r.key)
 	if len(shapes) == 0 {
-		delete(c.M, r.in)
+		delete(c.byEntity, r.in)
 	}
-	c.Bytes -= len(r.key) + len(e.Text) + len(e.Fp)
+	c.bytes -= len(r.key) + len(e.Text) + len(e.Fp)
 	last := len(c.order) - 1
 	if i != last {
 		moved := c.order[last]
 		c.order[i] = moved
-		m := c.M[moved.in][moved.key]
+		m := c.byEntity[moved.in][moved.key]
 		m.at = i
-		c.M[moved.in][moved.key] = m
+		c.byEntity[moved.in][moved.key] = m
 	}
 	c.order[last] = shapeRef{} // let the key and entity go
 	c.order = c.order[:last]

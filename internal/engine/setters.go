@@ -243,25 +243,25 @@ func CheckInsertQuery(in *EntityInfo, s Setters, cf *ConflictClause, one unsafe.
 	}
 	cf = s.Upsert(cf)
 	if cf != nil {
-		if err := CheckConflict(in, cf, one); err != nil {
+		if err := checkUpsertClause(in, cf, one); err != nil {
 			return nil, err
 		}
 	}
 	return cf, nil
 }
 
-// PrepareInsert resolves s's edge setters for an insert of rows of in (an
+// prepareInsert resolves s's edge setters for an insert of rows of in (an
 // upsert when upsert, an InsertAll when many), checks them, and stores the
 // column setters, Set's included, in each row. A plan that writes edges
 // after the rows needs their keys: an upsert, or an InsertAll of a row
 // whose key the database assigns, fails.
-func PrepareInsert(in *EntityInfo, s Setters, rows []unsafe.Pointer, upsert, many bool) (EdgePlan, error) {
-	var p EdgePlan
+func prepareInsert(in *EntityInfo, s Setters, rows []unsafe.Pointer, upsert, many bool) (edgePlan, error) {
+	var p edgePlan
 	set := s.Set
 	if len(s.Edges) > 0 {
 		var err error
-		if p, err = PlanEdges(in, s.Edges); err != nil {
-			return EdgePlan{}, err
+		if p, err = planEdges(in, s.Edges); err != nil {
+			return edgePlan{}, err
 		}
 		if p.Writes() {
 			gen := false
@@ -270,8 +270,8 @@ func PrepareInsert(in *EntityInfo, s Setters, rows []unsafe.Pointer, upsert, man
 					gen = gen || ZeroInt(fieldAddr(in, r, in.PrimaryKey[0]))
 				}
 			}
-			if err := CheckEdgeInsert(in, upsert, many, gen); err != nil {
-				return EdgePlan{}, err
+			if err := checkEdgeInsert(in, upsert, many, gen); err != nil {
+				return edgePlan{}, err
 			}
 		}
 		set = append(slices.Clip(set), p.Set...)
@@ -285,16 +285,16 @@ func PrepareInsert(in *EntityInfo, s Setters, rows []unsafe.Pointer, upsert, man
 }
 
 // Insert runs an insert of rows of in with the setters s and the conflict
-// clause cf: PrepareInsert, then send, the insert's work inside the
+// clause cf: prepareInsert, then send, the insert's work inside the
 // entity's hooks, which it runs through them. An insert with edge setters
-// runs as InsertEdges says. An InsertBulk's s (BulkSetters) runs as
+// runs as insertEdges says. An InsertBulk's s (BulkSetters) runs as
 // InsertBulk, its rows in place of rows.
 func Insert(ctx context.Context, db *DB, in *EntityInfo, s Setters, rows []unsafe.Pointer, cf *ConflictClause, many bool, send func(ctx context.Context, db *DB, mu *MutationState) error) error {
 	db = db.In(ctx)
 	if s.bulk != nil {
 		return InsertBulk(ctx, db, in, s, cf)
 	}
-	p, err := PrepareInsert(in, s, rows, cf != nil, many)
+	p, err := prepareInsert(in, s, rows, cf != nil, many)
 	if err != nil {
 		return err
 	}
@@ -320,20 +320,20 @@ func Insert(ctx context.Context, db *DB, in *EntityInfo, s Setters, rows []unsaf
 		_, err := run(ctx, db)
 		return err
 	}
-	return InsertEdges(ctx, db, p, rows, run)
+	return insertEdges(ctx, db, p, rows, run)
 }
 
 // InsertSQL is InsertQuery.SQL's work for rows of in (mu.Rows, an
 // InsertAll's when many) with the setters s and the conflict clause cf,
-// after the defaults are filled: PrepareInsert, then render, inside the
+// after the defaults are filled: prepareInsert, then render, inside the
 // entity's hooks when it has any, and the statement render put in mu. An
-// InsertBulk's s (BulkSetters) is InsertBulkSQL's.
+// InsertBulk's s (BulkSetters) is insertBulkSQL's.
 func InsertSQL(ctx context.Context, db *DB, in *EntityInfo, s Setters, mu *MutationState, cf *ConflictClause, many bool, render MutateFn) (string, []any, error) {
 	if s.bulk != nil {
-		return InsertBulkSQL(ctx, db, in, s, cf)
+		return insertBulkSQL(ctx, db, in, s, cf)
 	}
 	if !s.Empty() {
-		if _, err := PrepareInsert(in, s, mu.Rows, cf != nil, many); err != nil {
+		if _, err := prepareInsert(in, s, mu.Rows, cf != nil, many); err != nil {
 			return "", nil, err
 		}
 	}
@@ -349,7 +349,7 @@ func InsertSQL(ctx context.Context, db *DB, in *EntityInfo, s Setters, mu *Mutat
 	return mu.SQL, mu.Args, nil
 }
 
-// Update runs st, an update, with the edge setters edges, as UpdateEdges
+// Update runs st, an update, with the edge setters edges, as updateEdges
 // says; with none, it is Write's.
 func Update(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (int64, error) {
 	db = db.In(ctx)
@@ -360,12 +360,12 @@ func Update(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (int64
 		n, _, _, err := Write(ctx, db, st, false, false)
 		return n, err
 	}
-	p, err := PlanEdges(st.Entity, edges)
+	p, err := planEdges(st.Entity, edges)
 	if err != nil {
 		return 0, err
 	}
 	st.Set = append(st.Set, p.Set...)
-	return UpdateEdges(ctx, db, st, p)
+	return updateEdges(ctx, db, st, p)
 }
 
 // UpdateSQL is UpdateQuery.SQL's work for st with the edge setters edges:
@@ -376,7 +376,7 @@ func UpdateSQL(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (st
 		return "", nil, err
 	}
 	if len(edges) > 0 {
-		p, err := PlanEdges(st.Entity, edges)
+		p, err := planEdges(st.Entity, edges)
 		if err != nil {
 			return "", nil, err
 		}
@@ -427,10 +427,10 @@ func updateOne(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (un
 	if err := checkKeep(in, st.keep); err != nil {
 		return nil, err
 	}
-	var p EdgePlan
+	var p edgePlan
 	if len(edges) > 0 {
 		var err error
-		if p, err = PlanEdges(in, edges); err != nil {
+		if p, err = planEdges(in, edges); err != nil {
 			return nil, err
 		}
 		st.Set = append(st.Set, p.Set...)
@@ -438,7 +438,7 @@ func updateOne(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (un
 	if err := db.guard(st); err != nil {
 		return nil, err
 	}
-	t := InfoTable(in)
+	t := infoTable(in)
 	if vals, ok := pinnedWhere(in, st.Where); ok && len(edges) == 0 {
 		return updateByKey(ctx, db, t, st, vals)
 	}

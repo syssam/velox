@@ -132,11 +132,11 @@ func TestCacheEvicts(t *testing.T) {
 		if got, _ := cachedRender(&c, velox.SQLite, stmt(hID.In(vs...))); got != want {
 			t.Fatalf("n=%d: %s\nwant %s", n, got, want)
 		}
-		if _, ok := c.M[invInfo][string(engine.ShapeKey(buf[:0], velox.SQLite, stmt(hID.In(vs...))))]; !ok {
+		if _, ok := c.Entries()[invInfo][string(engine.ShapeKey(buf[:0], velox.SQLite, stmt(hID.In(vs...))))]; !ok {
 			t.Errorf("n=%d: the newest shape is not held", n)
 		}
 		held := 0
-		for _, shapes := range c.M {
+		for _, shapes := range c.Entries() {
 			held += len(shapes)
 		}
 		if want := min(bits.Len(uint(n)), 3); c.Size() != want || held != want {
@@ -173,7 +173,7 @@ func TestCacheEvictionIsFairAcrossEntities(t *testing.T) {
 		}
 		held = 0
 		for n := 1; n <= hot; n++ {
-			if _, ok := c.M[invInfo][string(engine.ShapeKey(buf[:0], velox.Postgres, shape(invInfo, n)))]; ok {
+			if _, ok := c.Entries()[invInfo][string(engine.ShapeKey(buf[:0], velox.Postgres, shape(invInfo, n)))]; ok {
 				held++
 			}
 		}
@@ -197,8 +197,8 @@ func TestCacheEvictsAcrossEntities(t *testing.T) {
 	st := stmt(hOrg.EQ(1))
 	st.Entity = &other
 	cachedRender(&c, velox.Postgres, st)
-	if len(c.M) != 1 || len(c.M[&other]) != 1 || c.Size() != 1 {
-		t.Errorf("the cache holds %d entities, %d shapes", len(c.M), c.Size())
+	if len(c.Entries()) != 1 || len(c.Entries()[&other]) != 1 || c.Size() != 1 {
+		t.Errorf("the cache holds %d entities, %d shapes", len(c.Entries()), c.Size())
 	}
 }
 
@@ -285,8 +285,8 @@ func TestCacheBoundedInBytes(t *testing.T) {
 			t.Fatalf("n=%d: cached render differs", n)
 		}
 	}
-	if c.Bytes > c.MaxBytes {
-		t.Errorf("cache holds %d bytes, over its bound %d", c.Bytes, c.MaxBytes)
+	if c.HeldBytes() > c.MaxBytes {
+		t.Errorf("cache holds %d bytes, over its bound %d", c.HeldBytes(), c.MaxBytes)
 	}
 }
 
@@ -311,7 +311,7 @@ func TestCacheBytesCountTheFingerprint(t *testing.T) {
 		cachedRender(&c, velox.SQLite, inShape(n))
 	}
 	sum, held := 0, 0
-	for _, byKey := range c.M {
+	for _, byKey := range c.Entries() {
 		for key, e := range byKey {
 			if len(e.Fp) != 16 {
 				t.Errorf("a fingerprint of %d bytes: %q", len(e.Fp), e.Fp)
@@ -323,8 +323,8 @@ func TestCacheBytesCountTheFingerprint(t *testing.T) {
 	if held != shapes || c.Size() != shapes {
 		t.Fatalf("the cache holds %d shapes (size %d), want %d", held, c.Size(), shapes)
 	}
-	if c.Bytes != sum {
-		t.Errorf("the cache counts %d bytes, its entries sum to %d", c.Bytes, sum)
+	if c.HeldBytes() != sum {
+		t.Errorf("the cache counts %d bytes, its entries sum to %d", c.HeldBytes(), sum)
 	}
 
 	// A bound one byte short evicts a shape to hold the last.
@@ -334,17 +334,17 @@ func TestCacheBytesCountTheFingerprint(t *testing.T) {
 	}
 	var buf [256]byte
 	last := engine.ShapeKey(buf[:0], velox.SQLite, inShape(1024))
-	if _, ok := tight.M[invInfo][string(last)]; !ok {
+	if _, ok := tight.Entries()[invInfo][string(last)]; !ok {
 		t.Error("the last shape is not held")
 	}
-	if tight.Size() >= shapes || tight.Bytes > tight.MaxBytes {
-		t.Errorf("the tight cache holds %d shapes and %d bytes, want fewer than %d shapes within %d bytes", tight.Size(), tight.Bytes, shapes, tight.MaxBytes)
+	if tight.Size() >= shapes || tight.HeldBytes() > tight.MaxBytes {
+		t.Errorf("the tight cache holds %d shapes and %d bytes, want fewer than %d shapes within %d bytes", tight.Size(), tight.HeldBytes(), shapes, tight.MaxBytes)
 	}
 	// A shape larger than the bound is not held.
 	small := engine.RenderCache{MaxBytes: 8}
 	cachedRender(&small, velox.SQLite, inShape(1))
-	if small.Size() != 0 || small.Bytes != 0 {
-		t.Errorf("a cache of 8 bytes holds %d shapes, %d bytes", small.Size(), small.Bytes)
+	if small.Size() != 0 || small.HeldBytes() != 0 {
+		t.Errorf("a cache of 8 bytes holds %d shapes, %d bytes", small.Size(), small.HeldBytes())
 	}
 }
 

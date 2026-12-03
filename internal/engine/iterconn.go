@@ -73,6 +73,7 @@ func WithHeldWaitLimit(d time.Duration) Option {
 // costs one atomic load.
 type heldWatch struct {
 	t      *time.Timer
+	what   string                 // the entity or call watched, for the error
 	failed atomic.Pointer[string] // the holder, once the limit ended the wait
 	limit  time.Duration
 	cancel context.CancelFunc // of the context watchHeld returned; nil without a limit
@@ -86,7 +87,7 @@ func watchHeld(ctx context.Context, db *DB, what string, own func(*connHold) boo
 	if db.InTx || holder(db) == nil || !onePool(db) {
 		return ctx, nil
 	}
-	w := &heldWatch{limit: db.Cfg.HeldWaitLimit}
+	w := &heldWatch{what: what, limit: db.Cfg.HeldWaitLimit}
 	held := func() (string, bool) {
 		h := holder(db)
 		if h == nil || (own != nil && own(h)) {
@@ -160,8 +161,12 @@ func (w *heldWatch) wrap(err error) error {
 		return err
 	}
 	if by := w.failed.Load(); by != nil {
-		return fmt.Errorf("%w: waited %v for the pool's one connection, which a %s of the DB holds; "+
-			"inside that Tx's fn or that loop it waits forever: run it on fn's tx, under fn's ctx, or after the loop: %w", ErrConnHeld, w.limit, *by, err)
+		who := w.what
+		if who == "" {
+			who = "statement"
+		}
+		return fmt.Errorf("velox: %s: %w: the pool has one connection, which a %s of the DB holds, and it stayed held for %v; "+
+			"inside that Tx's fn or that loop it waits forever: run it on fn's tx, under fn's ctx, or after the loop: %w", who, ErrConnHeld, *by, w.limit, err)
 	}
 	return err
 }

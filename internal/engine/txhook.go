@@ -19,7 +19,7 @@ func WithTxAround(h TxAround) Option {
 // txIDs numbers transactions; the first is 1.
 var txIDs atomic.Uint64
 
-// end records how the transaction's attempt ended; info may be nil.
+// endTx records how the transaction's attempt ended; info may be nil.
 func endTx(info *TxInfo, o TxOutcome) {
 	if info != nil {
 		info.Outcome = o
@@ -39,7 +39,7 @@ func (db *DB) newTxInfo(o txOptions, sh *shardConn) *TxInfo {
 	return info
 }
 
-// txAround runs attempts through db.Cfg.txArounds, the first given outermost,
+// txAround runs attempts through db.Cfg.TxArounds, the first given outermost,
 // and returns the AfterCommit functions of the attempt that committed, which
 // attempts sets through its second argument; it returns them with an error
 // too, as the transaction committed whatever a hook then returned. Its state

@@ -59,7 +59,7 @@ func TestLimitsDefault(t *testing.T) {
 	if _, _, err := none.Get(SQLite, st); err != nil {
 		t.Fatal(err)
 	}
-	if none.Size() != 0 || none.Bytes != 0 {
-		t.Errorf("a cache of MaxBytes -1 holds %d shapes, %d bytes", none.Size(), none.Bytes)
+	if none.Size() != 0 || none.HeldBytes() != 0 {
+		t.Errorf("a cache of MaxBytes -1 holds %d shapes, %d bytes", none.Size(), none.HeldBytes())
 	}
 }

@@ -152,7 +152,7 @@ func (q RawQuery[E]) statement[_ Lazy[E]]() (Statement, error) {
 		return Statement{}, q.meta.Err
 	}
 	if engine.NoReason(q.reason) {
-		return Statement{}, engine.ErrNoReason(q.meta.Info.Name)
+		return Statement{}, engine.RawWithoutReason(q.meta.Info.Name)
 	}
 	return Statement{Op: OpRawQuery, Entity: q.meta.Info, SQL: q.query, Args: q.args, MaxRows: q.maxRows,
 		PolicyBypass: q.reason, InTx: q.db.e.InTx}, nil

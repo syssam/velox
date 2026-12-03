@@ -71,7 +71,7 @@ func takeRewriteSnapshot(st *Statement) rewriteSnapshot {
 		count: st.Count, exists: st.Exists, distinct: st.Distinct, orderVals: orderValueCount(st), group: st.GroupBy, agg: st.Aggregate,
 		lock: st.Lock, wait: st.LockWait, cols: st.Columns, joins: st.Joins, project: st.Project,
 		was: st.Each, returning: len(st.Returning) > 0,
-		bidi: stmtBidi(st), pin: stmtPin(st), iter: st.iter, loaded: st.loaded,
+		bidi: st.bidi, pin: st.pin, iter: st.iter, loaded: st.loaded,
 		rec: st.recordState, ret: st.Returning,
 	}
 }
@@ -80,8 +80,8 @@ func takeRewriteSnapshot(st *Statement) rewriteSnapshot {
 // whole struct (*st = Statement{…}) zeroes, and refuses a statement whose
 // hooks changed what the guard, the scope or the scan already relies on.
 func (s *rewriteSnapshot) restoreAndCheck(st *Statement) error {
-	setStmtBidi(st, s.bidi)
-	setStmtPin(st, s.pin)
+	st.bidi = s.bidi
+	st.pin = s.pin
 	st.iter, st.loaded, st.recordState = s.iter, s.loaded, s.rec
 	name := s.entity.Name
 	changed := func(what string) error {

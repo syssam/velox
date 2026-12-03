@@ -191,7 +191,7 @@ func trackedWrite(ctx context.Context, db *DB, mu *MutationState, cols []int, st
 			return fmt.Errorf("velox: %s: recording cannot follow a row whose key %s the update changes by Add or Sub", in.Name, in.Columns[a.Column].Name)
 		}
 	}
-	tw := tracker{in: in, t: InfoTable(in), cols: cols, old: returnsOld(ctx, db)}
+	tw := tracker{in: in, t: infoTable(in), cols: cols, old: returnsOld(ctx, db)}
 	tw.read = keyAnd(in, tw.cols)
 	// The closure counts into a local, not into mu: a closure that captured
 	// mu would move every caller's MutationState to the heap, recording on

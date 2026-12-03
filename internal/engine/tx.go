@@ -5,17 +5,16 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/syssam/velox/internal/dberr"
 	"math/rand/v2"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
 
 	"github.com/syssam/velox/internal/conn"
+	"github.com/syssam/velox/internal/dberr"
 )
 
 // Rows and the rest of the driver-facing types are internal/conn's, so that velox's driver packages
@@ -708,14 +707,22 @@ func (db *DB) savepoint(ctx context.Context, fn func(context.Context, *DB) error
 		return savepointErr(sctx, "savepoint", err)
 	}
 	mark, kmark, amark, poison := db.batch.len(), len(db.txRoot.kept), db.txRoot.queueMark(), db.batch.failed()
+	// undo takes back what the savepoint's work changed, in velox's state and
+	// in the database, and returns the rollback's error after breaking the
+	// transaction on it.
+	undo := func() error {
+		db.batch.truncate(mark)
+		db.batch.restore(poison) // a write that failed in it took no effect
+		db.txRoot.unkeep(kmark)
+		db.txRoot.unqueue(amark)
+		rerr := db.undoSavepoint(ctx, name)
+		db.breakOn(rerr)
+		return rerr
+	}
 	finished := false
 	defer func() {
 		if !finished {
-			db.batch.truncate(mark)
-			db.batch.restore(poison)
-			db.txRoot.unkeep(kmark)
-			db.txRoot.unqueue(amark)
-			db.breakOn(db.undoSavepoint(ctx, name))
+			_ = undo()
 		}
 	}()
 	fctx := ctx
@@ -729,14 +736,9 @@ func (db *DB) savepoint(ctx context.Context, fn func(context.Context, *DB) error
 	defer txSource(&f.db, db.src).end()
 	if err := fn(&f.ctx, &f.db); err != nil {
 		finished = true
-		db.batch.truncate(mark)
-		db.batch.restore(poison) // a write that failed in it took no effect
-		db.txRoot.unkeep(kmark)
-		db.txRoot.unqueue(amark)
 		// As in transaction: once the transaction's deadline has passed, the
 		// connection may be gone and the rollback's error is noise.
-		rerr := db.undoSavepoint(ctx, name)
-		db.breakOn(rerr)
+		rerr := undo()
 		if rerr != nil && !ended(rerr) && ctx.Err() == nil && !db.pastTxDeadline() {
 			return errors.Join(err, fmt.Errorf("velox: rollback to savepoint: %w", rerr))
 		}
@@ -747,12 +749,7 @@ func (db *DB) savepoint(ctx context.Context, fn func(context.Context, *DB) error
 		// The nested Tx fails, so its work must not commit with the
 		// transaction: undo it, or break the transaction when that fails too.
 		err = savepointErr(sctx, "release savepoint", err)
-		db.batch.truncate(mark)
-		db.batch.restore(poison)
-		db.txRoot.unkeep(kmark)
-		db.txRoot.unqueue(amark)
-		rerr := db.undoSavepoint(ctx, name)
-		db.breakOn(rerr)
+		rerr := undo()
 		if rerr != nil && !ended(rerr) && !db.pastTxDeadline() {
 			return errors.Join(err, fmt.Errorf("velox: rollback to savepoint: %w", rerr))
 		}
@@ -814,7 +811,7 @@ func (db *DB) sqliteRolledBack(ctx context.Context) bool {
 	pctx, cancel := db.rollbackContext(ctx, db.txDeadline)
 	defer cancel()
 	_, err := db.Ex.Exec(pctx, "BEGIN", nil)
-	return err == nil || !ended(err) && !strings.Contains(err.Error(), "within a transaction")
+	return err == nil || !ended(err) && !dberr.SQLiteNestedBegin(err)
 }
 
 // rollsBackOnTimeout asks the server, on the transaction's connection, whether

@@ -139,3 +139,23 @@ func TestAfterCommitConcurrentCallIsNeverLost(t *testing.T) {
 		mu.Unlock()
 	}
 }
+
+// TestBeforeCommitWhileCommittingIsErrNoTx: a BeforeCommit call once the
+// BeforeCommit functions have run is refused as every other call that
+// comes too late is, matching ErrNoTx.
+func TestBeforeCommitWhileCommittingIsErrNoTx(t *testing.T) {
+	db := newDB(Postgres, &fakeconn.Exec{}, nil)
+	err := db.Tx(context.Background(), func(_ context.Context, tx *DB) error {
+		tx.txRoot.afterMu.Lock()
+		tx.txRoot.beforeDone = true
+		tx.txRoot.afterMu.Unlock()
+		err := BeforeCommit(tx, func(context.Context) error { return nil })
+		if !errors.Is(err, ErrNoTx) || errors.Is(err, ErrAdoptedTx) {
+			t.Errorf("BeforeCommit while committing = %v, want ErrNoTx", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

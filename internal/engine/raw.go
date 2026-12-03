@@ -17,8 +17,8 @@ var execInfo = EntityInfo{Name: "Exec"}
 // rowsInfo is the EntityInfo of Rows's statements, as execInfo is Exec's.
 var rowsInfo = EntityInfo{Name: "Rows"}
 
-// ErrNoReason is the error of raw SQL run without a reason.
-func ErrNoReason(name string) error {
+// RawWithoutReason is the error of raw SQL run without a reason.
+func RawWithoutReason(name string) error {
 	return fmt.Errorf("velox: %s: raw SQL needs a reason, as it applies no policy", name)
 }
 
@@ -236,7 +236,7 @@ func (db *DB) postgresTxGone(ctx context.Context) bool {
 func (db *DB) RawExec(ctx context.Context, reason, query string, args []any) (int64, error) {
 	db = db.In(ctx)
 	if NoReason(reason) {
-		return 0, ErrNoReason(execInfo.Name)
+		return 0, RawWithoutReason(execInfo.Name)
 	}
 	st := &Statement{Op: OpRawExec, Entity: &execInfo, SQL: query, Args: args, PolicyBypass: reason, InTx: db.InTx}
 	var res execResult
@@ -252,7 +252,7 @@ func (db *DB) RawExec(ctx context.Context, reason, query string, args []any) (in
 func (db *DB) RawRows(ctx context.Context, reason, query string, args []any, yield func(Rows) bool) (stopped bool, err error) {
 	db = db.In(ctx)
 	if NoReason(reason) {
-		return false, ErrNoReason(rowsInfo.Name)
+		return false, RawWithoutReason(rowsInfo.Name)
 	}
 	st := &Statement{Op: OpRawQuery, Entity: &rowsInfo, SQL: query, Args: args, PolicyBypass: reason, InTx: db.InTx, iter: true}
 	timed := len(db.Cfg.Arounds) > 0

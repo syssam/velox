@@ -48,7 +48,7 @@ func TestDryRunSplitInsertAllSQL(t *testing.T) {
 		t.Errorf("SQL\n got %s\nwant %s", sql, want)
 	}
 	// paid_at is nil in every row, so it is left out and holds no argument
-	// (ADR 0093); the rows per statement still count it (PerStatementOf).
+	// (ADR 0093); the rows per statement still count it (perStatementOf).
 	// RETURNING reads the generated keys back.
 	if len(args) != 16 {
 		t.Fatalf("%d args, want 16: %v", len(args), args)

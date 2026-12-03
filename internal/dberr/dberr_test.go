@@ -290,6 +290,46 @@ func TestRolledBackSQLite(t *testing.T) {
 	}
 }
 
+// TestSQLiteNestedBegin: modernc.org/sqlite's real error for a BEGIN sent
+// inside a transaction is read, under wrapping and as bare text, and another
+// SQLite error is not.
+func TestSQLiteNestedBegin(t *testing.T) {
+	db, err := sql.Open("sqlite", "file::memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	_, nested := tx.ExecContext(t.Context(), "BEGIN")
+	if nested == nil {
+		t.Fatal("BEGIN inside a transaction succeeded")
+	}
+	_, other := tx.ExecContext(t.Context(), "SELECT * FROM missing")
+	if other == nil {
+		t.Fatal("SELECT from a missing table succeeded")
+	}
+	for _, c := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nested BEGIN", nested, true},
+		{"wrapped", fmt.Errorf("velox: %w", nested), true},
+		{"another SQLite error", other, false},
+		{"text only", errors.New("cannot start a transaction within a transaction"), true},
+		{"nil", nil, false},
+	} {
+		if got := SQLiteNestedBegin(c.err); got != c.want {
+			t.Errorf("SQLiteNestedBegin(%s: %v) = %v, want %v", c.name, c.err, got, c.want)
+		}
+	}
+}
+
 // sqliteUnique returns modernc.org/sqlite's error for a UNIQUE violation on
 // an in-memory database.
 func sqliteUnique(t *testing.T) error {

@@ -319,7 +319,7 @@ func recovered(entity, what string, f func()) (err error) {
 // Mutate runs in's hooks around core, which runs on db: the hooks reach it
 // as Mutation.DB. With no hooks it calls core alone. The writes call core
 // directly when in has no hooks, so that none of them pays for the closure
-// and the mutation this takes, or for setting mu.db.
+// and the mutation this takes, or for setting mu.DB.
 func Mutate(ctx context.Context, db *DB, in *EntityInfo, mu *MutationState, core MutateFn) error {
 	if !db.HasHooks(in) {
 		return core(ctx, mu)

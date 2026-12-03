@@ -260,7 +260,7 @@ func openPolicied(d velox.Dialect, e *fakeconn.Exec, opts ...velox.Option) *velo
 }
 
 // fakeConn returns a Conn that runs statements on e, on any dialect.
-func fakeConn(e *fakeconn.Exec) velox.Conn { return engine.NewConn(e, 0) }
+func fakeConn(e *fakeconn.Exec) velox.Conn { return engine.DriverConn(0, e) }
 
 // engineOf returns db's engine.DB: a DB holds nothing else, which the root's Tx
 // also relies on when it gives its fn the DB of an engine.DB.

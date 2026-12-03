@@ -8,9 +8,9 @@ import (
 	"github.com/syssam/velox/internal/dberr"
 )
 
-// Errors velox returns. Each is returned wrapped, in an error whose text starts
-// "velox: <Entity>: ", so a sentinel's own text is a bare phrase; test for them
-// with errors.Is.
+// Errors velox returns. Most are returned wrapped, in an error whose text
+// starts "velox: <Entity>: " or "velox: <call>: ", so a sentinel's own text
+// is a bare phrase; test for them with errors.Is.
 var (
 	// ErrNotFound is returned by One and First when they find no row, and by
 	// a Save's Exec when no row has the key and meets the Where conditions.
@@ -80,7 +80,8 @@ var (
 	// by a locking read, when the DB it was given is not a running
 	// transaction's: the pool DB, even under a transaction's context, whose
 	// statements join it (TxFrom finds the handle that does); a transaction's
-	// DB once it ended, committed or rolled back; a savepoint's DB once it
+	// DB once it ended, committed or rolled back, or, for BeforeCommit, once
+	// the BeforeCommit functions have run; a savepoint's DB once it
 	// returned. It does not say the work is committed. A UseTx DB is
 	// ErrAdoptedTx, not this.
 	ErrNoTx = errors.New("not in a running transaction")

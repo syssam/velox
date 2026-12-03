@@ -302,12 +302,11 @@ func writeWith(ctx context.Context, db *DB, st *Statement, dry, save bool, edges
 // writeCore is an update's or delete's work inside the hooks, their next.
 // For an update it keeps a column's last assignment (lastAssignments), adds
 // the UpdateDefault assignments, refuses an Immutable column and runs the
-// validators; then it sends
-// the statement through the pipeline, whose guard runs first, or under
-// SQL(ctx) renders it into mu.sql and mu.args. It sets mu.affected. A
-// write through a recording handle is sent by trackedWrite, which reads the
-// rows before and after it and reports them; under SQL(ctx) it renders as
-// any other, and records nothing.
+// validators; then it sends the statement through the pipeline, whose guard
+// runs first, or under SQL(ctx) renders it into mu.SQL and mu.Args. It sets
+// mu.Affected. A write through a recording handle is sent by trackedWrite,
+// which reads the rows before and after it and reports them; under SQL(ctx)
+// it renders as any other, and records nothing.
 //
 // An update that sets the key of a bidirectional one-to-one edge (EdgeBidi)
 // must name one row by its primary key, and is sent with the statements that

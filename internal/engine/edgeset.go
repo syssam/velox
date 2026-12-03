@@ -95,9 +95,9 @@ type edgeWrite struct {
 	add    []any
 }
 
-// EdgePlan is an insert's or an update's edge setters, resolved and grouped
+// edgePlan is an insert's or an update's edge setters, resolved and grouped
 // by relation, ready to write.
-type EdgePlan struct {
+type edgePlan struct {
 	w      []edgeWrite
 	checks []keyCheck
 	// Set are the owner's column assignments of the Set edge setters, which
@@ -118,11 +118,11 @@ type keyCheck struct {
 
 // Writes reports whether the plan writes any edge after the owner's row:
 // a plan of Set edge setters alone writes none.
-func (p EdgePlan) Writes() bool { return len(p.w) > 0 }
+func (p edgePlan) Writes() bool { return len(p.w) > 0 }
 
 // check fails with an *EdgeError of ErrNotFound unless each Set edge
 // setter's key names a row of its target the caller may read.
-func (p EdgePlan) check(ctx context.Context, db *DB) error {
+func (p edgePlan) check(ctx context.Context, db *DB) error {
 	for _, c := range p.checks {
 		ok, err := QueryTable(db, c.target).Where(c.target.Pred(c.col, PredEQ, c.key)).Exists(ctx)
 		if err != nil {
@@ -169,33 +169,33 @@ func planSetKey(owner *EntityInfo, e *EdgeSet) (Assignment, keyCheck, error) {
 	if !ok {
 		return fail("a nil key; clear the edge with its key column's SetNull")
 	}
-	tt := InfoTable(t)
+	tt := infoTable(t)
 	k, err := tt.Convert(l.TargetCol, v)
 	if err != nil {
 		return Assignment{}, keyCheck{}, err
 	}
-	fk, err := InfoTable(owner).Convert(l.OwnerCol, v)
+	fk, err := infoTable(owner).Convert(l.OwnerCol, v)
 	if err != nil {
 		return Assignment{}, keyCheck{}, err
 	}
 	return Assignment{Column: l.OwnerCol, Op: AssignSet, Value: fk}, keyCheck{owner: owner.Name, edge: l.Name, target: tt, col: l.TargetCol, key: k}, nil
 }
 
-// PlanEdges resolves the edge setters of a write of owner and checks them:
+// planEdges resolves the edge setters of a write of owner and checks them:
 // Add, Remove or Clear of an edge whose key is on the owner's row or of a
 // bidirectional one-to-one edge, Set of any other, a foreign key that is not
 // nullable, and an Add of more than one key to a one-to-one edge are
 // refused. Keys are converted to the target's key column's Go type, as
 // Table.Convert converts, and made distinct. A Set gives the plan the
 // assignment of the owner's foreign key, in Set, and a check of its key.
-func PlanEdges(owner *EntityInfo, edges []*EdgeSet) (EdgePlan, error) {
-	p := EdgePlan{sets: edges}
+func planEdges(owner *EntityInfo, edges []*EdgeSet) (edgePlan, error) {
+	p := edgePlan{sets: edges}
 	at := map[int32]int{}
 	for _, e := range edges {
 		if e.Op == EdgeSetKey {
 			a, c, err := planSetKey(owner, e)
 			if err != nil {
-				return EdgePlan{}, err
+				return edgePlan{}, err
 			}
 			p.Set, p.checks = append(p.Set, a), append(p.checks, c)
 			continue
@@ -204,7 +204,7 @@ func PlanEdges(owner *EntityInfo, edges []*EdgeSet) (EdgePlan, error) {
 		if !ok {
 			w, err := resolveEdge(owner, e.Ref)
 			if err != nil {
-				return EdgePlan{}, err
+				return edgePlan{}, err
 			}
 			i = len(p.w)
 			at[e.Ref.I] = i
@@ -229,13 +229,13 @@ func PlanEdges(owner *EntityInfo, edges []*EdgeSet) (EdgePlan, error) {
 			err = fmt.Errorf("velox: %s: edge %s: no edge operation %d", owner.Name, w.link.Name, e.Op)
 		}
 		if err != nil {
-			return EdgePlan{}, err
+			return edgePlan{}, err
 		}
 	}
 	for i := range p.w {
 		w := &p.w[i]
 		if w.kind == edgeChild && !w.link.Many && len(w.add) > 1 {
-			return EdgePlan{}, fmt.Errorf("velox: %s: edge %s: Add of %d keys to a one-to-one edge, which holds one", owner.Name, w.link.Name, len(w.add))
+			return edgePlan{}, fmt.Errorf("velox: %s: edge %s: Add of %d keys to a one-to-one edge, which holds one", owner.Name, w.link.Name, len(w.add))
 		}
 	}
 	return p, nil
@@ -261,9 +261,9 @@ func resolveEdge(owner *EntityInfo, ref RelRef) (edgeWrite, error) {
 	if l.Via {
 		return fail("%s", errViaWrite)
 	}
-	w := edgeWrite{owner: owner, link: l, target: InfoTable(l.Target)}
+	w := edgeWrite{owner: owner, link: l, target: infoTable(l.Target)}
 	if l.Join != nil {
-		w.kind, w.join, w.key = edgeThrough, InfoTable(l.Join), l.TargetCol
+		w.kind, w.join, w.key = edgeThrough, infoTable(l.Join), l.TargetCol
 		return w, nil
 	}
 	for _, bk := range owner.bidiKeys {
@@ -356,16 +356,16 @@ func plain(v any) (any, bool) {
 	return rv.Elem().Interface(), true
 }
 
-// InfoTable is the Table of the entity in, built from its metadata: what
+// infoTable is the Table of the entity in, built from its metadata: what
 // untyped.TableOf builds from the entity's Meta, but for no relation's use.
-func InfoTable(in *EntityInfo) Table {
+func infoTable(in *EntityInfo) Table {
 	addr := func(p unsafe.Pointer, col int) any { return fieldAddr(in, p, col) }
 	typ := reflect.TypeOf(in.kit.Ptr(nil)).Elem()
 	return NewTable(in, nil, addr, NilColumns(in), typ, RelTarget{})
 }
 
 // OwnerCols are the owner's columns the plan reads of each owner.
-func (p EdgePlan) OwnerCols() []int {
+func (p edgePlan) OwnerCols() []int {
 	var cols []int
 	for _, w := range p.w {
 		if !slices.Contains(cols, w.link.OwnerCol) {
@@ -375,11 +375,11 @@ func (p EdgePlan) OwnerCols() []int {
 	return cols
 }
 
-// InsertEdges checks the plan's Set keys, runs insert, an insert of the rows
+// insertEdges checks the plan's Set keys, runs insert, an insert of the rows
 // at owners, and writes the plan's edges for each of them after it, in one
 // transaction on db (a savepoint inside one). insert returns the rows it
 // affected: 0, as when a hook did not call next, writes no edge.
-func InsertEdges(ctx context.Context, db *DB, p EdgePlan, owners []unsafe.Pointer, insert func(ctx context.Context, tx *DB) (int64, error)) error {
+func insertEdges(ctx context.Context, db *DB, p edgePlan, owners []unsafe.Pointer, insert func(ctx context.Context, tx *DB) (int64, error)) error {
 	return atomically(ctx, db, func(ctx context.Context, tx *DB) error {
 		if err := p.check(ctx, tx); err != nil {
 			return err
@@ -392,7 +392,7 @@ func InsertEdges(ctx context.Context, db *DB, p EdgePlan, owners []unsafe.Pointe
 	})
 }
 
-// UpdateEdges runs st, an update, and writes the plan's edges for each row
+// updateEdges runs st, an update, and writes the plan's edges for each row
 // it matches, in one transaction on db (a savepoint inside one). It first
 // reads the matched rows' keys, under st's conditions and the Read and Write
 // policies, locked where the dialect can. st goes through the hooks with no
@@ -402,7 +402,7 @@ func InsertEdges(ctx context.Context, db *DB, p EdgePlan, owners []unsafe.Pointe
 // caller's the rows read.
 // The plan's Set keys are checked first, once, and its Set assignments are
 // st's; a plan of Set edge setters alone reads no keys and sends st.
-func UpdateEdges(ctx context.Context, db *DB, st *Statement, p EdgePlan) (int64, error) {
+func updateEdges(ctx context.Context, db *DB, st *Statement, p edgePlan) (int64, error) {
 	if err := db.guard(st); err != nil {
 		return 0, err
 	}
@@ -423,7 +423,7 @@ func UpdateEdges(ctx context.Context, db *DB, st *Statement, p EdgePlan) (int64,
 		if err := p.check(ctx, tx); err != nil {
 			return err
 		}
-		q := QueryTable(tx, InfoTable(st.Entity)).Where(st.Where...).columns(p.OwnerCols()...).AllowUnbounded().Writable()
+		q := QueryTable(tx, infoTable(st.Entity)).Where(st.Where...).columns(p.OwnerCols()...).AllowUnbounded().Writable()
 		if tx.D != SQLite {
 			q = q.ForUpdate()
 		}
@@ -454,7 +454,7 @@ func UpdateEdges(ctx context.Context, db *DB, st *Statement, p EdgePlan) (int64,
 }
 
 // write writes each relation's edges for owners.
-func (p EdgePlan) write(ctx context.Context, db *DB, owners []unsafe.Pointer) error {
+func (p edgePlan) write(ctx context.Context, db *DB, owners []unsafe.Pointer) error {
 	if len(owners) == 0 {
 		return nil
 	}
@@ -757,10 +757,10 @@ func errEdgeKeyless(in *EntityInfo) error {
 	return fmt.Errorf("velox: %s: an InsertAll with edge setters needs every entity's key set", in.Name)
 }
 
-// CheckEdgeInsert refuses edge setters on an insert velox cannot write them
+// checkEdgeInsert refuses edge setters on an insert velox cannot write them
 // for: an upsert, whose row may not be the caller's, and an InsertAll of
 // rows whose keys the database assigns (gen is true).
-func CheckEdgeInsert(in *EntityInfo, upsert, many, gen bool) error {
+func checkEdgeInsert(in *EntityInfo, upsert, many, gen bool) error {
 	switch {
 	case upsert:
 		return fmt.Errorf("velox: %s: an upsert cannot take edge setters: its row may be one it did not insert", in.Name)

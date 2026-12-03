@@ -366,7 +366,7 @@ func engineOf(db *velox.DB) *engine.DB { return (*engine.DB)(unsafe.Pointer(db))
 // openColumnScan returns a DB on db whose rows are colRows when wrap is set,
 // whatever db's driver.
 func openColumnScan(d velox.Dialect, db *sql.DB, wrap bool) *velox.DB {
-	return velox.OpenConn(d, engine.NewConn(conn.NewSQLCols(db, wrap), 0))
+	return velox.OpenConn(d, engine.DriverConn(0, conn.NewSQLCols(db, wrap)))
 }
 
 // rawRows runs sql on db's executor, bypassing the pipeline: the baseline of

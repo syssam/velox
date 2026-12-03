@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// valid reports whether d is Postgres, MySQL or SQLite.
+// validDialect reports whether d is Postgres, MySQL or SQLite.
 func validDialect(d Dialect) bool { return d == Postgres || d == MySQL || d == SQLite }
 
 // quote writes ident quoted, with the quote character doubled inside it.
@@ -42,6 +42,3 @@ func noLimit(d Dialect) string {
 	}
 	return "-1"
 }
-
-// QuoteIdent writes the identifier s to b, quoted for d.
-func QuoteIdent(d Dialect, b *strings.Builder, s string) { quote(d, b, s) }

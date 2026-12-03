@@ -246,7 +246,7 @@ func KeepDefaults(st *Statement, cols []int) {
 // explicit is st's columns its setters store a value in, for an INSERT: a
 // cell in one is written as the row holds it, its zero or nil included,
 // neither left out to the column's DEFAULT nor written as DEFAULT
-// (LeanInsert, defaultCell, ADR 0124, 0136).
+// (leanInsert, defaultCell, ADR 0124, 0136).
 func (st *Statement) explicit() []int {
 	if st.Op != OpInsert {
 		return nil
@@ -256,7 +256,7 @@ func (st *Statement) explicit() []int {
 
 // recordState is the part of a Statement that says how velox reads back
 // what it writes: a recording's marks (DB.Record) and a lean insert's
-// read-back plan (PlanInsert, LeanInsert). Velox sets it; a Rewrite hook
+// read-back plan (PlanInsert, leanInsert). Velox sets it; a Rewrite hook
 // cannot, and one that replaces the whole Statement gets it back.
 type recordState struct {
 	// recorded says the statement is a recorded insert or upsert, a recorded
@@ -277,7 +277,7 @@ type recordState struct {
 	// the write itself was scoped and may have moved the rows out of view.
 	unscoped bool
 	// dflt says an insert's rows leave some cells of the columns it writes
-	// to the database's defaults, written as DEFAULT (LeanInsert,
+	// to the database's defaults, written as DEFAULT (leanInsert,
 	// defaultCell): its text then depends on the rows' values, and it is
 	// rendered without the cache.
 	dflt bool
@@ -331,32 +331,14 @@ type Rewrite func(ctx context.Context, st *Statement) error
 // recovered a loop body panic: let panics through.
 type Around func(ctx context.Context, st *Statement, next func(context.Context) error) error
 
-// The functions below reach what Statement keeps private, for the code around
-// velox's generic API.
-func stmtBidi(st *Statement) *bidiStep { return st.bidi }
-
-func setStmtBidi(st *Statement, b *bidiStep) { st.bidi = b }
-
-func stmtPin(st *Statement) Target { return st.pin }
-
-func setStmtPin(st *Statement, t Target) { st.pin = t }
+// The functions below reach the Statement fields the root sets and reads,
+// which are unexported.
 
 // StmtRan is where st was sent.
 func StmtRan(st *Statement) Target { return st.ran }
-
-func setStmtRan(st *Statement, t Target) { st.ran = t }
-
-func stmtHanded(st *Statement) bool { return st.handed }
 
 // SetStmtHanded records that Iter has handed the caller a row of st.
 func SetStmtHanded(st *Statement) { st.handed = true }
 
 // SetStmtIter records that Iter runs st.
 func SetStmtIter(st *Statement) { st.iter = true }
-
-func stmtUnscoped(st *Statement) bool { return st.unscoped }
-
-func stmtUpsertPolicy(st *Statement) bool { return st.upsertPolicy }
-
-// SetStmtUpsertPolicy sets st's record that the scope added the policy's conditions to its upsert.
-func SetStmtUpsertPolicy(st *Statement, on bool) { st.upsertPolicy = on }

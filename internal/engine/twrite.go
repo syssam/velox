@@ -211,7 +211,7 @@ func (q TableInsert) exec(ctx context.Context) error {
 	if err := q.check(); err != nil {
 		return err
 	}
-	if IsBulk(q.bulk) {
+	if isBulk(q.bulk) {
 		return InsertBulk(ctx, q.e, q.t.info, q.bulk, q.conflict)
 	}
 	if q.one == nil && q.many.n == 0 {
@@ -246,8 +246,8 @@ func (q TableInsert) SQL(ctx context.Context) (string, []any, error) {
 	if err := q.check(); err != nil {
 		return "", nil, err
 	}
-	if IsBulk(q.bulk) {
-		return InsertBulkSQL(ctx, q.e, q.t.info, q.bulk, q.conflict)
+	if isBulk(q.bulk) {
+		return insertBulkSQL(ctx, q.e, q.t.info, q.bulk, q.conflict)
 	}
 	if q.one == nil && q.many.n == 0 {
 		return "", nil, nil
@@ -349,7 +349,7 @@ func (q TableInsert) check() error {
 				return err
 			}
 		}
-		return CheckConflict(q.t.info, q.conflict, q.one)
+		return checkUpsertClause(q.t.info, q.conflict, q.one)
 	}
 	return nil
 }
@@ -430,7 +430,7 @@ func (t *table) prepareMany(db *DB, xs TableRows, cf *ConflictClause) (cols []in
 			return nil, 0, err
 		}
 	}
-	return cols, PerStatementOf(db, t.info, cols, xs.n, func(i, c int) any { return t.addr(xs.at(i), c) }), nil
+	return cols, perStatementOf(db, t.info, cols, xs.n, func(i, c int) any { return t.addr(xs.at(i), c) }), nil
 }
 
 // batch is the statement that inserts xs's rows from to to, prepared.
@@ -465,7 +465,7 @@ func (t *table) insertMany(ctx context.Context, db *DB, xs TableRows, cf *Confli
 		return t.recordMany(ctx, db, xs, cols, per, ends, cf, out)
 	}
 	if len(ends) == 1 && xs.n <= per && !ConditionedUpsert(ctx, db, t.info, cf, xs.n, t.readsBack(db, xs, cols)) {
-		n, err := t.insertBatches(ctx, db, xs, cols, per, ends, cf, SendBatch)
+		n, err := t.insertBatches(ctx, db, xs, cols, per, ends, cf, sendBatch)
 		if err == nil {
 			out.Affected = n
 		}
@@ -474,7 +474,7 @@ func (t *table) insertMany(ctx context.Context, db *DB, xs TableRows, cf *Confli
 	var n int64
 	err = db.Tx(ctx, func(ctx context.Context, db *DB) error {
 		var err error
-		n, err = t.insertBatches(ctx, db, xs, cols, per, ends, cf, SendBatch)
+		n, err = t.insertBatches(ctx, db, xs, cols, per, ends, cf, sendBatch)
 		return err
 	})
 	if err == nil {
@@ -509,7 +509,7 @@ func (t *table) recordMany(ctx context.Context, db *DB, xs TableRows, cols []int
 		n, err = t.insertBatches(ctx, tx, xs, cols, per, ends, cf, func(ctx context.Context, tx *DB, st *Statement, rows []unsafe.Pointer, gen int) (int64, error) {
 			st.returnOld = old
 			cs, k, err := sendRecorded(ctx, tx, st, rows, gen, func(ctx context.Context, tx *DB, st *Statement) (int64, error) {
-				return SendBatch(ctx, tx, st, rows, gen)
+				return sendBatch(ctx, tx, st, rows, gen)
 			})
 			changes = append(changes, cs...)
 			return k, err
@@ -547,24 +547,24 @@ func (t *table) firstBatch(ctx context.Context, db *DB, xs TableRows, cf *Confli
 // the columns the insert's setters store a value in (SetExplicit).
 func InsertAllRows(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, size uintptr, n int, set []int, cf *ConflictClause, out *Result) error {
 	db = db.In(ctx)
-	return InfoTable(in).state().insertMany(ctx, db, TableRows{p: p, size: size, n: n, info: in, explicit: set}, cf, out)
+	return infoTable(in).state().insertMany(ctx, db, TableRows{p: p, size: size, n: n, info: in, explicit: set}, cf, out)
 }
 
 // InsertAllStatement is the first statement InsertAllRows would send, for
 // SQL(ctx).
 func InsertAllStatement(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, size uintptr, n int, set []int, cf *ConflictClause) (Statement, error) {
-	return InfoTable(in).state().firstBatch(ctx, db, TableRows{p: p, size: size, n: n, info: in, explicit: set}, cf)
+	return infoTable(in).state().firstBatch(ctx, db, TableRows{p: p, size: size, n: n, info: in, explicit: set}, cf)
 }
 
 // readsBack reports whether an insert of xs's columns cols may read values
 // back: a generated key, or a column with a declared database default.
 func (t *table) readsBack(db *DB, xs TableRows, cols []int) bool {
-	return t.generatedKey(xs.at(0)) >= 0 || slices.ContainsFunc(cols, func(c int) bool { return HasDBDefault(&t.info.Columns[c], db.D) })
+	return t.generatedKey(xs.at(0)) >= 0 || slices.ContainsFunc(cols, func(c int) bool { return hasDBDefault(&t.info.Columns[c], db.D) })
 }
 
-// defaultRuns is DefaultRuns over xs.
+// defaultRuns is defaultRuns over xs.
 func (t *table) defaultRuns(db *DB, xs TableRows, cols []int) []int {
-	return DefaultRuns(t.info, db.D, cols, xs.explicit, xs.n, func(i, c int) any { return Elem(t.addr(xs.at(i), c)) })
+	return defaultRuns(t.info, db.D, cols, xs.explicit, xs.n, func(i, c int) any { return Elem(t.addr(xs.at(i), c)) })
 }
 
 // allowMany asks the Insert policy about each of xs's rows on db.
@@ -578,7 +578,7 @@ func (t *table) allowMany(ctx context.Context, db *DB, xs TableRows) error {
 }
 
 // insertBatches sends xs's rows, a statement of at most per rows within
-// each run of ends, each with send (SendBatch, or recordMany's). It asks
+// each run of ends, each with send (sendBatch, or recordMany's). It asks
 // the Insert policy first, on db: inside the transaction velox began for
 // the insert, if it began one, so the policy reads through it.
 func (t *table) insertBatches(ctx context.Context, db *DB, xs TableRows, cols []int, per int, ends []int, cf *ConflictClause,

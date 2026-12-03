@@ -43,7 +43,7 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	for _, a := range s.Set {
 		SetElem(fieldAddr(in, p, a.Column), a.Value)
 	}
-	ps, err := keyConds(InfoTable(in), in, p, cf)
+	ps, err := keyConds(infoTable(in), in, p, cf)
 	if err != nil {
 		return false, err
 	}
@@ -78,8 +78,8 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	// predate the row another transaction committed; a locking read reads
 	// the latest version.
 	lock := tx.D == MySQL && tx.InTx
-	// By x's values as the hooks left them.
-	if ps, err = keyConds(InfoTable(in), in, p, cf); err != nil {
+	// The key conditions take p's values as the hooks left them.
+	if ps, err = keyConds(infoTable(in), in, p, cf); err != nil {
 		return false, err
 	}
 	found, err := lookup(ctx, tx, in, p, ps, lock)
@@ -114,7 +114,7 @@ func cmpErr(err, dup error) error {
 // conflict target, with edge setters, or whose columns are no unique key.
 func checkGetOrCreate(in *EntityInfo, d Dialect, p unsafe.Pointer, s Setters, cf *ConflictClause) error {
 	switch {
-	case IsBulk(s):
+	case isBulk(s):
 		return fmt.Errorf("velox: %s: GetOrCreate reads one row: InsertBulk has several", in.Name)
 	case p == nil:
 		return fmt.Errorf("velox: %s: GetOrCreate reads one row: start it with Insert, not InsertAll", in.Name)
@@ -179,7 +179,7 @@ func keyConds(t Table, in *EntityInfo, p unsafe.Pointer, cf *ConflictClause) ([]
 // interceptors and the filters, which may hide it. lock makes it a locking
 // read (ForShare). It reports whether it found the row.
 func lookup(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, ps []Predicate, lock bool) (bool, error) {
-	q := QueryTable(db, InfoTable(in)).Where(ps...)
+	q := QueryTable(db, infoTable(in)).Where(ps...)
 	if lock {
 		q = q.ForShare()
 	}
@@ -198,7 +198,7 @@ func lookup(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, ps []
 // no policy, interceptor or filter to hide it: what tells MySQL's duplicate
 // on those columns from one on another unique key.
 func exists(ctx context.Context, db *DB, in *EntityInfo, ps []Predicate, lock bool) (bool, error) {
-	q := QueryTable(db.WithoutPolicy("velox: GetOrCreate tells a hidden row from another key's duplicate"), InfoTable(in)).Where(ps...).columns(in.PrimaryKey...)
+	q := QueryTable(db.WithoutPolicy("velox: GetOrCreate tells a hidden row from another key's duplicate"), infoTable(in)).Where(ps...).columns(in.PrimaryKey...)
 	q.st.unscoped = true
 	if lock {
 		q = q.ForShare()

@@ -255,11 +255,7 @@ func (sc *Scoper) filterCond(t *EntityInfo, kind string, i int, p Predicate, err
 	case err != nil:
 		return Predicate{}, fmt.Errorf("velox: %s: %s [%d]: %w", t.Name, kind, i, err)
 	case p.n.Op == opZero:
-		none := "velox.Allow()"
-		if kind == "filter" {
-			none = "velox.Allow()"
-		}
-		return Predicate{}, fmt.Errorf("velox: %s: %s [%d] returned the zero Predicate; return %s for no restriction", t.Name, kind, i, none)
+		return Predicate{}, fmt.Errorf("velox: %s: %s [%d] returned the zero Predicate; return velox.Allow() for no restriction", t.Name, kind, i)
 	case p.n.Op == OpAllow:
 		return Predicate{}, nil
 	case hasZero(p.n):
@@ -279,7 +275,7 @@ func (sc *Scoper) filterCond(t *EntityInfo, kind string, i int, p Predicate, err
 	return Predicate{n}, err
 }
 
-// PolicyCond checks what entity t's policy (which, "Read" or "Write")
+// PolicyCond checks what entity t's policy (which, "Read", "Query" or "Write")
 // returned for a statement of kind op: an error denies the statement, a zero
 // Pred fails it (a policy says Allow for no restriction), Allow is no
 // condition, and a condition is refused when it holds the zero Pred or is
@@ -634,17 +630,19 @@ func (e *existsError) Unwrap() error { return e.err }
 
 // scope applies the entities' interceptors and policies to a statement. A
 // SELECT, UPDATE or DELETE gets the entity's interceptors' conditions. Unless
-// the context says WithoutPolicy, a SELECT then gets its Read policy, and an
+// the DB is a WithoutPolicy copy, a SELECT then gets its Read policy, and an
 // UPDATE or DELETE, or a Writable SELECT, its Read and Write policies. Every
-// EXISTS gets its target's interceptors and Read policy the same way. scope runs after the guard and the
-// Rewrite hooks, so neither sees what it adds and no hook can remove it.
+// EXISTS gets its target's interceptors and Read policy the same way. scope
+// runs after the guard and the Rewrite hooks, so neither sees what it adds
+// and no hook can remove it.
 //
 // Raw SQL (OpRawQuery and OpRawExec) is never scoped: prepare does not call
 // scope for it, as its SQL is the caller's, and its Statement.PolicyBypass
 // holds the reason.
 //
 // st does not escape: scope passes it to no function value, and policy
-// functions are given only ctx, so plain's statement stays on the stack.
+// functions are given only ctx and the DB, so plain's statement stays on
+// the stack.
 func (db *DB) scope(ctx context.Context, st *Statement) error {
 	switch st.Op {
 	case OpSelect, OpUpdate, OpDelete:
@@ -653,7 +651,7 @@ func (db *DB) scope(ctx context.Context, st *Statement) error {
 	default:
 		return nil
 	}
-	if stmtUnscoped(st) {
+	if st.unscoped {
 		return nil
 	}
 	in := st.Entity
@@ -900,7 +898,7 @@ func (db *DB) scopeInsert(ctx context.Context, st *Statement) error {
 		if err := sc.ConditionUpsert(in, st, conditioned); err != nil {
 			return err
 		}
-		if stmtUpsertPolicy(st) && len(st.Rows) > 1 && !st.InTx {
+		if st.upsertPolicy && len(st.Rows) > 1 && !st.InTx {
 			// conditionedUpsert runs every such InsertAll in a transaction:
 			// only a Rewrite hook gets here.
 			return fmt.Errorf("velox: %s: a Rewrite hook gave a multi-row upsert outside a transaction an update branch the policy conditions; a row the policy hides would fail it after the others were written", in.Name)

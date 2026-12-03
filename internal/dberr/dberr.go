@@ -251,6 +251,15 @@ func sqliteError(err error) (int, string, bool) {
 	return codeFields(err, "github.com/mattn/go-sqlite3", "Error")
 }
 
+// SQLiteNestedBegin reports whether err is SQLite's refusal of a BEGIN sent
+// inside a transaction, "cannot start a transaction within a transaction".
+// It reads the error's text, which both drivers take from SQLite, so that a
+// driver error that wraps it, and an error of another driver that repeats
+// it, match alike.
+func SQLiteNestedBegin(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "within a transaction")
+}
+
 // codeFields reads the first error in err's tree whose type is the struct
 // pkg.name, or a pointer to it, with integer fields ExtendedCode and Code:
 // it returns ExtendedCode, or Code when ExtendedCode is 0, and the text.

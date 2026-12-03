@@ -364,7 +364,7 @@ func newRepoint(ctx context.Context, db *DB, in *EntityInfo) *repoint {
 	if db.rec == nil {
 		return nil
 	}
-	tw := tracker{in: in, t: InfoTable(in), cols: everyColumn(in), old: returnsOld(ctx, db)}
+	tw := tracker{in: in, t: infoTable(in), cols: everyColumn(in), old: returnsOld(ctx, db)}
 	tw.read = keyAnd(in, tw.cols)
 	return &repoint{tw: tw, at: map[string]int{}}
 }
@@ -424,7 +424,7 @@ func (r *repoint) emit(tx *DB) error {
 //  3. For each key set to a partner v, bidiLink.
 //
 // The statements go through the pipeline, so Rewrite and Around hooks see
-// each. mu.affected is step 1's count, the caller's rows.
+// each. mu.Affected is step 1's count, the caller's rows.
 //
 // Through a recording handle each statement is sent as trackedWrite sends
 // an update, a locked read of its rows first, and every row the steps
@@ -436,10 +436,10 @@ func bidiUpdate(ctx context.Context, db *DB, mu *MutationState, keys []bidiKey, 
 	err := bidiTx(ctx, db, in, func(ctx context.Context, tx *DB) error {
 		r := newRepoint(ctx, tx, in)
 		st.InTx = true
-		setStmtBidi(st, &bidiStep{Keys: keys, Vals: vs, Pinned: k})
+		st.bidi = &bidiStep{Keys: keys, Vals: vs, Pinned: k}
 		var err error
 		n, err = r.exec(ctx, tx, st)
-		setStmtBidi(st, nil)
+		st.bidi = nil
 		if err != nil {
 			return err
 		}

@@ -27,13 +27,13 @@ func (db *DB) maxParams() int {
 	return dialectMaxParams(db.D)
 }
 
-// CheckConflict refuses an upsert clause of entity in without the columns of
+// checkUpsertClause refuses an upsert clause of entity in without the columns of
 // a unique key, one that updates an Immutable column, one that updates on
 // the join entity of a bidirectional edge, and an upsert of the row at one
 // (nil for InsertAll, whose prepareMany refuses it) that sets the key of a
 // bidirectional one-to-one edge, and one whose update branch writes such a key.
 // It is not generic, so that every entity's InsertQuery does not compile it.
-func CheckConflict(in *EntityInfo, cf *ConflictClause, one unsafe.Pointer) error {
+func checkUpsertClause(in *EntityInfo, cf *ConflictClause, one unsafe.Pointer) error {
 	if len(cf.Columns) == 0 {
 		return fmt.Errorf("velox: %s: an upsert needs OnConflict with the columns of a unique key", in.Name)
 	}
@@ -380,13 +380,13 @@ func PerStatement(db *DB, in *EntityInfo, n int) int {
 	return max(1, db.maxParams()/n)
 }
 
-// PerStatementOf is PerStatement for a batch of n rows of cols, counting the
+// perStatementOf is PerStatement for a batch of n rows of cols, counting the
 // parameters its statements send: a nullable column that holds NULL in every
 // row is the literal NULL (insertNulls) and no parameter, so more rows fit. A
 // statement of part of the batch has at least as many such columns, so it
 // stays under the limit. addr(i, col) is the pointer to column col's field in
 // row i. A batch that fits one statement is not looked into.
-func PerStatementOf(db *DB, in *EntityInfo, cols []int, n int, addr func(i, col int) any) int {
+func perStatementOf(db *DB, in *EntityInfo, cols []int, n int, addr func(i, col int) any) int {
 	per := PerStatement(db, in, len(cols))
 	if n <= per {
 		return per
@@ -480,7 +480,7 @@ func InsertRow(ctx context.Context, db *DB, p unsafe.Pointer, st *Statement, gen
 	if in := st.Entity; len(infoBidiKeys(in)) > 0 {
 		if keys, vs := bidiRow(in, p); len(keys) > 0 {
 			cp := *st
-			setStmtBidi(&cp, &bidiStep{Keys: keys, Vals: vs, Insert: true})
+			cp.bidi = &bidiStep{Keys: keys, Vals: vs, Insert: true}
 			var res Result
 			err := bidiInsert(ctx, db, in, p, keys, vs, gen >= 0, cp.Conflict != nil, func(ctx context.Context, tx *DB) ([]ChangeRow, error) {
 				if err := InsertAllowed(ctx, tx, in, p); err != nil {
@@ -529,7 +529,7 @@ func sendOne(ctx context.Context, db *DB, p unsafe.Pointer, st *Statement, gen i
 			return err
 		}
 		out.Affected = back
-		if len(st.Returning) == 0 && !stmtUpsertPolicy(st) {
+		if len(st.Returning) == 0 && !st.upsertPolicy {
 			// Without RETURNING (a hook dropped it), no row tells nothing; a
 			// policy-conditioned upsert was rendered with it, as prepare
 			// checks, so no row back is a hidden row.

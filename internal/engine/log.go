@@ -79,11 +79,6 @@ const (
 	HiddenArg    = "<hidden>"
 )
 
-// MaskedArgs returns what a log prints for st's arguments: each one that
-// ShownArgs shows, SensitiveArg for a Sensitive column's and HiddenArg
-// for the rest.
-func MaskedArgs(d Dialect, st *Statement) []any { return masked(ShownArgs(d, st), st.Args) }
-
 // masked is args as shown says to print them; a nil shown hides them all.
 func masked(shown []ArgShow, args []any) []any {
 	out := make([]any, len(args))
@@ -159,7 +154,7 @@ func logStatement(ctx context.Context, l *slog.Logger, st *Statement, args []any
 		if withArgs && all {
 			attrs = append(attrs, slog.Any("err", err))
 		} else {
-			attrs = append(attrs, slog.String("err", RedactedError(st, err)))
+			attrs = append(attrs, slog.String("err", redactedError(st, err)))
 		}
 	}
 	l.LogAttrs(ctx, slog.LevelDebug, "velox: statement", attrs...)
@@ -178,7 +173,7 @@ func allShown(shown []ArgShow, n int) bool {
 	return true
 }
 
-// RedactedError is what WithLog prints for err, the error of statement st,
+// redactedError is what WithLog prints for err, the error of statement st,
 // when it may not print err's text: a driver's message can echo a value,
 // as MySQL's "Duplicate entry 'x' for key …" and PostgreSQL's "invalid
 // input syntax for type uuid: \"x\"" do. For a constraint violation it
@@ -187,7 +182,7 @@ func allShown(shown []ArgShow, n int) bool {
 // that error's fixed text; for any other error, the Go types of its chain.
 // It adds the driver's code when there is one, and whether a context's end
 // or velox's deadline caused the error.
-func RedactedError(st *Statement, err error) string {
+func redactedError(st *Statement, err error) string {
 	entity := ""
 	if st.Entity != nil {
 		entity = st.Entity.Name

@@ -22,14 +22,14 @@ import (
 // dbDefaultBit is the bit of dialect d in ColumnInfo.dbDefault.
 func dbDefaultBit(d Dialect) uint8 { return 1 << d }
 
-// HasDBDefault reports whether column c has a database default on dialect
+// hasDBDefault reports whether column c has a database default on dialect
 // d that the schema declared, which an insert leaves a zero value to.
-func HasDBDefault(c *ColumnInfo, d Dialect) bool { return c.dbDefault&dbDefaultBit(d) != 0 }
+func hasDBDefault(c *ColumnInfo, d Dialect) bool { return c.dbDefault&dbDefaultBit(d) != 0 }
 
 // leftToDB reports whether v, the value of column col, leaves the column
 // to the database: the Go zero value in a column with a database default.
 func leftToDB(in *EntityInfo, d Dialect, col int, v any) bool {
-	if !HasDBDefault(&in.Columns[col], d) {
+	if !hasDBDefault(&in.Columns[col], d) {
 		return false
 	}
 	rv := reflect.ValueOf(v)
@@ -85,7 +85,7 @@ func (cf *ConflictClause) excludedRefs() []int {
 }
 
 // defaultCell reports whether the cell v of column col, in st, an insert
-// that LeanInsert gave DEFAULT cells (st.dflt), is written as the DEFAULT
+// that leanInsert gave DEFAULT cells (st.dflt), is written as the DEFAULT
 // keyword on dialect d: the zero value in a column with a declared default
 // that the conflict clause does not write (conflictWritten). A Rewrite hook
 // that puts a value in such a cell gets it written.
@@ -94,14 +94,14 @@ func defaultCell(d Dialect, st *Statement, col int, v any) bool {
 }
 
 // SetExplicit marks cols as the columns of st, an insert, that its
-// setters store a value in (Setters.InsertSet): LeanInsert keeps each of
+// setters store a value in (Setters.InsertSet): leanInsert keeps each of
 // them, and a cell in one is written as the row holds it, a nil as NULL and
 // a zero as the zero, so the column's DEFAULT does not replace a value a
 // setter gave (ADR 0124, 0136). The render cache tells such a column from
 // one left out by st.Columns, which then holds it.
 func SetExplicit(st *Statement, cols []int) { st.keep = cols }
 
-// LeanInsert removes from st, an insert, each column that every row leaves
+// leanInsert removes from st, an insert, each column that every row leaves
 // empty (emptyCell), unless the conflict clause names it (conflictWritten)
 // or its setters store a value in it (SetExplicit),
 // and returns the columns whose database default fills a cell, in st's
@@ -114,7 +114,7 @@ func SetExplicit(st *Statement, cols []int) { st.keep = cols }
 // before the Rewrite hooks, which see the columns that are sent. It compacts
 // st.Columns and st.Rows in place: the caller gives a statement that owns
 // them.
-func LeanInsert(d Dialect, st *Statement) []int {
+func leanInsert(d Dialect, st *Statement) []int {
 	if len(st.Rows) == 0 {
 		return nil
 	}
@@ -128,7 +128,7 @@ func LeanInsert(d Dialect, st *Statement) []int {
 	// someLeft reports whether a row leaves column i, col, to its default:
 	// only an insert of several rows on PostgreSQL or MySQL writes DEFAULT.
 	someLeft := func(i, col int) bool {
-		if d == SQLite || len(st.Rows) < 2 || !HasDBDefault(&st.Entity.Columns[col], d) {
+		if d == SQLite || len(st.Rows) < 2 || !hasDBDefault(&st.Entity.Columns[col], d) {
 			return false
 		}
 		for _, row := range st.Rows {
@@ -164,7 +164,7 @@ func LeanInsert(d Dialect, st *Statement) []int {
 	}
 	var fill []int
 	for i, col := range st.Columns {
-		if cells[i] || drop[i] && HasDBDefault(&st.Entity.Columns[col], d) {
+		if cells[i] || drop[i] && hasDBDefault(&st.Entity.Columns[col], d) {
 			fill = append(fill, col)
 			st.dflt = st.dflt || cells[i]
 		}
@@ -198,7 +198,7 @@ func dropColumns(st *Statement, drop []bool) {
 }
 
 // PlanInsert makes st, the insert of rows with the generated key column gen
-// (-1 for none), lean (LeanInsert), and sets what it reads back: on
+// (-1 for none), lean (leanInsert), and sets what it reads back: on
 // PostgreSQL and SQLite the key and the columns the database filled, with
 // RETURNING, unless the conflict clause keeps the existing rows of an
 // insert of several, whose rows RETURNING would not match to the rows sent;
@@ -211,7 +211,7 @@ func dropColumns(st *Statement, drop []bool) {
 // read back too, as the row then holds the database's value, not the
 // entity's: with RETURNING, and on MySQL for a one-row upsert.
 func PlanInsert(d Dialect, st *Statement, gen int) error {
-	fill := LeanInsert(d, st)
+	fill := leanInsert(d, st)
 	if cf := st.Conflict; cf != nil && !keepsRow(cf) && (d != MySQL || len(st.Rows) == 1) {
 		for _, a := range cf.Set {
 			if !slices.Contains(fill, a.Column) && !slices.Contains(st.Entity.PrimaryKey, a.Column) {
@@ -336,7 +336,7 @@ func keyReturning(d Dialect, st *Statement) {
 // back. It returns how many rows came back.
 func readPlaced(r Rows, st *Statement, rows []unsafe.Pointer) (int64, error) {
 	in := st.Entity
-	ts := InfoTable(in).state()
+	ts := infoTable(in).state()
 	var (
 		got  []unsafe.Pointer
 		scan []any
@@ -431,7 +431,7 @@ func readFilled(ctx context.Context, db *DB, st *Statement, rows []unsafe.Pointe
 	if len(st.fill) == 0 || len(in.PrimaryKey) == 0 {
 		return nil
 	}
-	t := InfoTable(in)
+	t := infoTable(in)
 	// The read adds no row condition (unscoped): the insert was checked, and an
 	// interceptor must not hide the row it wrote.
 	rdb := db.WithoutPolicy("velox: the defaults of the rows an insert wrote")
@@ -502,7 +502,7 @@ func readUpserted(ctx context.Context, db *DB, st *Statement, p unsafe.Pointer, 
 	if len(cols) == 0 {
 		return nil
 	}
-	t := InfoTable(in)
+	t := infoTable(in)
 	key := make([]Predicate, len(st.Conflict.Columns))
 	for i, c := range st.Conflict.Columns {
 		v, ok := plain(in.kit.Value(p, c))
@@ -527,23 +527,23 @@ func readUpserted(ctx context.Context, db *DB, st *Statement, p unsafe.Pointer, 
 	return nil
 }
 
-// DefaultRuns splits rows 0 to n of an InsertAll on SQLite into runs of
+// defaultRuns splits rows 0 to n of an InsertAll on SQLite into runs of
 // consecutive rows that leave the same columns of cols to the database's
 // defaults (leftToDB), so that each row stores what it would alone: SQLite
 // has no DEFAULT keyword in VALUES. A row that leaves every column empty
 // and one to a default is a run of its own, sent as DEFAULT VALUES. On
 // PostgreSQL and MySQL a cell left to a default is written as DEFAULT
-// (LeanInsert), and the rows are one run. A column of set, which the
+// (leanInsert), and the rows are one run. A column of set, which the
 // setters store a value in (SetExplicit), is written in every row and
 // leaves nothing to a default. at(i, col) is the value of column
 // col in row i. It returns the end of each run.
-func DefaultRuns(in *EntityInfo, d Dialect, cols, set []int, n int, at func(i, col int) any) []int {
+func defaultRuns(in *EntityInfo, d Dialect, cols, set []int, n int, at func(i, col int) any) []int {
 	if d != SQLite {
 		return []int{n}
 	}
 	var dcols []int
 	for _, c := range cols {
-		if HasDBDefault(&in.Columns[c], d) && !slices.Contains(set, c) {
+		if hasDBDefault(&in.Columns[c], d) && !slices.Contains(set, c) {
 			dcols = append(dcols, c)
 		}
 	}
@@ -580,11 +580,11 @@ func DefaultRuns(in *EntityInfo, d Dialect, cols, set []int, n int, at func(i, c
 	return append(ends, n)
 }
 
-// SendBatch sends st, the insert of the entities at rows with the
+// sendBatch sends st, the insert of the entities at rows with the
 // generated key column gen (-1 for none), planned by PlanInsert, and reads
 // back what the database assigned: the keys and the filled columns. It
 // returns the rows the statement affected, -1 when the driver did not say.
-func SendBatch(ctx context.Context, db *DB, st *Statement, rows []unsafe.Pointer, gen int) (int64, error) {
+func sendBatch(ctx context.Context, db *DB, st *Statement, rows []unsafe.Pointer, gen int) (int64, error) {
 	if len(st.Returning) > 0 && db.D != MySQL {
 		back, err := sendReturning(ctx, db, st, nil, rows)
 		if err != nil {

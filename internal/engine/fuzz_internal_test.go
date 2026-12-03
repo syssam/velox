@@ -36,7 +36,7 @@ func FuzzQuote(f *testing.F) {
 	f.Fuzz(func(t *testing.T, ident string) {
 		for _, d := range []Dialect{Postgres, MySQL, SQLite} {
 			var b strings.Builder
-			QuoteIdent(d, &b, ident)
+			quote(d, &b, ident)
 			got, ok := unquote(d, b.String())
 			if !ok || got != ident {
 				t.Fatalf("%v: %q quoted as %s does not read back (%q, %v)", d, ident, b.String(), got, ok)

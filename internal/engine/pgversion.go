@@ -39,7 +39,7 @@ func returnsOld(ctx context.Context, db *DB) bool {
 		return false
 	}
 	if db.InTx {
-		slot := versionSlot(ctx, db)
+		slot, _ := versionSlot(ctx, db)
 		return slot != nil && slot.Load() >= returningOld
 	}
 	return serverVersion(ctx, db) >= returningOld
@@ -52,7 +52,7 @@ func versionUnknown(ctx context.Context, db *DB) bool {
 	if db.rec == nil || !mayReturnOld(db) {
 		return false
 	}
-	slot := versionSlot(ctx, db)
+	slot, _ := versionSlot(ctx, db)
 	return slot != nil && slot.Load() == 0
 }
 
@@ -99,9 +99,9 @@ var errVersionBusy = errors.New("velox: the server version is being read")
 // pool's last connection, which a transaction that waits behind it may
 // hold): it returns errVersionBusy.
 func loadVersion(ctx context.Context, db *DB) (int, error) {
-	slot := versionSlot(ctx, db)
-	if slot == nil {
-		return 0, errVersionBusy
+	slot, err := versionSlot(ctx, db)
+	if err != nil {
+		return 0, err
 	}
 	if v := slot.Load(); v != 0 {
 		if v < 0 {
@@ -123,25 +123,26 @@ func loadVersion(ctx context.Context, db *DB) (int, error) {
 
 // versionSlot is where db's server version is kept: on the shard of db's
 // transaction or of ctx on a sharded DB, else in db's configuration, which
-// the handles of one pool share. nil when ctx names no shard.
-func versionSlot(ctx context.Context, db *DB) *atomic.Int64 {
+// the handles of one pool share. The error is ctx's: it names no shard.
+func versionSlot(ctx context.Context, db *DB) (*atomic.Int64, error) {
 	return serverSlot(ctx, db, func(sh *shardConn) *atomic.Int64 { return &sh.version }, &db.Cfg.version)
 }
 
 // serverSlot is where a fact about db's server is kept, as versionSlot says:
-// pick's slot of the shard, or else cfg.
-func serverSlot(ctx context.Context, db *DB, pick func(*shardConn) *atomic.Int64, cfg *atomic.Int64) *atomic.Int64 {
+// pick's slot of the shard, or else cfg. The error is ctxShard's, when ctx
+// names no shard.
+func serverSlot(ctx context.Context, db *DB, pick func(*shardConn) *atomic.Int64, cfg *atomic.Int64) (*atomic.Int64, error) {
 	switch {
 	case db.txShard != nil:
-		return pick(db.txShard)
+		return pick(db.txShard), nil
 	case !db.InTx && db.Rt != nil && db.Rt.One == nil:
 		sh, err := db.ctxShard(ctx)
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return pick(sh)
+		return pick(sh), nil
 	}
-	return cfg
+	return cfg, nil
 }
 
 // readVersion sends SHOW server_version_num and returns it, through
@@ -152,8 +153,11 @@ func readVersion(ctx context.Context, db *DB) (int, error) {
 		return 0, err
 	}
 	v, err := strconv.Atoi(strings.TrimSpace(s))
-	if err != nil || v <= 0 {
-		return 0, errors.New("velox: SHOW server_version_num gave no version")
+	if err != nil {
+		return 0, fmt.Errorf("velox: SHOW server_version_num gave %q: %w", s, err)
+	}
+	if v <= 0 {
+		return 0, fmt.Errorf("velox: SHOW server_version_num gave %q, not a version", s)
 	}
 	return v, nil
 }
@@ -196,9 +200,9 @@ func readSetting(ctx context.Context, db *DB, q string) (string, error) {
 // keys a multi-row INSERT assigns, read once per pool (per shard on a sharded
 // DB) and kept. A session that sets its own after the read is not seen.
 func autoIncrementStep(ctx context.Context, db *DB) (int64, error) {
-	slot := serverSlot(ctx, db, func(sh *shardConn) *atomic.Int64 { return &sh.autoInc }, &db.Cfg.autoInc)
-	if slot == nil {
-		return 0, errors.New("no shard for the statement")
+	slot, err := serverSlot(ctx, db, func(sh *shardConn) *atomic.Int64 { return &sh.autoInc }, &db.Cfg.autoInc)
+	if err != nil {
+		return 0, err
 	}
 	if v := slot.Load(); v > 0 {
 		return v, nil
@@ -208,8 +212,11 @@ func autoIncrementStep(ctx context.Context, db *DB) (int64, error) {
 		return 0, err
 	}
 	v, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
-	if err != nil || v <= 0 {
-		return 0, fmt.Errorf("it gave %q", s)
+	if err != nil {
+		return 0, fmt.Errorf("it gave %q: %w", s, err)
+	}
+	if v <= 0 {
+		return 0, fmt.Errorf("it gave %q, not a positive step", s)
 	}
 	slot.Store(v)
 	return v, nil
