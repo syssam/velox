@@ -191,21 +191,6 @@ func TestCheckGQLGenConfigEdges(t *testing.T) {
 	}
 }
 
-// TestModulePath: the module directive's path, quoted or not, after lines
-// that are not it; "" when there is none.
-func TestModulePath(t *testing.T) {
-	for _, c := range []struct{ src, want string }{
-		{"// c\nmodule example.com/a\n", "example.com/a"},
-		{"go 1.27\nmodule \"example.com/q\"\n", "example.com/q"},
-		{"module\ngo 1.27\n", ""},
-		{"", ""},
-	} {
-		if got := modulePath([]byte(c.src)); got != c.want {
-			t.Errorf("modulePath(%q) = %q, want %q", c.src, got, c.want)
-		}
-	}
-}
-
 // TestWorkspaceEdges: a go.work use naming no module is skipped, a GOWORK
 // naming no file gives no modules, and a go.work that does not parse
 // names no directories.

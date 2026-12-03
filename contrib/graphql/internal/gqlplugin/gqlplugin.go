@@ -50,7 +50,7 @@ func Generate(req *plugin.Request) ([]plugin.File, []string, error) {
 		return nil, nil, err
 	}
 	if req.Options["only"] == "enums" {
-		for k := range req.Options {
+		for _, k := range slices.Sorted(maps.Keys(req.Options)) {
 			if k != "only" && k != "engine" {
 				return nil, nil, fmt.Errorf("velox-graphql: %s shapes the SDL velox-graphql writes, and only=enums writes none: give one or the other", k)
 			}
@@ -83,10 +83,12 @@ func Generate(req *plugin.Request) ([]plugin.File, []string, error) {
 // option that replaces one of its parts.
 const compatGone = "velox-graphql: compat= is gone; give the options it stood for, each apart: names=schema, filters=lenient, node=on, sdlfiles=entity, orderfields=all, queryfields=all, optional=nullable, requirededges=nonnull, jsontypes=named, idops=equality, inputkeys=column and apptypes= naming the scalars the application declares (such as JSON+UUID+Uint64)"
 
-// config is the sdl.Config of req's options.
+// config is the sdl.Config of req's options. It reads them in key order, so
+// of two bad options it refuses the same one each run.
 func config(req *plugin.Request) (sdl.Config, error) {
 	var cfg sdl.Config
-	for k, v := range req.Options {
+	for _, k := range slices.Sorted(maps.Keys(req.Options)) {
+		v := req.Options[k]
 		switch {
 		case k == "compat":
 			return cfg, errors.New(compatGone)

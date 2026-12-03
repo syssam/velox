@@ -166,41 +166,42 @@ func (c Config) namedJSON() bool { return c.JSONTypes == "named" }
 
 // options are the string options of Config: the plugin's key, the field,
 // and its values, the default first, each with what it does.
-func (c Config) options() []option {
+func (c *Config) options() []option {
 	return []option{
-		{"names", c.Names, [][2]string{{"go", "a field's Go name (imageURL)"}, {"schema", "its schema name (imageUrl)"}}},
-		{"filters", c.Filters, [][2]string{{"strict", "an empty In matches no node"}, {"lenient", "it adds nothing"}}},
-		{"node", c.Node, [][2]string{{"off", "no Node"}, {"on", "Relay's Node and node(id:)"}}},
-		{"idops", c.IDOps, [][2]string{{"kind", "a field named like a key gets its kind's predicates"}, {"equality", "equality alone"}}},
-		{"orderfields", c.OrderFields, [][2]string{{"annotated", "the fields graphql.OrderField names"}, {"all", "every orderable field"}}},
-		{"queryfields", c.QueryFields, [][2]string{{"annotated", "the types with graphql.QueryField"}, {"all", "every type"}}},
-		{"optional", c.Optional, [][2]string{{"nonnull", "an Optional field is non-null"}, {"nullable", "nullable"}}},
-		{"requirededges", c.RequiredEdges, [][2]string{{"nullable", "a Required unique edge is nullable"}, {"nonnull", "non-null"}}},
-		{"inputkeys", c.InputKeys, [][2]string{{"edge", "an implicit foreign key's input is named by its edge"}, {"column", "by its column"}}},
-		{"jsontypes", c.JSONTypes, [][2]string{{"json", "a json field is JSON"}, {"named", "its Go type's name"}}},
+		{"names", &c.Names, [][2]string{{"go", "a field's Go name (imageURL)"}, {"schema", "its schema name (imageUrl)"}}},
+		{"filters", &c.Filters, [][2]string{{"strict", "an empty In matches no node"}, {"lenient", "it adds nothing"}}},
+		{"node", &c.Node, [][2]string{{"off", "no Node"}, {"on", "Relay's Node and node(id:)"}}},
+		{"idops", &c.IDOps, [][2]string{{"kind", "a field named like a key gets its kind's predicates"}, {"equality", "equality alone"}}},
+		{"orderfields", &c.OrderFields, [][2]string{{"annotated", "the fields graphql.OrderField names"}, {"all", "every orderable field"}}},
+		{"queryfields", &c.QueryFields, [][2]string{{"annotated", "the types with graphql.QueryField"}, {"all", "every type"}}},
+		{"optional", &c.Optional, [][2]string{{"nonnull", "an Optional field is non-null"}, {"nullable", "nullable"}}},
+		{"requirededges", &c.RequiredEdges, [][2]string{{"nullable", "a Required unique edge is nullable"}, {"nonnull", "non-null"}}},
+		{"inputkeys", &c.InputKeys, [][2]string{{"edge", "an implicit foreign key's input is named by its edge"}, {"column", "by its column"}}},
+		{"jsontypes", &c.JSONTypes, [][2]string{{"json", "a json field is JSON"}, {"named", "its Go type's name"}}},
 	}
 }
 
 // option is one of Config's string options.
 type option struct {
-	key, value string
-	values     [][2]string // each value and what it does, the default first
+	key    string
+	value  *string     // the Config's field
+	values [][2]string // each value and what it does, the default first
 }
 
 // checkOptions refuses a value of a string option c does not know.
 func (c Config) checkOptions() error {
 	for _, o := range c.options() {
-		if o.value == "" {
+		if *o.value == "" {
 			continue
 		}
 		var known []string
 		ok := false
 		for _, v := range o.values {
-			ok = ok || o.value == v[0]
+			ok = ok || *o.value == v[0]
 			known = append(known, v[0]+", "+v[1])
 		}
 		if !ok {
-			return fmt.Errorf("velox-graphql: %s=%s: %s is %s", o.key, o.value, o.key, strings.Join(known, "; or "))
+			return fmt.Errorf("velox-graphql: %s=%s: %s is %s", o.key, *o.value, o.key, strings.Join(known, "; or "))
 		}
 	}
 	return nil
@@ -210,7 +211,7 @@ func (c Config) checkOptions() error {
 // default first: "names=go or names=schema".
 func OptionHelp() []string {
 	var out []string
-	for _, o := range (Config{}).options() {
+	for _, o := range (&Config{}).options() {
 		var vs []string
 		for _, v := range o.values {
 			vs = append(vs, o.key+"="+v[0])
@@ -223,16 +224,13 @@ func OptionHelp() []string {
 // SetOption sets the string option key to v, and reports whether key is
 // one of Config's string options.
 func (c *Config) SetOption(key, v string) bool {
-	p := map[string]*string{
-		"names": &c.Names, "filters": &c.Filters, "node": &c.Node, "idops": &c.IDOps,
-		"orderfields": &c.OrderFields, "queryfields": &c.QueryFields, "optional": &c.Optional,
-		"requirededges": &c.RequiredEdges, "inputkeys": &c.InputKeys, "jsontypes": &c.JSONTypes,
-	}[key]
-	if p == nil {
-		return false
+	for _, o := range c.options() {
+		if o.key == key {
+			*o.value = v
+			return true
+		}
 	}
-	*p = v
-	return true
+	return false
 }
 
 // schemaCamel is the GraphQL name of a schema name under names=schema: the

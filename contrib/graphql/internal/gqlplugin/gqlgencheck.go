@@ -77,7 +77,7 @@ func packageModule(dir, outPath string) (root, rel string, ok bool) {
 		if err != nil {
 			continue
 		}
-		p := modulePath(src)
+		p := modfile.ModulePath(src)
 		var under string
 		switch {
 		case p == "":
@@ -184,6 +184,3 @@ func bindsGQLGenx(src []byte) bool {
 func isIdent(c byte) bool {
 	return c == '_' || c == '-' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
-
-// modulePath is the path a go.mod's module directive names, or "".
-func modulePath(src []byte) string { return modfile.ModulePath(src) }

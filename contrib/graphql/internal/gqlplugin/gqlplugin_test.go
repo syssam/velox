@@ -241,7 +241,27 @@ func TestRun(t *testing.T) {
 	}
 }
 
-// TestUnfilledWarning: an M2M edge whose edge schema has a column Add cannot
+// TestBadOptionsInKeyOrder: of two bad options, Generate refuses the first
+// by key each run, though it reads them from a map.
+func TestBadOptionsInKeyOrder(t *testing.T) {
+	m := modeltest.EdgeSchema(t)
+	for _, c := range []struct {
+		opts map[string]string
+		want string
+	}{
+		{map[string]string{"entities": "User+User", "apptypes": "Money+Money"}, "velox-graphql: apptypes=Money+Money:"},
+		{map[string]string{"only": "enums", "names": "schema", "filters": "strict"}, "velox-graphql: filters shapes the SDL"},
+	} {
+		for range 20 {
+			_, _, err := Generate(&plugin.Request{OutPackage: "gen", OutPath: "example.com/app/gen", Options: c.opts, Model: m})
+			if err == nil || !strings.HasPrefix(err.Error(), c.want) {
+				t.Fatalf("%v: %v, want an error that begins %q", c.opts, err, c.want)
+			}
+		}
+	}
+}
+
+// TestUnfilledWarning:an M2M edge whose edge schema has a column Add cannot
 // fill is written without add inputs, and velox-graphql says so, once per
 // edge, for either engine, naming fields by their Go names. The edge whose
 // edge schema fills every column draws no warning, and neither does an edge
