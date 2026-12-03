@@ -133,9 +133,13 @@ type ValidationError struct {
 	Err    error  // the validator's error
 }
 
-// Error is "velox: <Entity>: <Field>: <Err>".
+// Error is "velox: <Entity>: <Field>", then ": <Err>" when Err is not nil.
 func (e *ValidationError) Error() string {
-	return "velox: " + e.Entity + ": " + e.Field + ": " + e.Err.Error()
+	s := "velox: " + e.Entity + ": " + e.Field
+	if e.Err == nil {
+		return s
+	}
+	return s + ": " + e.Err.Error()
 }
 
 // Unwrap is Err.
@@ -152,9 +156,14 @@ type EdgeError struct {
 	Err    error  // velox.ErrNotFound or velox.ErrLinked, wrapped
 }
 
-// Error is "velox: <Entity>: edge <Edge>: <Err>".
+// Error is "velox: <Entity>: edge <Edge>", then ": <Err>" when Err is not
+// nil.
 func (e *EdgeError) Error() string {
-	return "velox: " + e.Entity + ": edge " + e.Edge + ": " + e.Err.Error()
+	s := "velox: " + e.Entity + ": edge " + e.Edge
+	if e.Err == nil {
+		return s
+	}
+	return s + ": " + e.Err.Error()
 }
 
 // Unwrap is Err.

@@ -41,3 +41,14 @@ func TestErrorTexts(t *testing.T) {
 		t.Error("EdgeError does not unwrap to its Err")
 	}
 }
+
+// TestErrorTextsNilErr: ValidationError and EdgeError with no Err give
+// their text without the cause, and do not panic.
+func TestErrorTextsNilErr(t *testing.T) {
+	if got, want := (&veloxtype.ValidationError{Entity: "gen.Post", Field: "Title"}).Error(), "velox: gen.Post: Title"; got != want {
+		t.Errorf("ValidationError.Error() = %q, want %q", got, want)
+	}
+	if got, want := (&veloxtype.EdgeError{Entity: "gen.Post", Edge: "tags"}).Error(), "velox: gen.Post: edge tags"; got != want {
+		t.Errorf("EdgeError.Error() = %q, want %q", got, want)
+	}
+}
