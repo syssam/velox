@@ -374,8 +374,11 @@ func SetEdgeThrough(e *EdgeDescriptor, t *Through) { e.through = t }
 // SetEdgeVia makes e a read-only edge.Via: through the join entity of
 // SetEdgeThrough for a Via of two edges, or keyed as EdgeTo for a Via of
 // one. filtered says the schema's Via has Where conditions, which bind
-// keeps on the relation (SetViaWhere).
-func SetEdgeVia(e *EdgeDescriptor, filtered bool) { e.via = &viaEdge{filtered: filtered} }
+// keeps on the relation (SetViaWhere). recursive says it is Recursive:
+// its one edge, of an entity to itself, is followed at any depth.
+func SetEdgeVia(e *EdgeDescriptor, filtered, recursive bool) {
+	e.via = &viaEdge{filtered: filtered, recursive: recursive}
+}
 
 // EdgeThroughOf is the join entity of e; nil when e has none.
 func EdgeThroughOf(e EdgeDescriptor) *Through { return e.through }

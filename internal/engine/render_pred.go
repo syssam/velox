@@ -295,6 +295,10 @@ func (w *writer) through(n Node) {
 // scope adds the target's Read conditions to it.
 func (w *writer) exists(n Node) {
 	l := n.V.(Link)
+	if l.Recursive {
+		w.walkExists(n, l)
+		return
+	}
 	owner, outer, depth := w.in, w.alias, w.depth
 	if l.Join != nil {
 		w.subquery(l.Join, l.JoinOwner, owner, l.OwnerCol, castNone)

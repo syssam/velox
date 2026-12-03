@@ -42,7 +42,8 @@ func eachRefused(st *Statement) string {
 // n, without its keys.
 func makeEachClause(l Link, n int) EachClause {
 	if l.Join != nil {
-		return EachClause{Join: l.Join, JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Target: l.TargetCol, Limit: n, Via: l.Via}
+		return EachClause{Join: l.Join, JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Target: l.TargetCol, Limit: n, Via: l.Via,
+			Recursive: l.Recursive, Next: l.Next}
 	}
 	return EachClause{Column: l.TargetCol, Limit: n}
 }

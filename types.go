@@ -243,6 +243,11 @@ type ConflictClause = engine.ConflictClause
 //	// under its Read conditions: the scope sets JoinOn to them.
 //	Via bool
 //	JoinOn []Predicate
+//	// Recursive says the relation is a recursive edge.Via: Join is Entity,
+//	// walked from the owners' keys in Join.Columns[JoinOwner], each step
+//	// matching a reached row's Columns[Next], under JoinOn.
+//	Recursive bool
+//	Next int
 //	// Limit is the most rows per owner, in the statement's OrderBy; 0 is no
 //	// limit, and is always 0 on a Count.
 //	Limit int

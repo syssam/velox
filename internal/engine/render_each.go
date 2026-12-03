@@ -139,7 +139,11 @@ func (w *writer) eachFrom(st *Statement) {
 	w.str(" FROM ")
 	w.table()
 	keysWritten := false
-	if c.Join != nil {
+	switch {
+	case c.Recursive:
+		w.eachWalk(c)
+		keysWritten = true
+	case c.Join != nil:
 		w.str(" JOIN ")
 		in := w.in
 		w.in = c.Join
@@ -190,6 +194,43 @@ func (w *writer) eachFrom(st *Statement) {
 		sep = " AND "
 	}
 	w.qualify = false
+}
+
+// eachWalk writes the join of a recursive Via's per-owner read: the walk
+// from the owners' keys (walk), each reached row with the key it was
+// reached from, joined to the statement's table by its primary key:
+//
+//	JOIN (WITH RECURSIVE vx_t1(vx_root, vx_node, vx_next) AS (…)
+//	SELECT vx_root, vx_node FROM vx_t1) AS vx_j ON vx_j.vx_node = t.id
+//
+// A row is reached once from each owner key, so the pairs are distinct.
+func (w *writer) eachWalk(c *EachClause) {
+	depth := w.depth
+	l := Link{Join: w.in, JoinOwner: c.JoinOwner, JoinTarget: c.JoinTarget, Next: c.Next, JoinOn: make([]Node, len(c.JoinOn))}
+	for i, p := range c.JoinOn {
+		l.JoinOn[i] = p.n
+	}
+	w.str(" JOIN (")
+	name := w.walk(l, true, true, func(first string) {
+		w.eachKeys(c, func() { w.walkCol(first, c.JoinOwner) })
+	})
+	w.str("SELECT ")
+	w.ident(walkRoot)
+	w.str(", ")
+	w.ident(walkNode)
+	w.str(" FROM ")
+	w.ident(name)
+	w.str(") AS ")
+	w.ident(eachJoin)
+	w.str(" ON ")
+	w.ident(eachJoin)
+	w.str(".")
+	w.ident(walkNode)
+	w.str(" = ")
+	w.table()
+	w.str(".")
+	w.col(int32(c.Target))
+	w.depth = depth
 }
 
 // eachKeys writes the condition that a row is an owner's: the column key
@@ -258,6 +299,12 @@ func pairUnique(j *EntityInfo, a, b int) bool {
 // eachKey writes the column that holds a row's owner's key: the join
 // entity's, through its alias, or the statement's entity's own.
 func (w *writer) eachKey(c *EachClause) {
+	if c.Recursive {
+		w.ident(eachJoin)
+		w.str(".")
+		w.ident(walkRoot)
+		return
+	}
 	if c.Join != nil {
 		w.ident(eachJoin)
 		w.str(".")

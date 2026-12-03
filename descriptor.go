@@ -257,7 +257,21 @@ func EdgeThrough[J, T any, PJ Entity[J], PT Entity[T]](name string, ownerCol, jo
 // relation whose conditions are not on the Schema is refused when it
 // resolves.
 func Via(e EdgeDescriptor, filtered bool) EdgeDescriptor {
-	engine.SetEdgeVia(&e, filtered)
+	engine.SetEdgeVia(&e, filtered, false)
+	return e
+}
+
+// RecursiveVia is e, an EdgeTo of an entity to itself, made the relation
+// of a recursive edge.Via: read-only, and following the edge at any
+// depth, as edge.Via(...).Recursive() declares. For generated code. Its
+// field is a Many[T], even when the edge is to one. Every read walks the
+// edge in one statement, WITH RECURSIVE, and applies T's Read policy,
+// interceptors and WithFilter filters to each step: a row the reader
+// cannot see hides every row reached through it. filtered is as Via's:
+// the Where conditions apply to the rows the walk reaches, not to the
+// walk. Every edge setter of the relation fails the statement.
+func RecursiveVia(e EdgeDescriptor, filtered bool) EdgeDescriptor {
+	engine.SetEdgeVia(&e, filtered, true)
 	return e
 }
 

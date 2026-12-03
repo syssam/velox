@@ -417,6 +417,10 @@ func (w *writer) relTerm(t Term) {
 		return
 	}
 	owner, outer, depth := w.in, w.alias, w.depth
+	if l.Recursive {
+		w.walkTerm(t, l)
+		return
+	}
 	w.depth++
 	alias := "vx" + strconv.Itoa(w.depth)
 	w.in = l.Target
@@ -468,6 +472,43 @@ func (w *writer) relTerm(t Term) {
 		w.str(")")
 		w.in = l.Target
 	}
+	w.alias = alias
+	for _, k := range t.r.n.Kids {
+		w.str(" AND ")
+		w.filterPred(k)
+	}
+	w.str(")")
+	w.in, w.alias, w.depth = owner, outer, depth
+}
+
+// walkTerm is relTerm of a recursive Via, l: the walk from the outer row's
+// key, or the bound key, then the aggregate of the rows it reached:
+//
+//	(WITH RECURSIVE vx_t1(…) AS (…) SELECT COUNT(*) FROM t AS vx3
+//	WHERE vx3.id IN (SELECT vx_node FROM vx_t1) AND …)
+func (w *writer) walkTerm(t Term, l Link) {
+	owner, outer, depth := w.in, w.alias, w.depth
+	w.str("(")
+	name := w.walk(l, false, true, func(first string) {
+		w.walkCol(first, l.JoinOwner)
+		w.str(" = ")
+		if t.r.bound {
+			w.argOf(int32(l.JoinOwner), t.r.key)
+			return
+		}
+		w.relOwner(t, owner, outer, l.OwnerCol, false)
+	})
+	w.depth++
+	alias := "vx" + strconv.Itoa(w.depth)
+	w.in = l.Target
+	w.str("SELECT ")
+	w.term(*t.of)
+	w.str(" FROM ")
+	w.table()
+	w.str(" AS ")
+	w.ident(alias)
+	w.str(" WHERE ")
+	w.walkNodes(alias, l.TargetCol, name)
 	w.alias = alias
 	for _, k := range t.r.n.Kids {
 		w.str(" AND ")

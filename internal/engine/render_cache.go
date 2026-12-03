@@ -343,6 +343,8 @@ func eachKey(k []byte, d Dialect, c *EachClause) []byte {
 		for _, p := range c.JoinOn {
 			k = nodeKey(k, d, p.n)
 		}
+		k = append(k, bit(c.Recursive))
+		k = binary.AppendUvarint(k, uint64(c.Next))
 	} else {
 		k = append(k, 0)
 	}
@@ -430,6 +432,12 @@ func nodeKey(k []byte, d Dialect, n Node) []byte {
 			k = binary.AppendUvarint(k, uint64(l.OwnerCol))
 			k = binary.AppendUvarint(k, uint64(l.TargetCol))
 			k = append(k, bit(l.TextKey), bit(l.TextTarget)) // the columns' types fix it; keyed so the text never depends on that
+			k = append(k, bit(l.Recursive))                  // OfNode's walk: its join entity is its target
+			if l.Recursive {
+				k = binary.AppendUvarint(k, uint64(l.JoinOwner))
+				k = binary.AppendUvarint(k, uint64(l.JoinTarget))
+				k = binary.AppendUvarint(k, uint64(l.Next))
+			}
 		}
 	case OpThrough:
 		j := n.V.(*EntityInfo)

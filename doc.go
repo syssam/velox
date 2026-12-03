@@ -308,7 +308,7 @@
 //
 // velox-gen and its plugins write code that uses part of this package, and
 // nothing else should: Descriptor, ColumnDescriptor, EdgeDescriptor, EdgeTo, EdgeBidi,
-// EdgeThrough, Via, LinkEntity, EntityLink, EntityTable, Meta, MetaOnce, Show, Lazy, Validate,
+// EdgeThrough, Via, RecursiveVia, LinkEntity, EntityLink, EntityTable, Meta, MetaOnce, Show, Lazy, Validate,
 // ValidateSet, Source, QueryEdge and GeneratedCodeIsVersion34. Each
 // says "For generated code." in its documentation. They are not part of
 // velox's API: they change only when GeneratedCodeIsVersion34 is replaced by

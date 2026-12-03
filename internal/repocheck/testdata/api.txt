@@ -33,6 +33,8 @@ EachClause.JoinOwner int
 EachClause.JoinTarget int
 EachClause.Keys []any
 EachClause.Limit int
+EachClause.Next int
+EachClause.Recursive bool
 EachClause.Target int
 EachClause.Via bool
 EdgeChange.Keys []any
@@ -837,6 +839,7 @@ func Pool(db *DB) *sql.DB
 func QueryEdge[T any](src Source, owner any, edge int32) Query[T]
 func RecordIgnore[E any](cols ...Column[E]) RecordOption
 func RecordKeep[E any](cols ...Column[E]) RecordOption
+func RecursiveVia(e EdgeDescriptor, filtered bool) EdgeDescriptor
 func Reject(ops ...Op) Hook
 func Rollup[E any](ts ...Selectable[E]) GroupingSet[E]
 func RowScopeFromContext(ctx context.Context) RowScope

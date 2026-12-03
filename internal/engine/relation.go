@@ -47,7 +47,8 @@ type EdgeDescriptor struct {
 // viaEdge marks a relation as an edge.Via: read-only, and, through a join
 // entity, read under that entity's Read conditions.
 type viaEdge struct {
-	filtered bool // the schema's Via has Where conditions
+	filtered  bool // the schema's Via has Where conditions
+	recursive bool // the schema's Via is Recursive: its edge is followed at any depth
 }
 
 // relation is a relation field of an entity, resolved on first use.
@@ -112,6 +113,16 @@ type Link struct {
 	// filters' and policy's, that the scope adds inside an EXISTS on a Via
 	// through it; nil for any other relation.
 	JoinOn []Node
+	// Recursive says the relation is a recursive edge.Via: a walk of one
+	// edge of an entity to itself, at any depth. Join is then the target
+	// itself, each of whose rows is a step: a row is reached from a row r
+	// when its column JoinOwner equals r's column Next, and the first step
+	// from the owner's OwnerCol. JoinTarget and TargetCol are the target's
+	// primary key, which the walk yields. JoinOn, the target's Read
+	// conditions, apply to every step, so a row the reader cannot see
+	// hides the rows reached through it.
+	Recursive bool
+	Next      int
 }
 
 // RelTarget is a relation's target as the use site names it: the getter of
@@ -181,6 +192,46 @@ func (r *relation) build(owner *EntityInfo, use RelTarget) (Link, error) {
 	if err := sameKey(owner, l.OwnerCol, t, l.TargetCol); err != nil {
 		return fail("%v", err)
 	}
+	if r.via != nil && r.via.recursive {
+		var err error
+		if l, err = r.buildRecursive(owner, l); err != nil {
+			return fail("%v", err)
+		}
+	}
+	return l, nil
+}
+
+// The columns of a recursive Via's walk, a WITH RECURSIVE table: the
+// owner's key a row was reached from, the row's primary key, and the
+// value the next step matches. A step's conditions name the target's
+// columns unqualified, so the target may have no column of these names.
+const (
+	walkRoot = "vx_root"
+	walkNode = "vx_node"
+	walkNext = "vx_next"
+)
+
+// buildRecursive makes l, the link of a recursive edge.Via, the walk of
+// its edge (Link.Recursive). The edge goes from owner to owner, the
+// relation is a Many field, and the owner's primary key is one column,
+// which identifies the rows the walk reaches.
+func (r *relation) buildRecursive(owner *EntityInfo, l Link) (Link, error) {
+	switch {
+	case l.Target != owner:
+		return l, fmt.Errorf("a recursive Via follows an edge of %s to itself, not to %s; run go tool velox-gen", owner.Name, l.Target.Name)
+	case !r.Many:
+		return l, fmt.Errorf("a recursive Via needs a Many field; run go tool velox-gen")
+	case len(owner.PrimaryKey) != 1:
+		return l, fmt.Errorf("a recursive Via needs a primary key of one column, and %s's has %d", owner.Name, len(owner.PrimaryKey))
+	}
+	for _, c := range owner.Columns {
+		if c.Name == walkRoot || c.Name == walkNode || c.Name == walkNext {
+			return l, fmt.Errorf("the column %q has the name of a column velox gives a recursive Via's walk", c.Name)
+		}
+	}
+	pk := owner.PrimaryKey[0]
+	l.Join, l.JoinOwner, l.JoinTarget = l.Target, l.TargetCol, pk
+	l.Next, l.TargetCol, l.Recursive = l.OwnerCol, pk, true
 	return l, nil
 }
 
@@ -427,6 +478,13 @@ func OfNode(ref RelRef, where []Predicate, err error, ps []unsafe.Pointer) Node 
 	}
 	n := Node{Op: OpIn, Col: int32(l.TargetCol), V: keys, W: l.Target}
 	switch {
+	case l.Recursive:
+		// The rows the walk from the owners' keys reaches, as the target's
+		// key IN the walk. The scope adds the target's Read conditions to
+		// the first step, the kids, and to every later one, JoinOn.
+		w := Link{Target: l.Target, Join: l.Join, Via: true, Recursive: true, OwnerCol: l.TargetCol, TargetCol: l.TargetCol,
+			JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Next: l.Next}
+		n = Node{Op: OpExists, Col: -1, V: w, Kids: []Node{{Op: OpIn, Col: int32(l.JoinOwner), V: keys, W: l.Join}}}
 	case l.Join != nil && l.Via:
 		// An EXISTS on the middle entity of a Via, correlated with the
 		// target's column: the scope adds the middle entity's Read

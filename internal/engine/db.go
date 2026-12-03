@@ -374,7 +374,7 @@ func checkThrough(st *Statement, nd Node) error {
 // key velox set is comparable, so comparing it with any value cannot panic.
 func sameEach(a, b *EachClause) bool {
 	if a.Column != b.Column || a.Join != b.Join || a.JoinOwner != b.JoinOwner || a.JoinTarget != b.JoinTarget ||
-		a.Target != b.Target || a.Limit != b.Limit || len(a.Keys) != len(b.Keys) {
+		a.Target != b.Target || a.Limit != b.Limit || a.Recursive != b.Recursive || a.Next != b.Next || len(a.Keys) != len(b.Keys) {
 		return false
 	}
 	for i, k := range b.Keys {

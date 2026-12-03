@@ -76,6 +76,12 @@ type EachClause struct {
 	// under its Read conditions: the scope sets JoinOn to them.
 	Via    bool
 	JoinOn []Predicate
+	// Recursive says the relation is a recursive Via (Link.Recursive):
+	// Join is the statement's entity, walked from the owners' keys in its
+	// column JoinOwner, each step matching a reached row's column Next,
+	// under JoinOn; JoinTarget and Target are its primary key.
+	Recursive bool
+	Next      int
 	// Limit is the most rows per owner, in the statement's OrderBy; 0 is no
 	// limit, and is always 0 on a Count.
 	Limit int

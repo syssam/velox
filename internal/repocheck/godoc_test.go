@@ -84,7 +84,7 @@ func TestGodocCitesNoSpec(t *testing.T) {
 // word. A name that lives in veloxtype says it in both packages' documentation.
 func TestGeneratedOnlyAPIIsMarked(t *testing.T) {
 	t.Parallel()
-	names := []string{"Descriptor", "ColumnDescriptor", "EdgeDescriptor", "EdgeTo", "EdgeBidi", "EdgeThrough", "Via", "Meta", "MetaOnce", "Show",
+	names := []string{"Descriptor", "ColumnDescriptor", "EdgeDescriptor", "EdgeTo", "EdgeBidi", "EdgeThrough", "Via", "RecursiveVia", "Meta", "MetaOnce", "Show",
 		"LinkEntity", "EntityLink", "EntityTable", "Lazy", "Validate", "ValidateSet",
 		"GeneratedCodeIsVersion34"}
 	listed := map[string]bool{}

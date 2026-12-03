@@ -523,7 +523,7 @@ func loadOne(ctx context.Context, db *DB, pin Target, owner *EntityInfo, ptrs []
 	var targets []unsafe.Pointer
 	switch {
 	case len(keys) == 0:
-	case l.Join != nil && sp.Each > 0:
+	case l.Join != nil && (sp.Each > 0 || l.Recursive):
 		var owners []any
 		if all, targets, owners, err = fetchEach(ctx, db, pin, l, sp, keys, maxRows); err != nil {
 			return &loadError{Owner: owner.Name, Rel: r.Name, Err: err}
@@ -715,12 +715,13 @@ func fetch(ctx context.Context, db *DB, pin Target, t *EntityInfo, cols []int, s
 // the owner keys, each owner's first sp.each in sp's order, in one statement
 // per chunk of keys that joins the join entity and reads each row's owner key
 // from it. It returns each target's owner key too, in the targets' order; a
-// target of two owners is read, and held, once for each.
+// target of two owners is read, and held, once for each. A recursive Via
+// is read so with or without LimitEach: its join is its walk.
 func fetchEach(ctx context.Context, db *DB, pin Target, l Link, sp LoadSpec, keys []any, maxRows int) ([]any, []unsafe.Pointer, []any, error) {
 	t := l.Target
 	order, per := fetchPlan(db, t, sp)
 	order = tieBreak(t, order)
-	ec := &EachClause{Join: l.Join, JoinOwner: l.JoinOwner, JoinTarget: l.JoinTarget, Target: l.TargetCol, Limit: sp.Each, Via: l.Via}
+	ec := new(makeEachClause(l, sp.Each))
 	var parts, owners []any
 	err := byChunks(len(keys), per, func(lo, hi int) error {
 		part, own, err := fetchPart(ctx, db, pin, t, nil, sp, order, keys[lo:hi], maxRows, ec)
@@ -778,15 +779,18 @@ func byChunks(n, per int, read func(lo, hi int) error) error {
 // of cols, the columns the caller reads.
 //
 // With ec, the statement's Each is ec with keys as its Keys, and reads each
-// owner's rows apart; its cap is the load's own MaxRows, else the bound of
-// ec's Limit. When ec has a Join, cols is nil and fetchPart returns each
+// owner's rows apart; with a Limit, its cap is the load's own MaxRows, else
+// the bound of the Limit, and without one maxRows, as a plain With's. When ec has a Join, cols is nil and fetchPart returns each
 // row's owner key too, read from the join entity.
 func fetchPart(ctx context.Context, db *DB, pin Target, t *EntityInfo, cols []int, sp LoadSpec, order []OrderTerm, keys []any, maxRows int, ec *EachClause) (any, []any, error) {
 	st := Statement{Op: OpSelect, Entity: t, Unbounded: true, MaxRows: maxRows, InTx: db.InTx, OrderBy: order, loaded: true}
 	if ec != nil {
 		each := *ec
 		each.Keys = keys
-		st.Each, st.MaxRows, st.Where = &each, sp.MaxRows, slices.Clip(sp.Where)
+		st.Each, st.Where = &each, slices.Clip(sp.Where)
+		if each.Limit > 0 {
+			st.MaxRows = sp.MaxRows // else the bound of Limit
+		}
 	} else {
 		st.Where = append([]Predicate{NewPredicate(Node{Op: OpIn, Col: int32(cols[0]), V: keys})}, sp.Where...)
 	}
