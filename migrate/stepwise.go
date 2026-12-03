@@ -346,7 +346,7 @@ func (s *session) lostConn(ctx context.Context) bool {
 // row keeps the count the session last wrote, and the error, written
 // through the pool, says their outcome is unknown.
 func (s *session) lost(ctx context.Context, f File, first, end int, o options) error {
-	return s.failed(ctx, f, first, errors.New(lostMessage(first, end)), o)
+	return s.failed(ctx, f, first, &unknownError{msg: lostMessage(first, end)}, o)
 }
 
 // lostMessage is lost's error for statements first to end (from 0, end
@@ -356,7 +356,7 @@ func lostMessage(first, end int) string {
 	if end <= first+1 {
 		which, they = fmt.Sprintf("statement %d", first+1), "it"
 	}
-	return fmt.Sprintf("the connection was lost during %s; check whether %s ran before resuming", which, they)
+	return fmt.Sprintf("%s%s; check whether %s ran before resuming", lostPrefix, which, they)
 }
 
 // persist runs a write of a dirty row's error, though ctx is gone, and
@@ -524,16 +524,24 @@ func (s *session) failed(ctx context.Context, f File, i int, err error, o option
 	s.recordError(ctx, f, err, o)
 	n := len(f.Statements)
 	e := &DirtyError{Version: f.Version, Path: f.Path, Statement: max(min(i+1, n), 1), Statements: n, Err: err}
+	// The count is read once: recordError writes only the row's error.
+	k := -1
+	completed := func() int {
+		if k < 0 {
+			k = s.completed(ctx, f.Version, i)
+		}
+		return k
+	}
 	if open && perr == nil {
-		k := s.completed(ctx, f.Version, i)
+		k := completed()
 		e.applied = &k
 	}
 	_, e.retry = errors.AsType[*retryError](err)
 	if s.d == velox.MySQL && !e.retry {
-		e.guide = mysqlGuide(f, s.completed(ctx, f.Version, i))
+		e.guide = mysqlGuide(f, completed())
 	}
-	if _, ok := errors.AsType[*unknownError](err); ok || strings.HasPrefix(err.Error(), lostPrefix) {
-		markUnsure(e, s.d, f, s.completed(ctx, f.Version, i))
+	if _, ok := errors.AsType[*unknownError](err); ok {
+		markUnsure(e, s.d, f, completed())
 	}
 	return e
 }
@@ -599,10 +607,15 @@ func outcomeUnknown(msg string) bool {
 // session's connection was lost, or the run's context ended, with it on the server.
 type unknownError struct {
 	msg string // lostMessage's or cancelMessage's
-	err error
+	err error  // the driver's, or nil for a lost connection
 }
 
-func (e *unknownError) Error() string { return e.msg + ": " + e.err.Error() }
+func (e *unknownError) Error() string {
+	if e.err == nil {
+		return e.msg
+	}
+	return e.msg + ": " + e.err.Error()
+}
 func (e *unknownError) Unwrap() error { return e.err }
 
 // cancelMessage is the error of a run cancelled during statement i (from 0).
