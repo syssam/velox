@@ -28,7 +28,9 @@ func RolledBack(t testing.TB, ctx context.Context, db *velox.DB, fn func(ctx con
 		fn(ctx, tx)
 		return errRolledBack
 	})
-	if !errors.Is(err, errRolledBack) {
+	// Tx returns fn's error itself after a clean rollback; a failed
+	// rollback or a deadline joins another error to it.
+	if err != errRolledBack { //nolint:errorlint // only fn's error, alone, is a clean rollback
 		t.Fatalf("veloxtest: RolledBack: %v", err)
 	}
 }
