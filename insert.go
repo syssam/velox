@@ -322,9 +322,8 @@ func (q InsertQuery[E]) DoNothing[_ Lazy[E]]() InsertQuery[E] {
 //
 // Add, Remove and Clear fail an upsert, whose row may be one it did not
 // insert, and an InsertAll with a key left at zero for the database to
-// assign. That refusal is checked on the rows as passed, before anything is
-// sent, and dates from before InsertAll read generated keys back (ADR 0093);
-// give every entity its key. An
+// assign: velox checks the edges before anything is sent, when those keys
+// are not known. Give every entity its key. An
 // edge is written only when the insert affected a row: a hook that does not
 // call next writes none.
 func (q InsertQuery[E]) Set[_ Lazy[E]](ss ...Setter[E]) InsertQuery[E] {

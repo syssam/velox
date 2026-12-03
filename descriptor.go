@@ -193,8 +193,8 @@ func EdgeTo[T any, PT Entity[T]](name string, ownerCol, targetCol int) EdgeDescr
 // Sub on the key; a row given itself as its partner, with a
 // *ValidationError on the key's field; and an InsertAll or an upsert that
 // sets the key. The last two are stricter than ent, which links through
-// them: InsertAll reads no generated key back, so velox cannot name the rows
-// to link, and an upsert's DO NOTHING or DO UPDATE leaves unknown whether the
+// them: velox checks the links before an InsertAll is sent, when the keys
+// the database will assign are not known, and an upsert's DO NOTHING or DO UPDATE leaves unknown whether the
 // row that holds the key is the caller's. Insert the rows, then Save each
 // key. A Rewrite hook may not change the row such an update names, the
 // key's value, nor make such an insert an upsert.

@@ -257,8 +257,8 @@ func bidiRow(in *EntityInfo, p unsafe.Pointer) ([]bidiKey, []any) {
 // of a row of in at p that sets a bidirectional key. Both are stricter than
 // ent, which links through them: an upsert's DO NOTHING or DO UPDATE leaves
 // unknown whether the row that holds the key is the caller's, so the partner
-// to link is ambiguous, and InsertAll reads no generated key back, so velox
-// cannot name the rows to link.
+// to link is ambiguous, and velox checks an InsertAll's links before it is
+// sent, when the keys the database will assign are not known.
 func refuseBidiInsert(in *EntityInfo, p unsafe.Pointer, many bool) error {
 	keys, _ := bidiRow(in, p)
 	switch {
