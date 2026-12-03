@@ -38,8 +38,9 @@ depend on one another. velox-gen reports each error with file and line.
   `SchemaType` dialect, an empty `Range` and a `Range` given twice
   (`[field.go:fail]`, `[field.go:writable]`, `[builders.go:withType]`,
   `[field.go:contradictions]`).
-- `Descriptor()` runs `finish` on every call and dedupes errors, so repeated
-  calls are safe (`[field.go:finish]`, `[field.go:failOnce]`).
+- `Descriptor()` runs `finish` on every call. `finish` rebuilds `Errs` from
+  the options' `OptionErrs` and what it finds, so repeated calls are safe
+  (`[field.go:finish]`, `[field.go:failFinish]`).
 - `Default` with `DefaultFunc` is an error, and so is `Immutable` with
   `UpdateDefault`. `Version` must be an integer, not named `id`, and not
   Nillable, Immutable or UpdateDefault (`[field.go:finish]`,

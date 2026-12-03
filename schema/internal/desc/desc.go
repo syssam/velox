@@ -231,6 +231,7 @@ type Field struct {
 	Annotations   []Annotation
 	PC            uintptr // the constructor's call, for PosOf
 	Errs          []error // every misuse of the builder, each a reason without the field's name
+	OptionErrs    []error // the misuses its options found; Descriptor puts them first in Errs
 }
 
 // Edge is the descriptor of one edge. The edge package's builders fill it.

@@ -97,21 +97,15 @@ func (c common[B]) Annotations(as ...schema.Annotation) B {
 // one another, so it may be called more than once.
 func (c common[B]) Descriptor() *desc.Field { finish(c.d); return c.d }
 
-// fail records a misuse of a builder. The loader names the field.
+// fail records a misuse an option of a builder finds. The loader names the
+// field.
 func fail(d *desc.Field, format string, args ...any) {
-	d.Errs = append(d.Errs, fmt.Errorf(format, args...))
+	d.OptionErrs = append(d.OptionErrs, fmt.Errorf(format, args...))
 }
 
-// failOnce records a misuse that finish finds, unless an earlier Descriptor
-// call recorded it already.
-func failOnce(d *desc.Field, format string, args ...any) {
-	err := fmt.Errorf(format, args...)
-	for _, e := range d.Errs {
-		if e.Error() == err.Error() {
-			return
-		}
-	}
-	d.Errs = append(d.Errs, err)
+// failFinish records a misuse that finish finds.
+func failFinish(d *desc.Field, format string, args ...any) {
+	d.Errs = append(d.Errs, fmt.Errorf(format, args...))
 }
 
 // typed holds the options of a field whose values are of the Go type V. A
@@ -201,12 +195,13 @@ func sameKind(t, base reflect.Type) bool {
 }
 
 // finish checks the options that depend on one another. It runs on every
-// Descriptor call and records each error only once.
+// Descriptor call: Errs is the options' misuses, then what this call finds.
 func finish(d *desc.Field) {
+	d.Errs = slices.Clone(d.OptionErrs)
 	contradictions(d)
 	defaultPasses(d)
 	if d.Default != nil && d.DefaultFunc != nil {
-		failOnce(d, "Default and DefaultFunc are both set")
+		failFinish(d, "Default and DefaultFunc are both set")
 	}
 	checkFunc(d, "DefaultFunc", d.DefaultFunc)
 	if d.Type == "time" {
@@ -227,7 +222,7 @@ func finish(d *desc.Field) {
 				return
 			}
 		}
-		failOnce(d, "Default %v is not one of the enum values", d.Default)
+		failFinish(d, "Default %v is not one of the enum values", d.Default)
 	}
 }
 
@@ -239,11 +234,11 @@ func checkTimeFunc(d *desc.Field, option string, fn any) {
 		return
 	}
 	if f, ok := fn.(func() time.Time); !ok || f == nil {
-		failOnce(d, "%s must be a func() time.Time", option)
+		failFinish(d, "%s must be a func() time.Time", option)
 		return
 	}
 	if rt, ok := d.RType.(reflect.Type); ok && !reflect.TypeFor[time.Time]().ConvertibleTo(rt) {
-		failOnce(d, "%s on a time field needs a GoType convertible from time.Time", option)
+		failFinish(d, "%s on a time field needs a GoType convertible from time.Time", option)
 	}
 }
 
@@ -256,7 +251,7 @@ func checkFunc(d *desc.Field, option string, fn any) {
 	rt, _ := d.RType.(reflect.Type)
 	t := reflect.TypeOf(fn)
 	if t.Kind() != reflect.Func || reflect.ValueOf(fn).IsNil() || t.NumIn() != 0 || t.NumOut() != 1 || (rt != nil && !t.Out(0).AssignableTo(rt)) {
-		failOnce(d, "%s must be a func() %v", option, rt)
+		failFinish(d, "%s must be a func() %v", option, rt)
 	}
 }
 
@@ -266,16 +261,16 @@ func checkFunc(d *desc.Field, option string, fn any) {
 // Min and Max, so a Min beside it is a lower bound given twice.
 func contradictions(d *desc.Field) {
 	if d.Immutable && d.UpdateDefault != nil {
-		failOnce(d, "an Immutable field cannot have an UpdateDefault")
+		failFinish(d, "an Immutable field cannot have an UpdateDefault")
 	}
 	if d.Version {
 		switch {
 		case !strings.HasPrefix(d.Type, "int") && !strings.HasPrefix(d.Type, "uint"):
-			failOnce(d, "a Version field must be an integer")
+			failFinish(d, "a Version field must be an integer")
 		case d.Name == "id":
-			failOnce(d, "the ID cannot be a Version field")
+			failFinish(d, "the ID cannot be a Version field")
 		case d.Nillable || d.Immutable || d.UpdateDefault != nil:
-			failOnce(d, "a Version field cannot be Nillable, Immutable or have an UpdateDefault")
+			failFinish(d, "a Version field cannot be Nillable, Immutable or have an UpdateDefault")
 		}
 	}
 	type bound struct {
@@ -298,27 +293,27 @@ func contradictions(d *desc.Field) {
 			set("Min", c.Args[0], true)
 			set("Max", c.Args[1], true)
 			if above(c.Args[0], c.Args[1]) {
-				failOnce(d, "Range %v..%v is empty", c.Args[0], c.Args[1])
+				failFinish(d, "Range %v..%v is empty", c.Args[0], c.Args[1])
 			}
 		}
 	}
 	if ranges > 1 {
-		failOnce(d, "Range is given twice")
+		failFinish(d, "Range is given twice")
 	}
 	for _, k := range []string{"Min", "Max", "MinLen", "MaxLen", "MinRuneLen", "MaxRuneLen"} {
 		// The bounds of a repeated Range alone are Range's error.
 		if n := bs[k].n; n > 1 && (ranges < 2 || n != ranges || (k != "Min" && k != "Max")) {
-			failOnce(d, "%s is given twice", k)
+			failFinish(d, "%s is given twice", k)
 		}
 	}
 	if bs["MaxLen"].n > 0 && bs["MaxRuneLen"].n > 0 {
-		failOnce(d, "MaxLen and MaxRuneLen both set the column's size; give one")
+		failFinish(d, "MaxLen and MaxRuneLen both set the column's size; give one")
 	}
 	for _, p := range [][2]string{{"Min", "Max"}, {"MinLen", "MaxLen"}, {"MinRuneLen", "MaxRuneLen"}} {
 		lo, hi := bs[p[0]], bs[p[1]]
 		// A bound given twice is reported already; one Range is "empty".
 		if lo.n == 1 && hi.n == 1 && (!lo.byRange || !hi.byRange) && above(lo.v, hi.v) {
-			failOnce(d, "%s %v is above %s %v", p[0], lo.v, p[1], hi.v)
+			failFinish(d, "%s %v is above %s %v", p[0], lo.v, p[1], hi.v)
 		}
 	}
 }
@@ -344,7 +339,7 @@ func defaultPasses(d *desc.Field) {
 			case reflect.String:
 				shown = fmt.Sprintf("%q", v.String())
 			}
-			failOnce(d, "Default %v fails its own check: %s", shown, why)
+			failFinish(d, "Default %v fails its own check: %s", shown, why)
 			return
 		}
 	}
