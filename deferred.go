@@ -9,11 +9,6 @@ import (
 	"github.com/syssam/velox/internal/engine"
 )
 
-// ErrNotReady is returned by a statement on a DB opened with a Deferred
-// whose Set has not been called: the filter and hooks that Set gives are not
-// there to judge it, so it is refused. Nothing was sent.
-var ErrNotReady = errors.New("velox: a statement ran before Deferred.Set gave the DB its filter and hooks")
-
 // Deferred is a row filter and write hooks that a DB installs when it opens
 // and that are given later. They cannot be given at Open when they need a
 // service that takes the DB: the DB must exist first. Until Set, the DB

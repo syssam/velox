@@ -32,7 +32,7 @@ func TxTimeout(d time.Duration) TxOption { return engine.TxTimeout(d) }
 func TxCancelOnEnd() TxOption { return engine.TxCancelOnEnd() }
 
 // TxOption configures one call of DB.Tx: TxIsolation, TxReadOnly,
-// TxRetryRolledBack and TxTimeout. The zero TxOption is not valid: TxRetries
+// TxRetryRolledBack, TxTimeout and TxCancelOnEnd. The zero TxOption is not valid: TxRetries
 // panics on it, and so does DB.Tx when it begins the transaction.
 type TxOption = engine.TxOption
 

@@ -1,6 +1,8 @@
 package velox
 
 import (
+	"errors"
+
 	"github.com/syssam/velox/internal/dberr"
 	"github.com/syssam/velox/internal/engine"
 	"github.com/syssam/velox/veloxtype"
@@ -142,6 +144,10 @@ var (
 	// statement it rendered, not this error, when it is a hook's write that
 	// was refused.
 	ErrDryRun = engine.ErrDryRun
+	// ErrNotReady is returned by a statement on a DB opened with a Deferred
+	// whose Set has not been called: the filter and hooks that Set gives are
+	// not there to judge it, so it is refused. Nothing was sent.
+	ErrNotReady = errors.New("Deferred.Set not called")
 )
 
 // IsNotFound reports whether err is, or wraps, ErrNotFound. It walks err's

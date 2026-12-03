@@ -11,8 +11,8 @@ import (
 	"github.com/syssam/velox/internal/engine"
 )
 
-// Query is a SELECT on entity E, built by chaining and run by All, One, Iter
-// or Count. A Query is a value: each chaining method returns a new Query and
+// Query is a SELECT on entity E, built by chaining and run by All, One, First,
+// Iter, Count, Exists and the other readers. A Query is a value: each chaining method returns a new Query and
 // leaves the one it was called on as it was, so a base query can be extended
 // in several ways, from several goroutines. Running a query does not change
 // it either, so it can run again.
@@ -134,8 +134,9 @@ func (q Query[E]) Writable[_ Lazy[E]]() Query[E] {
 // ForUpdate returns the query locking the rows it reads until the
 // transaction ends, as SELECT … FOR UPDATE: another transaction cannot
 // change or lock them. A locking read runs only inside Tx, on PostgreSQL
-// and MySQL; SQLite has none, as its transactions lock the database. It
-// loads no relations, and Count, Sum, Avg, Min and Max refuse it.
+// and MySQL; SQLite has none, as its transactions lock the database, and
+// refuses it unless the DB has WithSQLiteLockingReads, which runs it without
+// the lock. It loads no relations, and Count, Sum, Avg, Min and Max refuse it.
 //
 // MySQL's InnoDB locks every row a locking read scans, not only those it
 // returns, so on MySQL the filter wants an index: without one the read locks

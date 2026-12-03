@@ -168,7 +168,8 @@ func RecordKeep[E any](cols ...Column[E]) RecordOption {
 //
 // opts are RecordIgnore and RecordKeep options; a zero RecordOption is
 // skipped. The DB it returns shares db's pool and options, and Close on it
-// closes nothing. Record panics when s is nil.
+// closes nothing. Record panics, as an API misuse, when s is nil or when an option's entity
+// metadata fails to build.
 func (db *DB) Record(s Sink, opts ...RecordOption) *DB {
 	if s == nil {
 		panic("velox: Record: the Sink is nil")
