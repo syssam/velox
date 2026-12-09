@@ -41,7 +41,9 @@
 // (graphql.FieldFrom), which graphql-go gives a Resolve or ResolveArgs
 // function: generated code reads only the columns the field's selection
 // needs, and the first edge field resolved on any row of a page reads that
-// edge for every row of it, in one statement. A field's occurrence is its
+// edge for every row of it, in one statement. On a DB with
+// veloxgql.WithoutNarrowing, reads keep every column and edges still batch.
+// A field's occurrence is its
 // parent type, its name and its sub-selection (graphql.Selection), so two
 // aliases batch apart. graphql-go resolves an object's Resolve fields
 // concurrently; a resolver that waits on another's batch is parked in the

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/syssam/velox"
+	"github.com/syssam/velox/contrib/graphql/veloxgql"
 	"github.com/syssam/velox/contrib/graphql/veloxgql/internal/gqlcore"
 	"github.com/syssam/velox/untyped"
 )
@@ -19,8 +20,12 @@ func selected(ctx context.Context, typ string) (fields []string, ok bool) {
 // selects; nil cols leave q as it is.
 //
 // It never adds a column q leaves out (TableQuery.Selects). When q selects
-// none of cols, q is left as it is too.
+// none of cols, or q's DB has veloxgql.WithoutNarrowing, q is left as it is
+// too.
 func narrow(q untyped.TableQuery, cols []int) untyped.TableQuery {
+	if !veloxgql.Narrows(untyped.QueryDB(q)) {
+		return q
+	}
 	if keep := selects(q, cols); len(keep) > 0 {
 		return q.Columns(keep...)
 	}

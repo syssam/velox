@@ -53,8 +53,9 @@
 // gqlgen's selection source reads the field of a resolver's context
 // (graphql.GetFieldContext): generated code reads only the columns the
 // field's selection needs, and the first edge field resolved on any row of a
-// page reads that edge for every row of it. A field's occurrence is its
-// *ast.Field with the selections gqlgen merged under its response key, so
+// page reads that edge for every row of it. On a DB with
+// veloxgql.WithoutNarrowing, reads keep every column and edges still batch.
+// A field's occurrence is its *ast.Field with the selections gqlgen merged under its response key, so
 // two aliases batch apart.
 //
 // # Errors

@@ -1856,8 +1856,10 @@ func DecodeWhere(v any, dst any) error
 func DefaultLimits() Limits
 func EncodeCursor(c Cursor) (string, error)
 func LimitsOf(db *velox.DB) Limits
+func Narrows(db *velox.DB) bool
 func Present(err error) (code, msg string)
 func WithLimits(l Limits) velox.Option
+func WithoutNarrowing() velox.Option
 type Bytes []byte
 type Cursor struct { Type string Terms []CursorTerm Key any }
 type CursorTerm struct { Field string Direction OrderDirection Value any }

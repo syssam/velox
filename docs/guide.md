@@ -1002,6 +1002,25 @@ db.Query[veloxgen.Author]().Where(A.Posts.HasWith(P.Votes.GT(20)))   // ... with
 db.Query[veloxgen.Author]().Where(velox.Not(A.Posts.Has()))          // authors with none
 ```
 
+On PostgreSQL, a `HasWith` or an `InSelect` inside an `Or` is not an
+index condition. PostgreSQL then reads every row the other conditions
+leave, such as a whole tenant, and tests the subquery on each one. Under an
+`And` it joins and uses the index. When the subquery matches few rows, read
+its keys first, so the `Or` holds only column conditions, which a bitmap OR
+of their indexes serves:
+
+```go
+liked, err := db.Query[veloxgen.Author]().Where(A.Posts.HasWith(P.Votes.GT(20))).Limit(1000).IDs(ctx)
+// ...
+posts, err := db.Query[veloxgen.Post]().
+	Where(velox.Or(P.AuthorID.EQ(me), P.AuthorID.In(liked...))).
+	OrderBy(P.Votes.Desc(), P.ID.Asc()).Limit(20).All(ctx)
+```
+
+velox does not rewrite the `Or` itself. Every rewrite measured made some
+query thousands of times slower, depending on data velox cannot see
+(decision 0197).
+
 ### Counting a relation: Count, Sum, Avg, Min and Max
 
 A relation's `Count`, and `Sum`, `Avg`, `Min` and `Max` of a column of its

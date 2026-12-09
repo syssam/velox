@@ -54,6 +54,7 @@ var publicAPI = []string{
 	"JSON.UnmarshalGQL",
 	"Limits",
 	"LimitsOf",
+	"Narrows",
 	"OrderDirection",
 	"OrderDirection.IsValid",
 	"OrderDirection.MarshalGQL",
@@ -74,6 +75,7 @@ var publicAPI = []string{
 	"Uint64.MarshalGQL",
 	"Uint64.UnmarshalGQL",
 	"WithLimits",
+	"WithoutNarrowing",
 }
 
 // parseDoc is the documentation of the non-test files of the package in dir.
