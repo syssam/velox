@@ -95,7 +95,8 @@
 // A directive's object is the row as its page or edge read it, narrowed to
 // the columns the selection needs: a column whose field is not selected
 // holds its zero value, so a directive that reads a field of the object
-// needs it selected (see "Loading").
+// needs it selected, unless the DB has veloxgql.WithoutNarrowing (see
+// "Loading").
 //
 // The directive reaches the object type's field only: no where predicate,
 // order value or mutation input carries it (ADR 0156). Which caller may filter
@@ -634,6 +635,9 @@
 //     and __typename;
 //   - outside a gqlgen server, which gives the schema, it holds a fragment
 //     on an interface or a union.
+//   - the query's DB has veloxgql.WithoutNarrowing, for an application
+//     whose own code reads columns a client may not select; edges still
+//     batch (decision 0197).
 //
 // Narrowing never adds a column the application's query left out
 // (velox.Query.Selects), and a New<Type>Connection whose query drops the key

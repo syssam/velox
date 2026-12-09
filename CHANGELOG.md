@@ -17,6 +17,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- `veloxgql.WithoutNarrowing()` makes generated connections and edges read
+  every column, as an application needs whose own resolvers, directives or
+  hooks read columns a client may not select; edges still batch.
+  `veloxgql.Narrows(db)` reports it. An explicit `gqlgraph.Narrow` still
+  narrows (ADR 0197).
 - `gqlgraph.EdgeIDField(f, field, col, o)` no longer takes the edge and its
   target, which it never read. velox-graphql no longer writes `Edge` and
   `Target` in a `WhereEdgeID` entry of `WhereFields`.
