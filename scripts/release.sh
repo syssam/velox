@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Tags a release of the three published modules: the root, contrib/graphql and
-# contrib/veloxotel. In the tree the contrib modules reach the root through a
-# replace, which Go ignores in a dependency, so each tag's go.mod must require a
-# real version of the root. That takes three steps, with a push between them, as
-# Go must be able to download the root's tag before contrib can require it. This
-# script never pushes; it prints what to push.
+# Tags a release of the four published modules: the root, veloxvet,
+# contrib/graphql and contrib/veloxotel. In the tree the contrib modules reach
+# the root through a replace, which Go ignores in a dependency, so each tag's
+# go.mod must require a real version of the root. That takes three steps, with a
+# push between them, as Go must be able to download the root's tag before
+# contrib can require it. veloxvet requires nothing of the root, so it is tagged
+# with the root. This script never pushes; it prints what to push.
 #
-#   scripts/release.sh root v1.2.3     tags the root
+#   scripts/release.sh root v1.2.3     tags the root and veloxvet
 #   scripts/release.sh contrib v1.2.3  commits contrib's requires, tags contrib
 #   scripts/release.sh dev v1.2.3      puts the replaces back for development
 #
@@ -33,7 +34,8 @@ case $step in
 root)
   clean
   git tag -a "$version" -m "$version"
-  echo "Next: git push origin $version, then $0 contrib $version"
+  git tag -a "veloxvet/$version" -m "veloxvet/$version"
+  echo "Next: git push origin $version veloxvet/$version, then $0 contrib $version"
   ;;
 contrib)
   clean

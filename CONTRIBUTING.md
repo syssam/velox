@@ -468,13 +468,14 @@ Index.Constraint`. Stage files by name. Run the merge gate before you merge, and
 
 ## Releases
 
-The root, `contrib/graphql` and `contrib/veloxotel` are published together, at one
-version. In the tree the contrib modules reach the root through a `replace`, which Go
-ignores in a dependency, so each tag must require a real version of the root.
+The root, `veloxvet`, `contrib/graphql` and `contrib/veloxotel` are published
+together, at one version. In the tree the contrib modules reach the root through a
+`replace`, which Go ignores in a dependency, so each tag must require a real version
+of the root. `veloxvet` requires nothing of the root and is tagged with it.
 `scripts/release.sh` does that in three steps, and only prints what to push:
 
 ```sh
-scripts/release.sh root v1.2.3     # then push the tag
+scripts/release.sh root v1.2.3     # then push the two tags
 scripts/release.sh contrib v1.2.3  # then push the commit and the two tags
 scripts/release.sh dev v1.2.3      # then push the commit
 ```
