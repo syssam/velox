@@ -39,7 +39,8 @@ The check follows a local variable of the entity type, or of a pointer to
 it, and only when the function does nothing else with it than read or set
 its fields and insert it. A zero set to its field is reported when it is
 set before the insert on a path that reaches it: not in a branch that
-returns first. An insert whose query is held in a variable or
+returns first, and also after the insert in a loop that reaches it on the
+next pass. An insert whose query is held in a variable or
 passed to a function is not followed. A default is known from the
 Descriptor velox-gen writes: the check records the entity type's defaults
 while it runs on the generated package, and reads them in the packages that
@@ -247,10 +248,12 @@ type zeroChecker struct {
 
 // flows reports whether the statement assign, which sets a field, can run
 // before call on some path: the block of its store reaches the call's
-// block in the package's SSA form, or precedes the call in one block. When
-// either is not found, or they are in different functions, it reports
-// true, as the check did before it had paths.
-func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) bool {
+// block in the package's SSA form, or precedes the call in one block. A
+// store after the call in the source reaches it through a loop. found
+// reports whether both were found in one function; when not, flows
+// reports true, and the caller decides by position, as the check did
+// before it had paths.
+func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) (reach, found bool) {
 	if z.instrs == nil {
 		_, funcs := buildSSA(z.pass)
 		for _, fn := range funcs {
@@ -273,26 +276,28 @@ func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) bool {
 		}
 	}
 	if store == nil || run == nil || store.Parent() != run.Parent() {
-		return true
+		return true, false
 	}
 	from, to := store.Block(), run.Block()
-	if from == to {
-		return slices.Index(from.Instrs, store) < slices.Index(to.Instrs, run)
+	if from == to && slices.Index(from.Instrs, store) < slices.Index(to.Instrs, run) {
+		return true, true
 	}
+	// A store after the call in one block reaches it only through a loop
+	// back to the block, which the search finds.
 	seen := map[*ssa.BasicBlock]bool{}
 	work := slices.Clone(from.Succs)
 	for len(work) > 0 {
 		b := work[len(work)-1]
 		work = work[:len(work)-1]
 		if b == to {
-			return true
+			return true, true
 		}
 		if !seen[b] {
 			seen[b] = true
 			work = append(work, b.Succs...)
 		}
 	}
-	return false
+	return false, true
 }
 
 // zero is a constant zero given to a field with a default: the expression,
@@ -591,7 +596,8 @@ func (t *tracked) visit(n *ast.Ident) {
 	}
 	switch {
 	case rhs != nil && t.z.constZero(rhs):
-		if rhs.Pos() < t.call.Pos() && t.z.flows(t.z.parents[rhs], t.call) {
+		// The paths decide when they are known; else the position does.
+		if reach, found := t.z.flows(t.z.parents[rhs], t.call); reach && (found || rhs.Pos() < t.call.Pos()) {
 			t.sets = append(t.sets, zero{rhs, field, t.defs})
 		}
 	case rhs != nil || t.z.addressed(n):

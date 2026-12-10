@@ -175,6 +175,30 @@ func paths(ctx context.Context, db *velox.DB, bad bool) error {
 	return nil
 }
 
+// A zero set after the insert in the source reaches it through a loop;
+// one set after it with no way back does not.
+func loops(ctx context.Context, db *velox.DB) {
+	u := gen.User{Active: true}
+	for i := range 2 {
+		if i == 1 {
+			db.Insert(&u).Exec(ctx)
+		}
+		u.Active = false // want `Active is false`
+	}
+
+	v := gen.User{Active: true}
+	for i := range 2 {
+		v.Active = false // want `Active is false`
+		if i == 1 {
+			db.Insert(&v).Exec(ctx)
+		}
+	}
+
+	w := gen.User{Active: true}
+	db.Insert(&w).Exec(ctx)
+	w.Active = false
+}
+
 func run(velox.InsertQuery[gen.User]) {}
 
 func newUser() *gen.User { return &gen.User{} }
