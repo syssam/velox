@@ -180,7 +180,8 @@ func (s *rewriteSnapshot) checkEntity(st *Statement) error {
 }
 
 // checkRewritten checks what a Rewrite hook may have added: conditions by
-// name, columns, a bidi relation's write, and an upsert's condition.
+// name, columns, a bidi relation's write, and an upsert's condition and
+// update branch.
 func (db *DB) checkRewritten(st *Statement, s rewriteSnapshot) error {
 	if err := resolveStatementNames(st); err != nil {
 		return err
@@ -210,5 +211,5 @@ func (db *DB) checkRewritten(st *Statement, s rewriteSnapshot) error {
 			return fmt.Errorf("velox: %s: a Rewrite hook gave the upsert a condition, but the upsert keeps the existing row and has no update branch to apply it to", s.entity.Name)
 		}
 	}
-	return nil
+	return checkUpsertSet(st.Entity, cf)
 }

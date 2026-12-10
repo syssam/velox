@@ -129,6 +129,8 @@ func checkUpsertExpr(in *EntityInfo, a Assignment) error {
 		return fmt.Errorf("velox: %s: the expression assigned to %s holds an aggregate, which an upsert cannot compute", in.Name, in.Columns[a.Column].Field)
 	case hasWindow(t):
 		return fmt.Errorf("velox: %s: the expression assigned to %s holds a window function, which an upsert cannot compute", in.Name, in.Columns[a.Column].Field)
+	case hasRel(t):
+		return fmt.Errorf("velox: %s: the expression assigned to %s holds a relation's aggregate; read it with a query, then set the value", in.Name, in.Columns[a.Column].Field)
 	case in.Columns[a.Column].Codec:
 		return errCodecSetExpr(in, a.Column)
 	}

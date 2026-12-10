@@ -551,3 +551,41 @@ func TestHookCannotDropUpsertReturning(t *testing.T) {
 		t.Errorf("%d statements sent", e.Calls)
 	}
 }
+
+// TestUpsertRefusesRelationAggregate: an upsert's update branch refuses a
+// relation's aggregate in SetExpr, as an UPDATE does: its subquery would
+// skip the target's policy and filters. A Rewrite hook's change to the
+// upsert clause is checked as the builder's is.
+func TestUpsertRefusesRelationAggregate(t *testing.T) {
+	I := testmodel.Invoices
+	inv := testmodel.Invoice{OrgID: 1, Number: "N", Total: 3, Data: []byte("d")}
+	const want = "velox: testmodel.Invoice: the expression assigned to Total holds a relation's aggregate; read it with a query, then set the value"
+	db := openFake(velox.Postgres, &fakeconn.Exec{})
+	_, _, err := db.Insert(&inv).OnConflict(I.OrgID, I.Number).
+		UpdateSet(velox.SetExpr(I.Total, "?", I.Items.Count())).SQL(ctx)
+	if err == nil || err.Error() != want {
+		t.Errorf("UpdateSet: %v, want %s", err, want)
+	}
+
+	tk := testmodel.Ticket{ID: 1, Owner: "ann", Title: "t", InvoiceID: 3}
+	for _, c := range []struct {
+		name, want string
+		hook       func(cf *velox.ConflictClause)
+	}{
+		{"target", "velox: testmodel.Ticket: OnConflictWhere is a partial index's predicate, which holds no relation or subquery",
+			func(cf *velox.ConflictClause) {
+				cf.TargetWhere = append(cf.TargetWhere, velox.Predicate(Tk.Invoice.Has()))
+			}},
+	} {
+		db := openPolicied(velox.Postgres, &fakeconn.Exec{Affected: 1}, velox.WithRewrite(func(_ context.Context, st *velox.Statement) error {
+			if st.Conflict != nil {
+				c.hook(st.Conflict)
+			}
+			return nil
+		}))
+		err := db.Insert(&tk).OnConflict(Tk.OrgID, Tk.Title).Update(Tk.Owner).Exec(as("ann", 7))
+		if err == nil || err.Error() != c.want {
+			t.Errorf("%s: %v, want %s", c.name, err, c.want)
+		}
+	}
+}
