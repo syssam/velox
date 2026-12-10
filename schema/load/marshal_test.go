@@ -176,6 +176,19 @@ type badField struct{ schema.Schema }
 
 func (badField) Fields() []schema.Field { return []schema.Field{field.Int64("n").DefaultFunc(1)} }
 
+// money marshals as text that does not decode into it.
+type money struct{ Cents int64 }
+
+func (m money) MarshalJSON() ([]byte, error) {
+	return json.Marshal(fmt.Sprintf("%d.%02d", m.Cents/100, m.Cents%100))
+}
+
+type undecodable struct{ schema.Schema }
+
+func (undecodable) Fields() []schema.Field {
+	return []schema.Field{field.JSON("price", money{}).Default(money{Cents: 1250})}
+}
+
 func TestMarshalErrors(t *testing.T) {
 	for _, c := range []struct {
 		s    schema.Interface
@@ -184,6 +197,7 @@ func TestMarshalErrors(t *testing.T) {
 		{panics{}, "schema panics: Fields panicked: boom"},
 		{nilField{}, "schema nilField: Fields()[0] is nil"},
 		{badField{}, `schema badField: field "n": DefaultFunc`},
+		{undecodable{}, `schema undecodable: field "price": Default does not decode: json: cannot unmarshal string into Go value of type load_test.money`},
 	} {
 		if got := errorText(decode(t, c.s)); !strings.Contains(got, c.want) {
 			t.Errorf("got %q, want %q", got, c.want)

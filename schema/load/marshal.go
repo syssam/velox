@@ -402,6 +402,21 @@ func listAnnotations(list []desc.Annotation) (map[string]json.RawMessage, error)
 
 func isFunc(v any) bool { return v != nil && reflect.TypeOf(v).Kind() == reflect.Func }
 
+// decodes returns the error of decoding b, the JSON of the Default of a
+// json or bytes field d, into d's Go type: the generated code decodes it
+// so on each call, and drops the error. Another field's Default is not
+// decoded there.
+func decodes(d *desc.Field, b []byte) error {
+	if d.Type != "json" && d.Type != "bytes" {
+		return nil
+	}
+	t, ok := d.RType.(reflect.Type)
+	if !ok {
+		t = reflect.TypeOf(d.Default)
+	}
+	return json.Unmarshal(b, reflect.New(t).Interface())
+}
+
 // buildField loads one field, or records why it cannot and returns nil.
 // at is the line of the Fields method that returned f.
 func (l *loader) buildField(f schema.Field, prefix string, j int, pos loadjson.Position, at string) *loadjson.Field {
@@ -482,6 +497,9 @@ func (l *loader) buildField(f schema.Field, prefix string, j int, pos loadjson.P
 		b, err := json.Marshal(d.Default)
 		if err != nil {
 			l.fail(l.pos(d.PC), where, "Default does not marshal: %v", err)
+			ok = false
+		} else if err := decodes(d, b); err != nil {
+			l.fail(l.pos(d.PC), where, "Default does not decode: %v", err)
 			ok = false
 		}
 		out.Default = b
