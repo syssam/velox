@@ -43,6 +43,11 @@ func (*Tag) VeloxMeta() *velox.Meta[Tag] { return tagMeta.Load(tagDescriptor) }
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Tag) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Tag) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // tagDescriptor describes Tag to velox: its table, columns and behaviour.
 func tagDescriptor() velox.Descriptor[Tag] {
 	return velox.Descriptor[Tag]{
@@ -52,7 +57,6 @@ func tagDescriptor() velox.Descriptor[Tag] {
 			{Field: "OrgID", Name: "org_id", Immutable: true},
 		},
 		PrimaryKey: []int{tagColID},
-		Entities:   veloxEntityTable,
 		Schema:     schema.Tag{},
 		FieldPtr: func(x *Tag, i int) any {
 			switch i {

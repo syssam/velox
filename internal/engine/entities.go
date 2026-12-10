@@ -19,10 +19,11 @@ type EntityLink struct {
 	Get               func() (*EntityInfo, error)
 }
 
-// EntityTable is the entities of one generated package, which a condition by
-// name (velox.HasEdge, HasEdgeWith and FieldInSelect) finds its target in when
-// its statement runs. Every descriptor of the package names the one table, so
-// it is built once, on first use, whatever the number of entities.
+// EntityTable is entities of one generated package, in which a condition by
+// name (velox.HasEdge, HasEdgeWith and FieldInSelect) finds its target when
+// its statement runs. An entity's descriptor names a table of the entities
+// its behaviour names; the table of every entity is velox.Entities' and the
+// factory's (ADR 0199). A table is built once, on first use.
 type EntityTable struct {
 	once    sync.Once
 	byName  map[string]int
@@ -87,29 +88,43 @@ func (t *EntityTable) target(key string) (*EntityInfo, bool, error) {
 }
 
 // entityTable is the table in's descriptor names, or an error that names in
-// when it names none: a hand-written descriptor, or one of a package with no
-// behaviour, which velox-gen gives no table.
+// when it names none: a hand-written descriptor, or an entity whose
+// behaviour names no other entity, which velox-gen gives no table.
 func (in *EntityInfo) entityTable() (*EntityTable, error) {
 	if in.entities == nil {
-		return nil, fmt.Errorf("%s has no entity table: velox-gen writes one in a package whose schema declares a Policy, Hooks or Interceptors; elsewhere use the relation's typed condition (Rel.Has, Rel.HasWith)", in.Name)
+		return nil, fmt.Errorf("%s has no entity table: velox-gen gives an entity one that holds the entities its schema's Policy, Hooks or Interceptors name; elsewhere use the relation's typed condition (Rel.Has, Rel.HasWith)", in.Name)
 	}
 	return in.entities(), nil
 }
 
-// PackageEntities returns a copy of the metadata of every entity of the
-// table in's descriptor names, sorted by Name. err is in's own build error,
-// returned as it is. An entity whose metadata fails to build is an error;
-// every such error is joined, and no entities are returned with them.
-func PackageEntities(in *EntityInfo, err error) ([]*EntityInfo, error) {
+// FullTable returns the table of every entity of x's generated package,
+// which x's VeloxEntities method returns; nil when x has none: an entity of
+// a package without behaviour, or one written by hand. Only a program that
+// calls it links every entity of the package.
+func FullTable(x any) *EntityTable {
+	if f, ok := x.(interface{ VeloxEntities() *EntityTable }); ok {
+		return f.VeloxEntities()
+	}
+	return nil
+}
+
+// PackageEntities returns a copy of the metadata of every entity of t, the
+// table of every entity of in's package (FullTable), or of the table in's
+// descriptor names when t is nil, sorted by Name. err is in's own build
+// error, returned as it is. An entity whose metadata fails to build is an
+// error; every such error is joined, and no entities are returned with
+// them.
+func PackageEntities(t *EntityTable, in *EntityInfo, err error) ([]*EntityInfo, error) {
 	if err != nil {
 		return nil, err
 	}
 	if in == nil {
 		return nil, errors.New("velox: the entity has no metadata")
 	}
-	t, err := in.entityTable()
-	if err != nil {
-		return nil, fmt.Errorf("velox: %w", err)
+	if t == nil {
+		if t, err = in.entityTable(); err != nil {
+			return nil, fmt.Errorf("velox: %w", err)
+		}
 	}
 	out := make([]*EntityInfo, 0, len(t.links))
 	var errs []error

@@ -42,6 +42,11 @@ func (*PaperTopic) VeloxMeta() *velox.Meta[PaperTopic] {
 	return paperTopicMeta.Load(paperTopicDescriptor)
 }
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*PaperTopic) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // paperTopicDescriptor describes PaperTopic to velox: its table and columns.
 func paperTopicDescriptor() velox.Descriptor[PaperTopic] {
 	return velox.Descriptor[PaperTopic]{
@@ -51,7 +56,6 @@ func paperTopicDescriptor() velox.Descriptor[PaperTopic] {
 			{Field: "TopicID", Name: "topic_id"},
 		},
 		PrimaryKey: []int{paperTopicColPaperID, paperTopicColTopicID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *PaperTopic, i int) any {
 			switch i {
 			case paperTopicColPaperID:

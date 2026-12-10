@@ -124,10 +124,12 @@ type EdgeDescriptor = engine.EdgeDescriptor
 // metadata. For generated code. LinkEntity makes one.
 type EntityLink = engine.EntityLink
 
-// EntityTable is the entities of one generated package, in which a condition
-// by name, HasEdge, HasEdgeWith and FieldInSelect, finds its target when its
+// EntityTable is entities of one generated package, in which a condition by
+// name, HasEdge, HasEdgeWith and FieldInSelect, finds its target when its
 // statement runs: by the entity's name in the schema or, failing that, by its
-// table. For generated code. Its zero value is ready; Load builds it once,
+// table. An entity's descriptor names a table of the entities its behaviour
+// names, and each entity's VeloxEntities method returns the table of every
+// entity. For generated code. Its zero value is ready; Load builds it once,
 // from build, and returns it:
 //
 //	var veloxEntities velox.EntityTable

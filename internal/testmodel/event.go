@@ -53,6 +53,11 @@ func (*Event) VeloxMeta() *velox.Meta[Event] { return eventMeta.Load(eventDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Event) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Event) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // eventDescriptor describes Event to velox: its table and columns.
 func eventDescriptor() velox.Descriptor[Event] {
 	return velox.Descriptor[Event]{
@@ -63,7 +68,6 @@ func eventDescriptor() velox.Descriptor[Event] {
 			{Field: "MaybeAt", Name: "maybe_at", DefaultFunc: func() any { return kind.Moment(time.Now()) }},
 		},
 		PrimaryKey: []int{eventColID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *Event, i int) any {
 			switch i {
 			case eventColID:

@@ -87,6 +87,8 @@ var (
 type checkEnv struct {
 	dir string
 	g   *Graph
+	// tables is what the last run returned beside its warnings.
+	tables *EntityTables
 }
 
 func newCheckEnv(t *testing.T) *checkEnv {
@@ -118,7 +120,9 @@ func (c *checkEnv) run(t *testing.T, decls string) ([]string, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewCache().CheckBehaviour(t.Context(), c.dir, "./schema", c.g, bound, mixins, offline())
+	var warnings []string
+	c.tables, warnings, err = NewCache().CheckBehaviour(t.Context(), c.dir, "./schema", c.g, bound, mixins, offline())
+	return warnings, err
 }
 
 // lineOf is the line of behaviour.go, checkHeader and decls, that holds

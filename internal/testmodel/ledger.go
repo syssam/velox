@@ -48,6 +48,11 @@ func (*Ledger) VeloxMeta() *velox.Meta[Ledger] { return ledgerMeta.Load(ledgerDe
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Ledger) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Ledger) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // ledgerDescriptor describes Ledger to velox: its table and columns.
 func ledgerDescriptor() velox.Descriptor[Ledger] {
 	return velox.Descriptor[Ledger]{
@@ -58,7 +63,6 @@ func ledgerDescriptor() velox.Descriptor[Ledger] {
 			{Field: "Fee", Name: "fee", Decimal: [2]uint8{19, 4}},
 		},
 		PrimaryKey: []int{ledgerColID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *Ledger, i int) any {
 			switch i {
 			case ledgerColID:

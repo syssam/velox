@@ -91,6 +91,11 @@ func (*Project) VeloxMeta() *velox.Meta[Project] { return projectMeta.Load(proje
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Project) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Project) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // projectDescriptor describes Project to velox: its table, columns, edges and behaviour.
 func projectDescriptor() velox.Descriptor[Project] {
 	return velox.Descriptor[Project]{
@@ -108,8 +113,7 @@ func projectDescriptor() velox.Descriptor[Project] {
 			velox.Via(velox.EdgeThrough[Environment, Deployment]("good_deployments", projectColID, environmentColProjectID, environmentColID, deploymentColEnvironmentID), true),
 			velox.Via(velox.EdgeThrough[Environment, Environment]("child_environments", projectColID, environmentColProjectID, environmentColID, environmentColParentID), false),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Project{},
+		Schema: schema.Project{},
 		FieldPtr: func(x *Project, i int) any {
 			switch i {
 			case projectColID:

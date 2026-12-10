@@ -43,6 +43,11 @@ func (*Memo) VeloxMeta() *velox.Meta[Memo] { return memoMeta.Load(memoDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Memo) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Memo) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // memoDescriptor describes Memo to velox: its table, columns and behaviour.
 func memoDescriptor() velox.Descriptor[Memo] {
 	return velox.Descriptor[Memo]{
@@ -52,7 +57,6 @@ func memoDescriptor() velox.Descriptor[Memo] {
 			{Field: "OrgID", Name: "org_id", Immutable: true},
 		},
 		PrimaryKey: []int{memoColID},
-		Entities:   veloxEntityTable,
 		Schema:     schema.Memo{},
 		FieldPtr: func(x *Memo, i int) any {
 			switch i {

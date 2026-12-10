@@ -103,6 +103,11 @@ func (*Ticket) VeloxMeta() *velox.Meta[Ticket] { return ticketMeta.Load(ticketDe
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Ticket) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Ticket) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // ticketDescriptor describes Ticket to velox: its table, columns, edges and behaviour.
 func ticketDescriptor() velox.Descriptor[Ticket] {
 	return velox.Descriptor[Ticket]{
@@ -126,8 +131,7 @@ func ticketDescriptor() velox.Descriptor[Ticket] {
 			velox.EdgeTo[Ticket]("children", ticketColID, ticketColParentID),
 			velox.EdgeTo[Ticket]("parent", ticketColParentID, ticketColID),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Ticket{},
+		Schema: schema.Ticket{},
 		FieldPtr: func(x *Ticket, i int) any {
 			switch i {
 			case ticketColID:

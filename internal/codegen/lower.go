@@ -48,6 +48,9 @@ func Lower(g *Graph, cfg Config) (*Out, error) {
 			l.out.EntityTable = true
 		}
 	}
+	if l.out.EntityTable {
+		l.entityTables()
+	}
 	if len(l.errs) > 0 {
 		slices.SortStableFunc(l.errs, func(x, y *Error) int { return strings.Compare(x.Schema, y.Schema) })
 		errs := make([]error, len(l.errs))
@@ -64,6 +67,32 @@ func Lower(g *Graph, cfg Config) (*Out, error) {
 	}
 	return l.out, nil
 }
+
+// entityTables sets each entity's Entities and Table: the package's table
+// of every entity when Config.Tables is nil or Open, else the entity's own
+// table of the entities Config.Tables says it needs, or none (ADR 0199).
+func (l *lowerer) entityTables() {
+	t := l.cfg.Tables
+	for _, e := range l.out.Entities {
+		if t == nil || t.Open != "" {
+			e.Entities = entityTableFunc
+			continue
+		}
+		need := t.Need[e.Name]
+		if len(need) == 0 {
+			continue
+		}
+		for _, x := range l.out.Entities {
+			if slices.Contains(need, x.Name) {
+				e.OwnTable = append(e.OwnTable, x)
+			}
+		}
+		e.Entities = camel(e.Label) + "EntityTable"
+	}
+}
+
+// entityTableFunc is the function of the package's table of every entity.
+const entityTableFunc = "veloxEntityTable"
 
 // behaviourKinds are the kinds of an entity's behaviour.
 var behaviourKinds = []string{"Policy", "Hooks", "Interceptors"}

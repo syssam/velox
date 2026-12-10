@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox"
 )
 
-const _ = velox.GeneratedCodeIsVersion35
+const _ = velox.GeneratedCodeIsVersion36
 
 // The names of the entities, as a velox.Filter's FilterEntity.Name gives them.
 const (
@@ -25,17 +25,17 @@ const (
 var veloxEntities velox.EntityTable
 
 // veloxEntityTable is called by velox, not by applications.
-func veloxEntityTable() *velox.EntityTable {
-	return veloxEntities.Load(func() []velox.EntityLink {
-		return []velox.EntityLink{
-			velox.LinkEntity[Category]("Category", "categories"),
-			velox.LinkEntity[Group]("Group", "groups"),
-			velox.LinkEntity[Post]("Post", "posts"),
-			velox.LinkEntity[User]("User", "users"),
-			velox.LinkEntity[UserFriend]("UserFriend", "user_friends"),
-			velox.LinkEntity[UserGroup]("UserGroup", "user_groups"),
-		}
-	})
+func veloxEntityTable() *velox.EntityTable { return veloxEntities.Load(veloxEntityLinks) }
+
+func veloxEntityLinks() []velox.EntityLink {
+	return []velox.EntityLink{
+		velox.LinkEntity[Category]("Category", "categories"),
+		velox.LinkEntity[Group]("Group", "groups"),
+		velox.LinkEntity[Post]("Post", "posts"),
+		velox.LinkEntity[User]("User", "users"),
+		velox.LinkEntity[UserFriend]("UserFriend", "user_friends"),
+		velox.LinkEntity[UserGroup]("UserGroup", "user_groups"),
+	}
 }
 
 // veloxCheckVisibility returns an error unless x is a value of schema.Visibility.

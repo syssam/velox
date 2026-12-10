@@ -158,6 +158,11 @@ func (*User) VeloxMeta() *velox.Meta[User] { return userMeta.Load(userDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*User) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*User) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // userDescriptor describes User to velox: its table, columns, edges, checks and behaviour.
 func userDescriptor() velox.Descriptor[User] {
 	fds := veloxschema.FieldDescriptors(&schema.User{}, "created_by")
@@ -206,8 +211,7 @@ func userDescriptor() velox.Descriptor[User] {
 			velox.EdgeBidi[User]("spouse", userColUserSpouse, userColID),
 			velox.Via(velox.EdgeTo[Post]("published_posts", userColID, postColAuthorID), true),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.User{},
+		Schema: schema.User{},
 		FieldPtr: func(x *User, i int) any {
 			switch i {
 			case userColID:

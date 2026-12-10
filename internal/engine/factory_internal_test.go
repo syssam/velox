@@ -129,7 +129,7 @@ func TestFillReplacesProvisional(t *testing.T) {
 func TestFactoryParentCycle(t *testing.T) {
 	a := &EntityInfo{Name: "x.A", Columns: []ColumnInfo{{Field: "ID"}, {Field: "BID"}}}
 	b := &EntityInfo{Name: "x.B"}
-	ctx := context.WithValue(context.Background(), factoryKey{}, []*EntityInfo{b})
+	ctx := context.WithValue(context.Background(), factoryKey{}, factory{chain: []*EntityInfo{b}})
 	_, err := factoryParent(ctx, nil, a, Link{Name: "b", Target: b, OwnerCol: 1})
 	if err == nil || !strings.Contains(err.Error(), "give BID a value") {
 		t.Errorf("factoryParent() in a cycle = %v, want an error naming BID", err)

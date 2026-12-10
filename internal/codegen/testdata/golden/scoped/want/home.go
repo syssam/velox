@@ -43,6 +43,11 @@ func (*Home) VeloxMeta() *velox.Meta[Home] { return homeMeta.Load(homeDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Home) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Home) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // homeDescriptor describes Home to velox: its table, columns and behaviour.
 func homeDescriptor() velox.Descriptor[Home] {
 	return velox.Descriptor[Home]{
@@ -52,7 +57,6 @@ func homeDescriptor() velox.Descriptor[Home] {
 			{Field: "Region", Name: "region", Immutable: true},
 		},
 		PrimaryKey: []int{homeColID},
-		Entities:   veloxEntityTable,
 		Schema:     schema.Home{},
 		FieldPtr: func(x *Home, i int) any {
 			switch i {

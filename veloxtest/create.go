@@ -37,7 +37,7 @@ import (
 func Create[E any, PE velox.Entity[E]](t testing.TB, ctx context.Context, db *velox.DB, ss ...velox.Setter[E]) *E {
 	t.Helper()
 	x := new(E)
-	if err := db.Insert(PE(x)).Set(ss...).Exec(engine.FactoryContext(ctx)); err != nil {
+	if err := db.Insert(PE(x)).Set(ss...).Exec(engine.FactoryContext(ctx, engine.FullTable(PE(x)))); err != nil {
 		t.Fatalf("veloxtest: Create: %v", err)
 	}
 	return x

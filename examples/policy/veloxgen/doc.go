@@ -71,6 +71,11 @@ func (*Doc) VeloxMeta() *velox.Meta[Doc] { return docMeta.Load(docDescriptor) }
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Doc) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Doc) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // docDescriptor describes Doc to velox: its table, columns, edges and behaviour.
 func docDescriptor() velox.Descriptor[Doc] {
 	return velox.Descriptor[Doc]{
@@ -85,8 +90,7 @@ func docDescriptor() velox.Descriptor[Doc] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[Comment]("comments", docColID, commentColDocID),
 		},
-		Entities: veloxEntityTable,
-		Schema:   veloxschema.Doc{},
+		Schema: veloxschema.Doc{},
 		FieldPtr: func(x *Doc, i int) any {
 			switch i {
 			case docColID:

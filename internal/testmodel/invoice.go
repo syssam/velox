@@ -106,6 +106,11 @@ func (*Invoice) VeloxMeta() *velox.Meta[Invoice] { return invoiceMeta.Load(invoi
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Invoice) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Invoice) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // invoiceDescriptor describes Invoice to velox: its table, columns, edges and behaviour.
 func invoiceDescriptor() velox.Descriptor[Invoice] {
 	return velox.Descriptor[Invoice]{
@@ -141,8 +146,7 @@ func invoiceDescriptor() velox.Descriptor[Invoice] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[Item]("items", invoiceColID, itemColInvoiceID),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Invoice{},
+		Schema: schema.Invoice{},
 		FieldPtr: func(x *Invoice, i int) any {
 			switch i {
 			case invoiceColID:

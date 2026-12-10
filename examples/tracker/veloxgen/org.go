@@ -49,6 +49,11 @@ func (*Org) VeloxMeta() *velox.Meta[Org] { return orgMeta.Load(orgDescriptor) }
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Org) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Org) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // orgDescriptor describes Org to velox: its table, columns and checks.
 func orgDescriptor() velox.Descriptor[Org] {
 	return velox.Descriptor[Org]{
@@ -62,7 +67,6 @@ func orgDescriptor() velox.Descriptor[Org] {
 		Indexes: []velox.IndexInfo{
 			{Columns: []int{orgColSlug}, Unique: true}, // slug
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *Org, i int) any {
 			switch i {
 			case orgColID:

@@ -237,23 +237,56 @@ func enumChecks(w *writer, cs []*OutCheck) {
 }
 
 // entityTable writes the package's velox.EntityTable: every entity, by its
-// name in the schema and its table, built on first use. A condition by name,
-// velox.HasEdge, HasEdgeWith and FieldInSelect, finds its target in it when
-// its statement runs.
+// name in the schema and its table, built on first use. velox.Entities and
+// veloxtest.Create read it through an entity's VeloxEntities method, and a
+// descriptor names it when velox-gen cannot tell what a behaviour names.
 func entityTable(w *writer, o *Out) {
 	w.p("")
 	w.p("var veloxEntities velox.EntityTable")
 	w.p("")
-	w.p("// veloxEntityTable is called by velox, not by applications.")
-	w.p("func veloxEntityTable() *velox.EntityTable {")
-	w.p("\treturn veloxEntities.Load(func() []velox.EntityLink {")
-	w.p("\t\treturn []velox.EntityLink{")
-	for _, e := range o.Entities {
-		w.p("\t\t\tvelox.LinkEntity[%s](%s, %s),", e.Name, strconv.Quote(e.Name), strconv.Quote(e.Table))
+	w.p("// %s is called by velox, not by applications.", entityTableFunc)
+	tableFunc(w, entityTableFunc, "veloxEntities", o.Entities)
+}
+
+// tableFunc writes the function fn that loads the velox.EntityTable in the
+// variable v with the entities es, which a function of their own lists: fn
+// names it as a value, so that VeloxEntities, which the compiler inlines
+// and exports, does not carry the list into every entity's export data.
+func tableFunc(w *writer, fn, v string, es []*OutEntity) {
+	links := strings.TrimSuffix(fn, "Table") + "Links"
+	w.p("func %s() *velox.EntityTable { return %s.Load(%s) }", fn, v, links)
+	w.p("")
+	w.p("func %s() []velox.EntityLink {", links)
+	w.p("\treturn []velox.EntityLink{")
+	for _, e := range es {
+		w.p("\t\tvelox.LinkEntity[%s](%s, %s),", e.Name, strconv.Quote(e.Name), strconv.Quote(e.Table))
 	}
-	w.p("\t\t}")
-	w.p("\t})")
+	w.p("\t}")
 	w.p("}")
+}
+
+// entityOwnTable writes e's VeloxEntities method, when the package has a
+// table of every entity, and e's own velox.EntityTable, when e has one: the
+// entities its behaviour names, in which a condition by name on e finds
+// its target. Neither links an entity a program does not use otherwise.
+func entityOwnTable(w *writer, o *Out, e *OutEntity) {
+	if o.EntityTable {
+		w.p("// VeloxEntities returns the table of every entity of the package, for")
+		w.p("// velox.Entities and veloxtest.Create. It is called by velox, not by")
+		w.p("// applications.")
+		w.p("func (*%s) VeloxEntities() *velox.EntityTable { return %s() }", e.Name, entityTableFunc)
+		w.p("")
+	}
+	if len(e.OwnTable) == 0 {
+		return
+	}
+	id := camel(e.Label)
+	w.p("var %sEntities velox.EntityTable", id)
+	w.p("")
+	w.p("// %s holds the entities %s's behaviour names.", e.Entities, e.Name)
+	w.p("// It is called by velox, not by applications.")
+	tableFunc(w, e.Entities, id+"Entities", e.OwnTable)
+	w.p("")
 }
 
 func quoteAll(ss []string) string {
@@ -287,7 +320,8 @@ func renderEntity(o *Out, e *OutEntity) string {
 		w.p("func (*%s) VeloxKey(%s) {}", e.Name, e.Fields[e.PrimaryKey[0]].GoType)
 		w.p("")
 	}
-	entityDescriptor(&w, o, e)
+	entityOwnTable(&w, o, e)
+	entityDescriptor(&w, e)
 	w.p("")
 	entityString(&w, e)
 	entityEdgeQueries(&w, e)
@@ -557,7 +591,7 @@ func columnParts(f *OutField) []string {
 	return parts
 }
 
-func entityDescriptor(w *writer, o *Out, e *OutEntity) {
+func entityDescriptor(w *writer, e *OutEntity) {
 	w.p("// %sDescriptor describes %s to velox: %s.", camel(e.Label), e.Name, descriptorWhat(e))
 	w.p("func %sDescriptor() velox.Descriptor[%s] {", camel(e.Label), e.Name)
 	if e.CheckSetup != "" {
@@ -599,8 +633,8 @@ func entityDescriptor(w *writer, o *Out, e *OutEntity) {
 		}
 		w.p("},")
 	}
-	if o.EntityTable {
-		w.p("Entities: veloxEntityTable,")
+	if e.Entities != "" {
+		w.p("Entities: %s,", e.Entities)
 	}
 	// velox reads the behaviour of the schema's mixins, in Mixin order,
 	// then the schema's own.

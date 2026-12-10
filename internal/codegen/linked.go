@@ -60,10 +60,13 @@ import (
 // returned with any refusal, by file and line; the statement checks it
 // when it runs. So is a relation or an entity named by such a value, whose
 // conditions are not checked. A call in another package is not seen: velox
-// checks it when its statement runs, against the package's EntityTable.
-func (c *Cache) CheckBehaviour(ctx context.Context, dir, pattern string, g *Graph, bound map[string]Bound, mixins map[string][]MixinBound, env []string) ([]string, error) {
+// checks it when its statement runs, against the entity's EntityTable.
+//
+// It also returns the EntityTables: the entities each entity's EntityTable
+// holds for the conditions by name the behaviour gives (ADR 0199).
+func (c *Cache) CheckBehaviour(ctx context.Context, dir, pattern string, g *Graph, bound map[string]Bound, mixins map[string][]MixinBound, env []string) (*EntityTables, []string, error) {
 	if err := edgeSchemaBehaviour(g, bound, mixins); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var roots []edgeRoot
 	pkgs := []string{g.Package}
@@ -95,40 +98,140 @@ func (c *Cache) CheckBehaviour(ctx context.Context, dir, pattern string, g *Grap
 		}
 	}
 	if len(roots) == 0 && len(vias) == 0 {
-		return nil, nil
+		return &EntityTables{}, nil, nil
 	}
 	pattern = strings.TrimSpace(pattern)
 	sc, err := c.checkSources(ctx, dir, g.Package, pattern, pkgs, env)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	sc.skip = schemaTypes(g, mixins)
+	roots = append(roots, promotedRoots(sc, g, bound, mixins, roots)...)
 	slices.SortFunc(roots, func(a, b edgeRoot) int {
 		return strings.Compare(a.entity+"."+a.typ+"."+a.method, b.entity+"."+b.typ+"."+b.method)
 	})
 	ck := newBehaviourCheck(sc, g)
+	ck.open = unnamedMixin(g)
 	for _, r := range roots {
-		key, err := sc.methodKey(r)
-		if err != nil {
-			return nil, err
-		}
-		if key == "" {
-			continue
-		}
-		w := sc.walk(key)
-		ck.errs = append(ck.errs, w.errs...)
-		for _, u := range w.uses {
-			ck.check(r, u)
+		if err := ck.checkRoot(r); err != nil {
+			return nil, nil, err
 		}
 	}
 	for _, r := range vias {
 		if err := ck.checkVias(r); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
+	tables := ck.tables()
 	if len(ck.errs) > 0 {
-		return ck.warningList(), errors.Join(byLine(dedupe(ck.errs))...)
+		return tables, ck.warningList(), errors.Join(byLine(dedupe(ck.errs))...)
 	}
-	return ck.warningList(), nil
+	return tables, ck.warningList(), nil
+}
+
+// checkRoot checks the uses that the behaviour method r reaches, and opens
+// the tables when it reaches code velox-gen does not see.
+func (ck *behaviourCheck) checkRoot(r edgeRoot) error {
+	sc := ck.sc
+	key, err := sc.methodKey(r)
+	if err != nil || key == "" {
+		return err
+	}
+	if sc.decls[key] == nil && !veloxOwn(key) {
+		ck.openWith(fmt.Sprintf("%s.%s, a behaviour of %s, is declared in a package velox-gen does not read", r.typ, r.method, r.entity))
+	}
+	w := sc.walk(key)
+	ck.errs = append(ck.errs, w.errs...)
+	if len(w.hidden) > 0 {
+		ck.openWith(fmt.Sprintf("%s.%s, a behaviour of %s, reaches %s", r.typ, r.method, r.entity, w.hidden[0]))
+	}
+	for _, u := range w.uses {
+		ck.check(r, u)
+	}
+	return nil
+}
+
+// EntityTables are the entities each entity's EntityTable holds: those its
+// own and its mixins' behaviour, and the Where of a Via to it, name by a
+// constant in velox.HasEdge, HasEdgeWith, FieldInSelect and
+// FieldInSelectRaw. A condition inside HasEdgeWith or FieldInSelect is
+// resolved against its target, so the names it holds go in the target's
+// table.
+type EntityTables struct {
+	// Open is why velox-gen cannot tell what some behaviour names, "" when
+	// it can: a name it cannot read, a mixin it cannot name, or code it does
+	// not see in a package that imports velox. Every descriptor then names
+	// the package's table of every entity.
+	Open string
+	// Need are, by entity name, the names of the entities its table holds,
+	// sorted. An entity that needs none is not there.
+	Need map[string][]string
+}
+
+// veloxOwn reports whether key, an import path or an objKey, is of velox's
+// own module.
+func veloxOwn(key string) bool {
+	return key == veloxPkg || strings.HasPrefix(key, veloxPkg+".") || strings.HasPrefix(key, veloxPkg+"/")
+}
+
+// unnamedMixin is why velox-gen cannot see a mixin's behaviour, "" when it
+// can: an entity lists a mixin whose type has no name, which velox reads
+// and velox-gen cannot find.
+func unnamedMixin(g *Graph) string {
+	for _, e := range g.Entities {
+		for _, m := range e.Mixins {
+			if m.Name == "" || m.PkgPath == "" {
+				return e.Name + " lists a mixin of a type with no name"
+			}
+		}
+	}
+	return ""
+}
+
+// promotedRoots are the behaviour methods velox reads that no root of roots
+// names: a Policy, Hooks or Interceptors method that the schema type of an
+// entity with behaviour has through an embedded struct, which neither
+// SchemaMethods nor MixinBehaviour reads.
+func promotedRoots(sc *sources, g *Graph, bound map[string]Bound, mixins map[string][]MixinBound, roots []edgeRoot) []edgeRoot {
+	var out []edgeRoot
+	for _, e := range g.Entities {
+		b := bound[e.Name]
+		where := slices.ContainsFunc(e.Vias, func(v *Via) bool { return v.Where > 0 })
+		if !b.Policy && !b.Hooks && !b.Interceptors && len(mixins[e.Name]) == 0 && !where {
+			continue // no Schema value: velox reads no behaviour of it
+		}
+		for _, k := range behaviourKinds {
+			r := edgeRoot{entity: e.Name, pkg: g.Package, typ: e.Name, method: k}
+			if slices.ContainsFunc(roots, func(x edgeRoot) bool { return x.entity == r.entity && x.typ == r.typ && x.method == k }) {
+				continue
+			}
+			if key, err := sc.methodKey(r); err == nil && key != "" {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// schemaTypes are the objKeys of the schema types and the mixins of g,
+// whose methods a behaviour that names the type does not reach: velox
+// reads their behaviour methods as roots.
+func schemaTypes(g *Graph, mixins map[string][]MixinBound) map[string]bool {
+	skip := map[string]bool{}
+	for _, e := range g.Entities {
+		skip[g.Package+"."+e.Name] = true
+		for _, m := range e.Mixins {
+			if m.PkgPath != "" && m.Name != "" {
+				skip[m.PkgPath+"."+m.Name] = true
+			}
+		}
+	}
+	for _, ms := range mixins {
+		for _, m := range ms {
+			skip[m.PkgPath+"."+m.Name] = true
+		}
+	}
+	return skip
 }
 
 // edgeRoot is a behaviour method, method of the type typ of the package at
@@ -163,6 +266,12 @@ type sources struct {
 	info  *types.Info
 	decls map[string]ast.Node // a package-level function, method or variable by objKey
 	memo  map[string]walked
+	// std and usesVelox say, by import path, that a package is of the
+	// standard library, and that it imports velox, at any depth.
+	std, usesVelox map[string]bool
+	// skip are the objKeys of the schema and mixin types, whose methods a
+	// body that names the type does not reach (schemaTypes).
+	skip map[string]bool
 }
 
 // walked is what a body names: its calls that name relations and columns,
@@ -171,6 +280,9 @@ type sources struct {
 type walked struct {
 	uses []use
 	errs []error
+	// hidden names the code the body reaches that velox-gen does not see
+	// and that can make a condition by name (sources.object).
+	hidden []string
 }
 
 // use is one call that names a relation or a column.
@@ -254,12 +366,19 @@ func (c *Cache) checkSources(ctx context.Context, dir, schemaPath, pattern strin
 		fset: c.fset,
 		pkgs: map[string]*types.Package{},
 		info: &types.Info{
-			Types: map[ast.Expr]types.TypeAndValue{},
-			Defs:  map[*ast.Ident]types.Object{},
-			Uses:  map[*ast.Ident]types.Object{},
+			Types:      map[ast.Expr]types.TypeAndValue{},
+			Defs:       map[*ast.Ident]types.Object{},
+			Uses:       map[*ast.Ident]types.Object{},
+			Selections: map[*ast.SelectorExpr]*types.Selection{},
 		},
-		decls: map[string]ast.Node{},
-		memo:  map[string]walked{},
+		decls:     map[string]ast.Node{},
+		memo:      map[string]walked{},
+		std:       map[string]bool{},
+		usesVelox: map[string]bool{},
+	}
+	for path, p := range all {
+		sc.std[path] = p.Standard
+		sc.usesVelox[path] = slices.Contains(p.Deps, veloxPkg)
 	}
 	imp := importer.ForCompiler(sc.fset, "gc", func(path string) (io.ReadCloser, error) {
 		f, ok := exp[path]
@@ -286,7 +405,8 @@ func (c *Cache) checkSources(ctx context.Context, dir, schemaPath, pattern strin
 // listedSource is a package as go list -json reports it to checkSources.
 type listedSource struct {
 	ImportPath, Export, Dir string
-	GoFiles                 []string
+	GoFiles, Deps           []string
+	Standard                bool
 	Error                   *struct{ Err string }
 }
 
@@ -294,7 +414,7 @@ type listedSource struct {
 // and their dependencies. It returns each listed package, and the export
 // data file of each, by import path.
 func (c *Cache) listSources(ctx context.Context, dir, schemaPath, pattern string, paths []string, env []string) (map[string]*listedSource, map[string]string, error) {
-	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Export,Dir,GoFiles,Error"}
+	args := []string{"list", "-e", "-export", "-deps", "-json=ImportPath,Export,Dir,GoFiles,Deps,Standard,Error"}
 	targets := []string{pattern}
 	for _, p := range paths {
 		if p != schemaPath {
@@ -414,17 +534,144 @@ func (sc *sources) inspect(n ast.Node, prefix []string, w *walked) {
 		switch n := n.(type) {
 		case *ast.CallExpr:
 			return sc.call(n, prefix, w)
-		case *ast.Ident:
-			if k := objKey(sc.info.Uses[n]); k != "" && sc.decls[k] != nil {
-				sub := sc.walk(k)
-				for _, u := range sub.uses {
-					w.uses = append(w.uses, u.prefixed(prefix))
-				}
-				w.errs = append(w.errs, sub.errs...)
+		case *ast.SelectorExpr:
+			if s := sc.info.Selections[n]; s != nil && s.Kind() == types.FieldVal {
+				sc.field(s.Obj(), w)
 			}
+		case *ast.Ident:
+			obj := sc.info.Uses[n]
+			if f, ok := obj.(*types.Func); ok {
+				obj = f.Origin() // a generic function's body, not its instance's
+			}
+			if k := objKey(obj); k != "" && sc.decls[k] != nil {
+				sc.add(sc.walk(k), prefix, w)
+				return true
+			}
+			sc.object(obj, prefix, w)
 		}
 		return true
 	})
+}
+
+// add adds sub, what a body that w's body names reaches, to w after the
+// relations prefix.
+func (sc *sources) add(sub walked, prefix []string, w *walked) {
+	for _, u := range sub.uses {
+		w.uses = append(w.uses, u.prefixed(prefix))
+	}
+	w.errs = append(w.errs, sub.errs...)
+	w.hidden = append(w.hidden, sub.hidden...)
+}
+
+// object adds to w what naming obj reaches when velox-gen recorded no body
+// of it. A type of a package read from source reaches its methods, which an
+// interface may call. Hidden are an object of a package that hides
+// conditions (hides), and a method of an interface that is not velox's or
+// the standard library's, whose implementations velox-gen does not know.
+func (sc *sources) object(obj types.Object, prefix []string, w *walked) {
+	if obj == nil || obj.Pkg() == nil {
+		return
+	}
+	path := obj.Pkg().Path()
+	switch obj := obj.(type) {
+	case *types.Func:
+		if recv := obj.Signature().Recv(); recv != nil && types.IsInterface(recv.Type()) {
+			if !sc.known(path) {
+				w.hidden = append(w.hidden, "the interface method "+obj.FullName())
+			}
+			return
+		}
+	case *types.TypeName:
+		if sc.read(path) {
+			sc.methods(obj, prefix, w)
+			return
+		}
+	case *types.Var:
+		if obj.IsField() {
+			return // a selector's field is field's; a literal's key sets one
+		}
+	default:
+		return
+	}
+	if sc.hides(path) {
+		w.hidden = append(w.hidden, path+"."+obj.Name())
+	}
+}
+
+// methods adds to w what the methods of the type tn, of a package read from
+// source, reach: a value of it in a behaviour may be called through an
+// interface, as a privacy rule is. A schema or mixin type reaches none.
+func (sc *sources) methods(tn *types.TypeName, prefix []string, w *walked) {
+	if sc.skip[objKey(tn)] || tn.IsAlias() {
+		return
+	}
+	n, ok := tn.Type().(*types.Named)
+	if !ok {
+		return
+	}
+	for sel := range types.NewMethodSet(types.NewPointer(n)).Methods() {
+		m, ok := sel.Obj().(*types.Func)
+		if !ok || m.Pkg() == nil {
+			continue
+		}
+		if k := objKey(m); k != "" && sc.decls[k] != nil {
+			sc.add(sc.walk(k), prefix, w)
+		} else if sc.hides(m.Pkg().Path()) {
+			w.hidden = append(w.hidden, "the method "+m.FullName())
+		}
+	}
+}
+
+// field adds to w, as hidden, the read of the struct field f when it holds
+// code, a func or an interface, and its struct is neither velox's nor the
+// standard library's: a mixin's field the schema sets, say, whose code
+// velox-gen does not see.
+func (sc *sources) field(f types.Object, w *walked) {
+	if f.Pkg() == nil || sc.known(f.Pkg().Path()) || !holdsCode(f.Type()) {
+		return
+	}
+	w.hidden = append(w.hidden, "the field "+f.Pkg().Path()+"."+f.Name())
+}
+
+// holdsCode reports whether a value of type t holds a func or an interface:
+// is one, or a slice, an array, a map or a pointer of one.
+func holdsCode(t types.Type) bool {
+	for range 4 {
+		switch u := t.Underlying().(type) {
+		case *types.Signature, *types.Interface:
+			return true
+		case *types.Slice:
+			t = u.Elem()
+		case *types.Array:
+			t = u.Elem()
+		case *types.Map:
+			t = u.Elem()
+		case *types.Pointer:
+			t = u.Elem()
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// known reports whether the package at path is velox's own or the standard
+// library's, which make no condition by a name velox-gen does not see.
+func (sc *sources) known(path string) bool {
+	return veloxOwn(path) || sc.std[path]
+}
+
+// read reports whether velox-gen read the package at path from source.
+func (sc *sources) read(path string) bool {
+	_, ok := sc.pkgs[path]
+	return ok
+}
+
+// hides reports whether code of the package at path can make a condition
+// by name that velox-gen does not see: it imports velox, is neither velox's
+// own nor the standard library's, and velox-gen did not read it.
+func (sc *sources) hides(path string) bool {
+	return !sc.known(path) && !sc.read(path) && sc.usesVelox[path]
 }
 
 // call adds to w the call c, when it names a relation or a column, and

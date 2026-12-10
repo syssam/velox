@@ -102,6 +102,11 @@ func (*Deployment) VeloxMeta() *velox.Meta[Deployment] {
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Deployment) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Deployment) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // deploymentDescriptor describes Deployment to velox: its table, columns, edges and behaviour.
 func deploymentDescriptor() velox.Descriptor[Deployment] {
 	return velox.Descriptor[Deployment]{
@@ -121,8 +126,7 @@ func deploymentDescriptor() velox.Descriptor[Deployment] {
 			velox.Via(velox.EdgeThrough[Environment, EnvConfig]("config", deploymentColEnvironmentID, environmentColID, environmentColID, envConfigColEnvironmentID), false),
 			velox.Via(velox.EdgeThrough[Environment, Deployment]("peers", deploymentColEnvironmentID, environmentColID, environmentColID, deploymentColEnvironmentID), false),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Deployment{},
+		Schema: schema.Deployment{},
 		FieldPtr: func(x *Deployment, i int) any {
 			switch i {
 			case deploymentColID:

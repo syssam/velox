@@ -7,6 +7,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -25,10 +26,51 @@ type behaviourCheck struct {
 	warnings []warning
 	seen     map[string]bool // a refusal's call and entity, reported once
 	warned   map[string]bool // a warning's position
+	// open is EntityTables.Open: the first reason found.
+	open string
+	// need are, by entity name, the entities its table holds
+	// (EntityTables.Need).
+	need map[string]map[string]bool
 }
 
 func newBehaviourCheck(sc *sources, g *Graph) *behaviourCheck {
-	return &behaviourCheck{sc: sc, g: g, seen: map[string]bool{}, warned: map[string]bool{}}
+	return &behaviourCheck{sc: sc, g: g, seen: map[string]bool{}, warned: map[string]bool{}, need: map[string]map[string]bool{}}
+}
+
+// unread warns of u, which names its column, relation or entity with a
+// value velox-gen cannot read, and opens the tables when u looks up an
+// entity.
+func (ck *behaviourCheck) unread(u use) {
+	ck.warn(u)
+	if u.kind == useEdge || u.kind == useSub {
+		pos := ck.sc.fset.Position(u.pos)
+		ck.openWith(fmt.Sprintf("%s:%d names its target with a value velox-gen cannot read", pos.Filename, pos.Line))
+	}
+}
+
+// openWith records why velox-gen cannot tell what some behaviour names,
+// unless an earlier reason was recorded.
+func (ck *behaviourCheck) openWith(reason string) {
+	if ck.open == "" {
+		ck.open = reason
+	}
+}
+
+// needs records that the table of entity owner holds entity target.
+func (ck *behaviourCheck) needs(owner, target string) {
+	if ck.need[owner] == nil {
+		ck.need[owner] = map[string]bool{}
+	}
+	ck.need[owner][target] = true
+}
+
+// tables is the EntityTables the check found.
+func (ck *behaviourCheck) tables() *EntityTables {
+	t := &EntityTables{Open: ck.open, Need: map[string][]string{}}
+	for owner, targets := range ck.need {
+		t.Need[owner] = slices.Sorted(maps.Keys(targets))
+	}
+	return t
 }
 
 // check checks u, which root r reaches.
@@ -38,7 +80,7 @@ func (ck *behaviourCheck) check(r edgeRoot, u use) {
 		return
 	}
 	if u.name == "" && u.kind != useSub || u.kind == useSub && u.entity == "" {
-		ck.warn(u)
+		ck.unread(u)
 		return
 	}
 	who := e.Name
@@ -70,9 +112,16 @@ func (ck *behaviourCheck) check(r edgeRoot, u use) {
 			refuse(u.call, "relation %q of %s is a Via; a Via's conditions name declared edges only", u.name, who)
 		case e.Edge(u.name) == nil && viaOf(e, u.name) == nil:
 			refuse(u.call, "%s has no relation %q%s", who, u.name, suggest(u.name, edgeNamesOf(e)))
+		case e.Edge(u.name) != nil:
+			ck.needs(e.Name, e.Edge(u.name).Target)
+		default:
+			ck.needs(e.Name, viaOf(e, u.name).Target)
 		}
 		return
 	case useSub:
+		if target, _ := ck.entity(u.entity); target != nil {
+			ck.needs(e.Name, target.Name)
+		}
 		ck.checkSub(e, who, u, refuse)
 		return
 	}

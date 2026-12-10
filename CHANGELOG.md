@@ -28,6 +28,18 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   and the like. It also reports an assignment to a generated handle
   variable or its fields from another package. `//velox:handle-ok`
   waives a report (ADR 0200).
+- A program that uses one entity of a package with behaviour no longer
+  links every entity of the package. An entity's descriptor names a table
+  of the entities its own and its mixins' behaviour name by a constant in
+  `HasEdge`, `HasEdgeWith`, `FieldInSelect` and `FieldInSelectRaw`, or no
+  table. velox-gen gives every descriptor the table of every entity, as
+  before, when it cannot tell what some behaviour names: a name it cannot
+  read, or code it does not see in a package that imports velox. A
+  condition by name in application code finds only the entities that
+  table holds; the typed `Rel.Has` and `Rel.HasWith` need none. Each
+  entity's new `VeloxEntities` method returns the table of every entity,
+  for `velox.Entities` and `veloxtest.Create` (ADR 0199).
+  `velox.GeneratedCodeIsVersion36` replaces Version35.
 - A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
   `AfterRollback` functions of savepoints that rolled back (ADR 0111).
 - A generated connection skips a nil term of `orderBy`, which Go code can

@@ -71,6 +71,11 @@ func (*EnvConfig) VeloxMeta() *velox.Meta[EnvConfig] { return envConfigMeta.Load
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*EnvConfig) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*EnvConfig) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // envConfigDescriptor describes EnvConfig to velox: its table, columns and edges.
 func envConfigDescriptor() velox.Descriptor[EnvConfig] {
 	return velox.Descriptor[EnvConfig]{
@@ -88,7 +93,6 @@ func envConfigDescriptor() velox.Descriptor[EnvConfig] {
 			velox.EdgeTo[Environment]("environment", envConfigColEnvironmentID, environmentColID),
 			velox.Via(velox.EdgeThrough[Environment, Project]("project", envConfigColEnvironmentID, environmentColID, environmentColProjectID, projectColID), false),
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *EnvConfig, i int) any {
 			switch i {
 			case envConfigColID:

@@ -92,7 +92,7 @@ func esCheck(t *testing.T, decls string) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, mixins, offline())
+	_, _, err = NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, mixins, offline())
 	return err
 }
 

@@ -137,7 +137,7 @@ const EdgeClear
 const EdgePage
 const EdgeRemove
 const EdgeSet
-const GeneratedCodeIsVersion35
+const GeneratedCodeIsVersion36
 const LockForShare
 const LockForUpdate
 const LockNoWait

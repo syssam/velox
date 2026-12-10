@@ -88,7 +88,7 @@ func (Comment) Policy() velox.Policy {
 
 func visible() velox.Predicate { return velox.HasEdgeWith(docEdge, velox.HasEdge("owner")) }
 `)
-	if _, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, nil, offline()); err != nil {
+	if _, _, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, nil, offline()); err != nil {
 		t.Fatal(err)
 	}
 	files, err := Generate(g, Config{Package: "gen", GenPath: "example.com/tmp/gen", Bound: bound})
@@ -114,7 +114,7 @@ func visible() velox.Predicate { return velox.HasEdgeWith(docEdge, velox.HasEdge
 		}
 	}
 	// Without behaviour, there is no table, and the schema is not read.
-	if warnings, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, nil, nil, offline()); err != nil || warnings != nil {
+	if _, warnings, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, nil, nil, offline()); err != nil || warnings != nil {
 		t.Errorf("no behaviour: %v, %v", warnings, err)
 	}
 	files, err = Generate(g, Config{Package: "gen", GenPath: "example.com/tmp/gen"})
@@ -147,9 +147,13 @@ func (Comment) Policy() velox.Policy {
 	}}
 }
 `)
-	warnings, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, nil, offline())
+	tables, warnings, err := NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, bound, nil, offline())
 	if err != nil || len(warnings) != 1 || !strings.Contains(warnings[0], "behaviour.go:13: velox.HasEdge(edgeName) names its relation with a value velox-gen cannot read") {
 		t.Fatalf("got %q, %v", warnings, err)
+	}
+	// The name is not known, so every entity's table holds every entity.
+	if !strings.Contains(tables.Open, "behaviour.go:13 names its target with a value velox-gen cannot read") {
+		t.Errorf("Open = %q", tables.Open)
 	}
 }
 

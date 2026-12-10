@@ -78,6 +78,11 @@ func (*Category) VeloxMeta() *velox.Meta[Category] { return categoryMeta.Load(ca
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Category) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Category) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // categoryDescriptor describes Category to velox: its table, columns, edges and behaviour.
 func categoryDescriptor() velox.Descriptor[Category] {
 	return velox.Descriptor[Category]{
@@ -97,8 +102,7 @@ func categoryDescriptor() velox.Descriptor[Category] {
 			velox.EdgeTo[Category]("parent", categoryColCategoryChildren, categoryColID),
 			velox.RecursiveVia(velox.EdgeTo[Category]("ancestors", categoryColCategoryChildren, categoryColID), false),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Category{},
+		Schema: schema.Category{},
 		FieldPtr: func(x *Category, i int) any {
 			switch i {
 			case categoryColID:

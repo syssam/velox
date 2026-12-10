@@ -25,29 +25,39 @@ import (
 //     a new row of its target, made the same way, so a hook can name the row
 //     first.
 
-// factoryKey is the context key of a factory insert: its value is the chain
-// of entities whose rows are being made, the outermost first.
+// factoryKey is the context key of a factory insert: its value is a
+// factory.
 type factoryKey struct{}
 
+// factory is the state of a factory's inserts: the chain of entities whose
+// rows are being made, the outermost first, and the table of every entity
+// of their package, in which a relation's target is found; nil when the
+// entity has none, and then each entity's own table is read.
+type factory struct {
+	chain []*EntityInfo
+	table *EntityTable
+}
+
 // FactoryContext returns ctx marked so that its inserts fill what nothing
-// gave a value, as veloxtest.Create's do.
-func FactoryContext(ctx context.Context) context.Context {
+// gave a value, as veloxtest.Create's do. t is the table of every entity
+// of the package (FullTable), nil when it has none.
+func FactoryContext(ctx context.Context, t *EntityTable) context.Context {
 	if IsFactory(ctx) {
 		return ctx
 	}
-	return context.WithValue(ctx, factoryKey{}, []*EntityInfo{})
+	return context.WithValue(ctx, factoryKey{}, factory{table: t})
 }
 
-// factoryChain returns the entities whose rows ctx's factory inserts are
-// making, and false when ctx is no factory's.
-func factoryChain(ctx context.Context) ([]*EntityInfo, bool) {
-	chain, ok := ctx.Value(factoryKey{}).([]*EntityInfo)
-	return chain, ok
+// factoryOf returns the state of ctx's factory, and false when ctx is no
+// factory's.
+func factoryOf(ctx context.Context) (factory, bool) {
+	f, ok := ctx.Value(factoryKey{}).(factory)
+	return f, ok
 }
 
 // IsFactory reports whether ctx is a factory's: an insert under it fills.
 func IsFactory(ctx context.Context) bool {
-	_, ok := factoryChain(ctx)
+	_, ok := factoryOf(ctx)
 	return ok
 }
 
@@ -73,11 +83,12 @@ var factorySeq atomic.Int64
 // factoryPrefill is the first step, before the hooks: it fills the columns
 // of rows, entities of in, that nothing gave a value (not in given, a
 // setter's, and still zero) and that are NOT NULL without a default and no
-// relation's key, and records them in mu.provisional.
-func factoryPrefill(db *DB, in *EntityInfo, rows []unsafe.Pointer, given []int, mu *MutationState) error {
+// relation's key, and records them in mu.provisional. t is the factory's
+// table (factory.table).
+func factoryPrefill(db *DB, in *EntityInfo, t *EntityTable, rows []unsafe.Pointer, given []int, mu *MutationState) error {
 	var provisional []int
 	mu.provisional = &provisional
-	links, err := ownedLinks(in)
+	links, err := ownedLinks(in, t)
 	if err != nil {
 		return fmt.Errorf("velox: %s: factory: %w", in.Name, err)
 	}
@@ -131,7 +142,8 @@ func generatedKey(in *EntityInfo) int {
 // gets a new row of its target.
 func factorySend(in *EntityInfo, rows []unsafe.Pointer, given func(mu *MutationState) []int, send mutateSend) mutateSend {
 	return func(ctx context.Context, db *DB, mu *MutationState) error {
-		links, err := ownedLinks(in)
+		f, _ := factoryOf(ctx)
+		links, err := ownedLinks(in, f.table)
 		if err != nil {
 			return fmt.Errorf("velox: %s: factory: %w", in.Name, err)
 		}
@@ -158,18 +170,22 @@ func factorySend(in *EntityInfo, rows []unsafe.Pointer, given func(mu *MutationS
 }
 
 // ownedLinks returns in's to-one relations whose key column is in's own,
-// a foreign key to the target's primary key, resolved through in's entity
-// table as a relation named in a condition is.
-func ownedLinks(in *EntityInfo) ([]Link, error) {
+// a foreign key to the target's primary key, each target found in t, the
+// table of every entity of in's package, or, when t is nil, in's own
+// entity table, as a relation named in a condition is.
+func ownedLinks(in *EntityInfo, all *EntityTable) ([]Link, error) {
 	var out []Link
 	for _, r := range in.rels {
 		// A Via owns no key: a to-one Via of one edge reads its edge's.
 		if r.Many || r.through != nil || r.via != nil {
 			continue
 		}
-		t, err := in.entityTable()
-		if err != nil {
-			return nil, fmt.Errorf("relation %s: %w", r.Name, err)
+		t := all
+		if t == nil {
+			var err error
+			if t, err = in.entityTable(); err != nil {
+				return nil, fmt.Errorf("relation %s: %w", r.Name, err)
+			}
 		}
 		target, ok, err := t.target(targetName(rtype(r.typ)))
 		if err != nil {
@@ -204,14 +220,14 @@ func linkAt(links []Link, col int) (Link, bool) {
 // made further out is a cycle of required relations, which no order of
 // inserts satisfies.
 func factoryParent(ctx context.Context, db *DB, in *EntityInfo, l Link) (any, error) {
-	chain, _ := factoryChain(ctx)
-	chain = append(slices.Clip(chain), in)
-	if slices.Contains(chain, l.Target) {
+	f, _ := factoryOf(ctx)
+	f.chain = append(slices.Clip(f.chain), in)
+	if slices.Contains(f.chain, l.Target) {
 		return nil, fmt.Errorf("velox: %s: factory: relation %s needs a new %s, which needs one in turn: give %s a value", in.Name, l.Name, l.Target.Name, in.Columns[l.OwnerCol].Field)
 	}
 	t := infoTable(l.Target)
 	row := t.New()
-	if err := InsertTable(db, t, row).Exec(context.WithValue(ctx, factoryKey{}, chain)); err != nil {
+	if err := InsertTable(db, t, row).Exec(context.WithValue(ctx, factoryKey{}, f)); err != nil {
 		return nil, fmt.Errorf("velox: %s: factory: a new %s for relation %s: %w", in.Name, l.Target.Name, l.Name, err)
 	}
 	return t.Value(row, l.TargetCol), nil

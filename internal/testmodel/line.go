@@ -60,6 +60,11 @@ func (*Line) VeloxMeta() *velox.Meta[Line] { return lineMeta.Load(lineDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Line) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Line) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // lineDescriptor describes Line to velox: its table, columns and edges.
 func lineDescriptor() velox.Descriptor[Line] {
 	return velox.Descriptor[Line]{
@@ -72,7 +77,6 @@ func lineDescriptor() velox.Descriptor[Line] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[Sample]("sample", lineColSampleID, sampleColID),
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *Line, i int) any {
 			switch i {
 			case lineColID:

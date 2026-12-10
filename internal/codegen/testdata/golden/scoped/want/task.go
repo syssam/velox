@@ -48,6 +48,11 @@ func (*Task) VeloxMeta() *velox.Meta[Task] { return taskMeta.Load(taskDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Task) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Task) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // taskDescriptor describes Task to velox: its table, columns and behaviour.
 func taskDescriptor() velox.Descriptor[Task] {
 	return velox.Descriptor[Task]{
@@ -58,7 +63,6 @@ func taskDescriptor() velox.Descriptor[Task] {
 			{Field: "Title", Name: "title"},
 		},
 		PrimaryKey: []int{taskColID},
-		Entities:   veloxEntityTable,
 		Schema:     schema.Task{},
 		FieldPtr: func(x *Task, i int) any {
 			switch i {

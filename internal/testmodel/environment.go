@@ -131,6 +131,11 @@ func (*Environment) VeloxMeta() *velox.Meta[Environment] {
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Environment) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Environment) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // environmentDescriptor describes Environment to velox: its table, columns, edges and behaviour.
 func environmentDescriptor() velox.Descriptor[Environment] {
 	return velox.Descriptor[Environment]{
@@ -158,8 +163,7 @@ func environmentDescriptor() velox.Descriptor[Environment] {
 			velox.RecursiveVia(velox.EdgeTo[Environment]("ancestors", environmentColParentID, environmentColID), false),
 			velox.RecursiveVia(velox.EdgeTo[Environment]("live_descendants", environmentColID, environmentColParentID), true),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Environment{},
+		Schema: schema.Environment{},
 		FieldPtr: func(x *Environment, i int) any {
 			switch i {
 			case environmentColID:

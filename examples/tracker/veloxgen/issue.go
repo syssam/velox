@@ -133,6 +133,11 @@ func (*Issue) VeloxMeta() *velox.Meta[Issue] { return issueMeta.Load(issueDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Issue) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Issue) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // issueDescriptor describes Issue to velox: its table, columns, edges, checks and behaviour.
 func issueDescriptor() velox.Descriptor[Issue] {
 	return velox.Descriptor[Issue]{
@@ -172,8 +177,7 @@ func issueDescriptor() velox.Descriptor[Issue] {
 			velox.EdgeTo[Comment]("comments", issueColID, commentColIssueID),
 			velox.EdgeThrough[IssueLabel, Label]("labels", issueColID, issueLabelColIssueID, issueLabelColLabelID, labelColID),
 		},
-		Entities: veloxEntityTable,
-		Schema:   veloxschema.Issue{},
+		Schema: veloxschema.Issue{},
 		FieldPtr: func(x *Issue, i int) any {
 			switch i {
 			case issueColID:

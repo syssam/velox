@@ -74,6 +74,11 @@ func (*Group) VeloxMeta() *velox.Meta[Group] { return groupMeta.Load(groupDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Group) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Group) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // groupDescriptor describes Group to velox: its table, columns, edges and checks.
 func groupDescriptor() velox.Descriptor[Group] {
 	fds := veloxschema.FieldDescriptors(&schema.Group{}, "token")
@@ -90,7 +95,6 @@ func groupDescriptor() velox.Descriptor[Group] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeThrough[UserGroup, User]("users", groupColID, userGroupColGroupID, userGroupColUserID, userColID),
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *Group, i int) any {
 			switch i {
 			case groupColID:

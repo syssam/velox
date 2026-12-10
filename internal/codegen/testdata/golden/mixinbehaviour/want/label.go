@@ -48,6 +48,11 @@ func (*Label) VeloxMeta() *velox.Meta[Label] { return labelMeta.Load(labelDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Label) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Label) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // labelDescriptor describes Label to velox: its table, columns and behaviour.
 func labelDescriptor() velox.Descriptor[Label] {
 	return velox.Descriptor[Label]{
@@ -58,7 +63,6 @@ func labelDescriptor() velox.Descriptor[Label] {
 			{Field: "Name", Name: "name"},
 		},
 		PrimaryKey: []int{labelColID},
-		Entities:   veloxEntityTable,
 		Schema:     schema.Label{},
 		FieldPtr: func(x *Label, i int) any {
 			switch i {

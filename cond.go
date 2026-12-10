@@ -114,9 +114,10 @@ func FieldContainsFold(name, s string) Predicate { return engine.FieldContainsFo
 // Negate it with Not: NOT EXISTS, which is true for a NULL column.
 //
 // entity is the schema's name for it or its table. velox finds it in the
-// generated package's EntityTable when the statement runs, so the names may
-// come from a helper package or configuration; velox-gen checks the names it
-// can read as constants. A name that is no entity or table, or that is one
+// entity's EntityTable when the statement runs, so the names may come from a
+// helper package or configuration; velox-gen checks the names it can read as
+// constants, and gives the entity a table of every entity when it cannot read
+// one (ADR 0199). A name that is no entity or table, or that is one
 // entity's name and another's table, a column that is not there, or two
 // columns of different types fail the statement that holds it. An integer
 // and a text column are the exception, for a column or a key that holds
@@ -174,8 +175,8 @@ func FieldNotNull(name string) Predicate { return engine.FieldNotNull(name) }
 //
 // It is an EXISTS on the relation's target, which applies the target's
 // Read policy and interceptors for the statement's context. velox finds
-// the target in the generated package's EntityTable when the statement
-// runs, so the name may come from a helper package or configuration.
+// the target in the entity's EntityTable when the statement runs, so the
+// name may come from a helper package or configuration.
 // velox-gen checks a constant name; a name that is not a relation fails
 // the statement.
 func HasEdge(name string) Predicate { return engine.HasEdge(name) }

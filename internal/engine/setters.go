@@ -301,10 +301,10 @@ func Insert(ctx context.Context, db *DB, in *EntityInfo, s Setters, rows []unsaf
 	run := func(ctx context.Context, db *DB) (int64, error) {
 		mu := &MutationState{Op: OpInsert, Rows: rows, Edges: s.Edges}
 		send := send
-		if IsFactory(ctx) {
+		if f, ok := factoryOf(ctx); ok {
 			// Checked here, not before run: a variable run captured would
 			// make its closure, which escapes, a size class larger.
-			if err := factoryPrefill(db, in, rows, s.InsertSet(in), mu); err != nil {
+			if err := factoryPrefill(db, in, f.table, rows, s.InsertSet(in), mu); err != nil {
 				return 0, err
 			}
 			send = factorySend(in, rows, func(mu *MutationState) []int { return InsertGiven(in, s, mu) }, send)

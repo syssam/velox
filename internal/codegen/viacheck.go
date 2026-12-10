@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"slices"
@@ -60,11 +61,18 @@ func (ck *behaviourCheck) checkVias(r edgeRoot) error {
 		}
 		v := viaOf(e, name)
 		if v == nil {
+			if name == "" {
+				pos := ck.sc.fset.Position(c.Pos())
+				ck.openWith(fmt.Sprintf("%s:%d gives the Where of a Via velox-gen cannot name", pos.Filename, pos.Line))
+			}
 			return true
 		}
 		var w walked
 		ck.sc.inspectAll(c.Args, nil, &w)
 		ck.errs = append(ck.errs, w.errs...)
+		if len(w.hidden) > 0 {
+			ck.openWith(fmt.Sprintf("the Where of %s's Via %s reaches %s", e.Name, v.Name, w.hidden[0]))
+		}
 		vr := r
 		vr.entity, vr.via = v.Target, e.Name+"'s Via "+v.Name
 		for _, u := range w.uses {

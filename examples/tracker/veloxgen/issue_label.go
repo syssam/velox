@@ -41,6 +41,11 @@ func (*IssueLabel) VeloxMeta() *velox.Meta[IssueLabel] {
 	return issueLabelMeta.Load(issueLabelDescriptor)
 }
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*IssueLabel) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // issueLabelDescriptor describes IssueLabel to velox: its table and columns.
 func issueLabelDescriptor() velox.Descriptor[IssueLabel] {
 	return velox.Descriptor[IssueLabel]{
@@ -50,7 +55,6 @@ func issueLabelDescriptor() velox.Descriptor[IssueLabel] {
 			{Field: "LabelID", Name: "label_id"},
 		},
 		PrimaryKey: []int{issueLabelColIssueID, issueLabelColLabelID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *IssueLabel, i int) any {
 			switch i {
 			case issueLabelColIssueID:

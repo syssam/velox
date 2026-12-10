@@ -110,6 +110,11 @@ func (*Post) VeloxMeta() *velox.Meta[Post] { return postMeta.Load(postDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Post) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Post) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // postDescriptor describes Post to velox: its table, columns, edges, checks and behaviour.
 func postDescriptor() velox.Descriptor[Post] {
 	fds := veloxschema.FieldDescriptors(&schema.Post{}, "slug")
@@ -138,8 +143,7 @@ func postDescriptor() velox.Descriptor[Post] {
 			velox.EdgeTo[User]("author", postColAuthorID, userColID),
 			velox.Via(velox.EdgeThrough[User, User]("author_spouse", postColAuthorID, userColID, userColUserSpouse, userColID), false),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Post{},
+		Schema: schema.Post{},
 		FieldPtr: func(x *Post, i int) any {
 			switch i {
 			case postColID:

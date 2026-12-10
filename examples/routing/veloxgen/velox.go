@@ -5,7 +5,7 @@ package veloxgen
 
 import "github.com/syssam/velox"
 
-const _ = velox.GeneratedCodeIsVersion35
+const _ = velox.GeneratedCodeIsVersion36
 
 // The names of the entities, as a velox.Filter's FilterEntity.Name gives them.
 const (
@@ -15,10 +15,10 @@ const (
 var veloxEntities velox.EntityTable
 
 // veloxEntityTable is called by velox, not by applications.
-func veloxEntityTable() *velox.EntityTable {
-	return veloxEntities.Load(func() []velox.EntityLink {
-		return []velox.EntityLink{
-			velox.LinkEntity[Note]("Note", "notes"),
-		}
-	})
+func veloxEntityTable() *velox.EntityTable { return veloxEntities.Load(veloxEntityLinks) }
+
+func veloxEntityLinks() []velox.EntityLink {
+	return []velox.EntityLink{
+		velox.LinkEntity[Note]("Note", "notes"),
+	}
 }

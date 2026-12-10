@@ -75,6 +75,11 @@ func (*Paper) VeloxMeta() *velox.Meta[Paper] { return paperMeta.Load(paperDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Paper) VeloxKey(bindtype.UUID) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Paper) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // paperDescriptor describes Paper to velox: its table, columns and edges.
 func paperDescriptor() velox.Descriptor[Paper] {
 	return velox.Descriptor[Paper]{
@@ -89,7 +94,6 @@ func paperDescriptor() velox.Descriptor[Paper] {
 			velox.EdgeTo[Remark]("remarks", paperColID, remarkColPaperID),
 			velox.EdgeThrough[PaperTopic, Topic]("topics", paperColID, paperTopicColPaperID, paperTopicColTopicID, topicColID),
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *Paper, i int) any {
 			switch i {
 			case paperColID:

@@ -95,6 +95,11 @@ func (*Roster) VeloxMeta() *velox.Meta[Roster] { return rosterMeta.Load(rosterDe
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Roster) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Roster) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // rosterDescriptor describes Roster to velox: its table, columns, edges, checks and behaviour.
 func rosterDescriptor() velox.Descriptor[Roster] {
 	return velox.Descriptor[Roster]{
@@ -121,8 +126,7 @@ func rosterDescriptor() velox.Descriptor[Roster] {
 			velox.EdgeTo[Player]("player", rosterColPlayerID, playerColID),
 			velox.EdgeTo[Team]("team", rosterColTeamID, teamColID),
 		},
-		Entities: veloxEntityTable,
-		Schema:   schema.Roster{},
+		Schema: schema.Roster{},
 		FieldPtr: func(x *Roster, i int) any {
 			switch i {
 			case rosterColID:

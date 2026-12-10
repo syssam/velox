@@ -5,7 +5,7 @@ package veloxgen
 
 import "github.com/syssam/velox"
 
-const _ = velox.GeneratedCodeIsVersion35
+const _ = velox.GeneratedCodeIsVersion36
 
 // The names of the entities, as a velox.Filter's FilterEntity.Name gives them.
 const (
@@ -22,17 +22,17 @@ const (
 var veloxEntities velox.EntityTable
 
 // veloxEntityTable is called by velox, not by applications.
-func veloxEntityTable() *velox.EntityTable {
-	return veloxEntities.Load(func() []velox.EntityLink {
-		return []velox.EntityLink{
-			velox.LinkEntity[Comment]("Comment", "comments"),
-			velox.LinkEntity[Issue]("Issue", "issues"),
-			velox.LinkEntity[Label]("Label", "labels"),
-			velox.LinkEntity[Org]("Org", "orgs"),
-			velox.LinkEntity[Project]("Project", "projects"),
-			velox.LinkEntity[Session]("Session", "sessions"),
-			velox.LinkEntity[User]("User", "users"),
-			velox.LinkEntity[IssueLabel]("IssueLabel", "issue_labels"),
-		}
-	})
+func veloxEntityTable() *velox.EntityTable { return veloxEntities.Load(veloxEntityLinks) }
+
+func veloxEntityLinks() []velox.EntityLink {
+	return []velox.EntityLink{
+		velox.LinkEntity[Comment]("Comment", "comments"),
+		velox.LinkEntity[Issue]("Issue", "issues"),
+		velox.LinkEntity[Label]("Label", "labels"),
+		velox.LinkEntity[Org]("Org", "orgs"),
+		velox.LinkEntity[Project]("Project", "projects"),
+		velox.LinkEntity[Session]("Session", "sessions"),
+		velox.LinkEntity[User]("User", "users"),
+		velox.LinkEntity[IssueLabel]("IssueLabel", "issue_labels"),
+	}
 }

@@ -47,6 +47,11 @@ func (*Audit) VeloxMeta() *velox.Meta[Audit] { return auditMeta.Load(auditDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Audit) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Audit) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // auditDescriptor describes Audit to velox: its table and columns.
 func auditDescriptor() velox.Descriptor[Audit] {
 	return velox.Descriptor[Audit]{
@@ -57,7 +62,6 @@ func auditDescriptor() velox.Descriptor[Audit] {
 			{Field: "Message", Name: "message"},
 		},
 		PrimaryKey: []int{auditColID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *Audit, i int) any {
 			switch i {
 			case auditColID:

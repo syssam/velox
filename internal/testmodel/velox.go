@@ -4,7 +4,7 @@ package testmodel
 
 import "github.com/syssam/velox"
 
-const _ = velox.GeneratedCodeIsVersion35
+const _ = velox.GeneratedCodeIsVersion36
 
 // The names of the entities, as a velox.Filter's FilterEntity.Name gives them.
 const (
@@ -31,27 +31,27 @@ const (
 var veloxEntities velox.EntityTable
 
 // veloxEntityTable is called by velox, not by applications.
-func veloxEntityTable() *velox.EntityTable {
-	return veloxEntities.Load(func() []velox.EntityLink {
-		return []velox.EntityLink{
-			velox.LinkEntity[Deployment]("Deployment", "deployments"),
-			velox.LinkEntity[EnvConfig]("EnvConfig", "env_configs"),
-			velox.LinkEntity[Environment]("Environment", "environments"),
-			velox.LinkEntity[Event]("Event", "events"),
-			velox.LinkEntity[Invoice]("Invoice", "invoices"),
-			velox.LinkEntity[Item]("Item", "items"),
-			velox.LinkEntity[Ledger]("Ledger", "ledgers"),
-			velox.LinkEntity[Line]("Line", "line"),
-			velox.LinkEntity[Paper]("Paper", "papers"),
-			velox.LinkEntity[Player]("Player", "players"),
-			velox.LinkEntity[Project]("Project", "projects"),
-			velox.LinkEntity[Remark]("Remark", "remarks"),
-			velox.LinkEntity[Roster]("Roster", "rosters"),
-			velox.LinkEntity[Sample]("Sample", "samples"),
-			velox.LinkEntity[Team]("Team", "teams"),
-			velox.LinkEntity[Ticket]("Ticket", "tickets"),
-			velox.LinkEntity[Topic]("Topic", "topics"),
-			velox.LinkEntity[PaperTopic]("PaperTopic", "paper_topics"),
-		}
-	})
+func veloxEntityTable() *velox.EntityTable { return veloxEntities.Load(veloxEntityLinks) }
+
+func veloxEntityLinks() []velox.EntityLink {
+	return []velox.EntityLink{
+		velox.LinkEntity[Deployment]("Deployment", "deployments"),
+		velox.LinkEntity[EnvConfig]("EnvConfig", "env_configs"),
+		velox.LinkEntity[Environment]("Environment", "environments"),
+		velox.LinkEntity[Event]("Event", "events"),
+		velox.LinkEntity[Invoice]("Invoice", "invoices"),
+		velox.LinkEntity[Item]("Item", "items"),
+		velox.LinkEntity[Ledger]("Ledger", "ledgers"),
+		velox.LinkEntity[Line]("Line", "line"),
+		velox.LinkEntity[Paper]("Paper", "papers"),
+		velox.LinkEntity[Player]("Player", "players"),
+		velox.LinkEntity[Project]("Project", "projects"),
+		velox.LinkEntity[Remark]("Remark", "remarks"),
+		velox.LinkEntity[Roster]("Roster", "rosters"),
+		velox.LinkEntity[Sample]("Sample", "samples"),
+		velox.LinkEntity[Team]("Team", "teams"),
+		velox.LinkEntity[Ticket]("Ticket", "tickets"),
+		velox.LinkEntity[Topic]("Topic", "topics"),
+		velox.LinkEntity[PaperTopic]("PaperTopic", "paper_topics"),
+	}
 }

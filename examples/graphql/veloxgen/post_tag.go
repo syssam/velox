@@ -39,6 +39,11 @@ var postTagMeta velox.MetaOnce[PostTag]
 // VeloxMeta is called by velox, not by applications.
 func (*PostTag) VeloxMeta() *velox.Meta[PostTag] { return postTagMeta.Load(postTagDescriptor) }
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*PostTag) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // postTagDescriptor describes PostTag to velox: its table and columns.
 func postTagDescriptor() velox.Descriptor[PostTag] {
 	return velox.Descriptor[PostTag]{
@@ -48,7 +53,6 @@ func postTagDescriptor() velox.Descriptor[PostTag] {
 			{Field: "TagID", Name: "tag_id"},
 		},
 		PrimaryKey: []int{postTagColPostID, postTagColTagID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *PostTag, i int) any {
 			switch i {
 			case postTagColPostID:

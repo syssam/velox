@@ -66,6 +66,11 @@ func (*Player) VeloxMeta() *velox.Meta[Player] { return playerMeta.Load(playerDe
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Player) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Player) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // playerDescriptor describes Player to velox: its table, columns and edges.
 func playerDescriptor() velox.Descriptor[Player] {
 	return velox.Descriptor[Player]{
@@ -79,7 +84,6 @@ func playerDescriptor() velox.Descriptor[Player] {
 			velox.EdgeThrough[Roster, Team]("teams", playerColID, rosterColPlayerID, rosterColTeamID, teamColID),
 			velox.EdgeTo[Roster]("rosters", playerColID, rosterColPlayerID),
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *Player, i int) any {
 			switch i {
 			case playerColID:

@@ -237,7 +237,8 @@ func genConfig(ctx context.Context, c *codegen.Cache, gm *Model, dir, pattern, g
 		return cfg, RelErrors(dir, err)
 	}
 	cfg.Mixins = mixins
-	warnings, err := c.CheckBehaviour(ctx, dir, pattern, gm.Graph, bound, mixins, env)
+	tables, warnings, err := c.CheckBehaviour(ctx, dir, pattern, gm.Graph, bound, mixins, env)
+	cfg.Tables = tables
 	warnings = append(warnings, codegen.SoftDeleteWarnings(gm.Graph)...)
 	warnings = append(warnings, codegen.EdgeSchemaWarnings(gm.Graph)...)
 	warnings = append(warnings, codegen.RecursiveViaWarnings(gm.Graph)...)

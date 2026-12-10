@@ -232,7 +232,8 @@ func (q TableInsert) exec(ctx context.Context) error {
 // steps around the hooks, as Insert takes them.
 func (q TableInsert) factoryExec(ctx context.Context) error {
 	mu := q.mutation(false)
-	if err := factoryPrefill(q.e, q.t.info, mu.Rows, q.many.explicit, mu); err != nil {
+	fc, _ := factoryOf(ctx)
+	if err := factoryPrefill(q.e, q.t.info, fc.table, mu.Rows, q.many.explicit, mu); err != nil {
 		return err
 	}
 	f := factorySend(q.t.info, mu.Rows, func(mu *MutationState) []int { return GivenColumns(q.many.explicit, mu) },

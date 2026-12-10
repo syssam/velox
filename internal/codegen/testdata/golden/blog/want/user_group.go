@@ -39,6 +39,11 @@ var userGroupMeta velox.MetaOnce[UserGroup]
 // VeloxMeta is called by velox, not by applications.
 func (*UserGroup) VeloxMeta() *velox.Meta[UserGroup] { return userGroupMeta.Load(userGroupDescriptor) }
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*UserGroup) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // userGroupDescriptor describes UserGroup to velox: its table and columns.
 func userGroupDescriptor() velox.Descriptor[UserGroup] {
 	return velox.Descriptor[UserGroup]{
@@ -48,7 +53,6 @@ func userGroupDescriptor() velox.Descriptor[UserGroup] {
 			{Field: "GroupID", Name: "group_id"},
 		},
 		PrimaryKey: []int{userGroupColUserID, userGroupColGroupID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *UserGroup, i int) any {
 			switch i {
 			case userGroupColUserID:

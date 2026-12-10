@@ -4,6 +4,9 @@
   and 0079 (`Descriptor.Links`).
 - Amended 2026-11-19 by [0091](0091-policy-cycles-and-text-keys.md): a rule
   that reaches back to its own entity is cut there, and `cycleError` is gone.
+- Amended 2026-12-10 by [0199](0199-entity-table-per-entity.md): each
+  descriptor names a table of the entities its behaviour names, and the
+  table of every entity is for `velox.Entities` and the test factory.
 
 ## Context
 

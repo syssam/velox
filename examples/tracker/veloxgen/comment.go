@@ -98,6 +98,11 @@ func (*Comment) VeloxMeta() *velox.Meta[Comment] { return commentMeta.Load(comme
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Comment) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Comment) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // commentDescriptor describes Comment to velox: its table, columns, edges, checks and behaviour.
 func commentDescriptor() velox.Descriptor[Comment] {
 	return velox.Descriptor[Comment]{
@@ -128,8 +133,7 @@ func commentDescriptor() velox.Descriptor[Comment] {
 			velox.EdgeTo[Issue]("issue", commentColIssueID, issueColID),
 			velox.EdgeTo[User]("author", commentColAuthorID, userColID),
 		},
-		Entities: veloxEntityTable,
-		Schema:   veloxschema.Comment{},
+		Schema: veloxschema.Comment{},
 		FieldPtr: func(x *Comment, i int) any {
 			switch i {
 			case commentColID:

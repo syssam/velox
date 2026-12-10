@@ -66,6 +66,11 @@ func (*Remark) VeloxMeta() *velox.Meta[Remark] { return remarkMeta.Load(remarkDe
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Remark) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Remark) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // remarkDescriptor describes Remark to velox: its table, columns and edges.
 func remarkDescriptor() velox.Descriptor[Remark] {
 	return velox.Descriptor[Remark]{
@@ -79,7 +84,6 @@ func remarkDescriptor() velox.Descriptor[Remark] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeTo[Paper]("paper", remarkColPaperID, paperColID),
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *Remark, i int) any {
 			switch i {
 			case remarkColID:

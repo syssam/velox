@@ -37,11 +37,12 @@ type Descriptor[E any] struct {
 	Bidi    bool
 	Indexes []IndexInfo
 	Edges   []EdgeDescriptor // in the order of the generated relation handles
-	// Entities returns the table of the generated package's entities, in
-	// which a condition by name, velox.HasEdge, HasEdgeWith and
-	// FieldInSelect, finds its target when its statement runs. For generated
-	// code: velox-gen gives every descriptor of a package whose schema
-	// declares behaviour the one table. nil when none.
+	// Entities returns the entity's table of entities, in which a
+	// condition by name on it, velox.HasEdge, HasEdgeWith and
+	// FieldInSelect, finds its target when its statement runs. For
+	// generated code: velox-gen gives a table of the entities the schema's
+	// behaviour names, or of every entity of the package when it cannot
+	// tell which (ADR 0199). nil when none.
 	Entities     func() *EntityTable
 	FieldPtr     func(x *E, i int) any // &x.<field of column i>
 	EdgeFieldPtr func(x *E, i int) any // &x.Edges.<field of edge i> in generated code: a *One[T] or *Many[T]

@@ -57,6 +57,11 @@ func (*Owner) VeloxMeta() *velox.Meta[Owner] { return ownerMeta.Load(ownerDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Owner) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Owner) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // ownerDescriptor describes Owner to velox: its table and columns.
 func ownerDescriptor() velox.Descriptor[Owner] {
 	return velox.Descriptor[Owner]{
@@ -80,7 +85,6 @@ func ownerDescriptor() velox.Descriptor[Owner] {
 			{Field: "Name", Name: "name"},
 		},
 		PrimaryKey: []int{ownerColID},
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *Owner, i int) any {
 			switch i {
 			case ownerColID:

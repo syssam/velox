@@ -49,6 +49,11 @@ func (*Note) VeloxMeta() *velox.Meta[Note] { return noteMeta.Load(noteDescriptor
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Note) VeloxKey(int64) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Note) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // noteDescriptor describes Note to velox: its table, columns and behaviour.
 func noteDescriptor() velox.Descriptor[Note] {
 	return velox.Descriptor[Note]{
@@ -59,7 +64,6 @@ func noteDescriptor() velox.Descriptor[Note] {
 			{Field: "Text", Name: "text"},
 		},
 		PrimaryKey: []int{noteColID},
-		Entities:   veloxEntityTable,
 		Schema:     schema.Note{},
 		FieldPtr: func(x *Note, i int) any {
 			switch i {

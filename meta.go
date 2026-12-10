@@ -80,7 +80,7 @@ func CheckEntity[E any, PE Entity[E]]() error {
 // metadata stays as it was.
 func Entities[E any, PE Entity[E]]() ([]*EntityInfo, error) {
 	m := PE(nil).VeloxMeta()
-	return engine.PackageEntities(m.d.Info, m.d.Err)
+	return engine.PackageEntities(engine.FullTable(PE(nil)), m.d.Info, m.d.Err)
 }
 
 // HasRowFilter reports whether entity E's rows are filtered for reads: by an

@@ -67,7 +67,7 @@ func e2eModule(t *testing.T, cfg Config, schemaDirs, userDirs []string, testFile
 		}
 	}
 	// As velox-gen does: the behaviour's names are checked before generating.
-	if _, err = NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, cfg.Bound, cfg.Mixins, offline()); err != nil {
+	if cfg.Tables, _, err = NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, cfg.Bound, cfg.Mixins, offline()); err != nil {
 		t.Fatal(err)
 	}
 	out, err := Generate(g, cfg)

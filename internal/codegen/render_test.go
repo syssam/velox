@@ -127,6 +127,10 @@ func goldenGenerate(t *testing.T, name string, cfg Config) ([]File, error) {
 	if cfg.Mixins, err = NewCache().MixinBehaviour(t.Context(), dir, "./schema", g, offline()); err != nil {
 		t.Fatal(err)
 	}
+	// As velox-gen does: the entity tables are what the behaviour names.
+	if cfg.Tables, _, err = NewCache().CheckBehaviour(t.Context(), dir, "./schema", g, cfg.Bound, cfg.Mixins, offline()); err != nil {
+		t.Fatal(err)
+	}
 	return Generate(g, cfg)
 }
 

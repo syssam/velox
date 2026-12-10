@@ -61,6 +61,11 @@ func (*Topic) VeloxMeta() *velox.Meta[Topic] { return topicMeta.Load(topicDescri
 // VeloxKey names the key's type for Query.IDs. It does nothing.
 func (*Topic) VeloxKey(string) {}
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*Topic) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // topicDescriptor describes Topic to velox: its table, columns, edges and checks.
 func topicDescriptor() velox.Descriptor[Topic] {
 	return velox.Descriptor[Topic]{
@@ -73,7 +78,6 @@ func topicDescriptor() velox.Descriptor[Topic] {
 		Edges: []velox.EdgeDescriptor{
 			velox.EdgeThrough[PaperTopic, Paper]("papers", topicColID, paperTopicColTopicID, paperTopicColPaperID, paperColID),
 		},
-		Entities: veloxEntityTable,
 		FieldPtr: func(x *Topic, i int) any {
 			switch i {
 			case topicColID:

@@ -18,6 +18,11 @@ type Config struct {
 
 	// GenPath is the generated package's import path.
 	GenPath string
+
+	// Tables are the entities each entity's table holds (CheckBehaviour).
+	// When nil, or Open, every descriptor of a package with behaviour names
+	// the table of every entity.
+	Tables *EntityTables
 }
 
 // Bound says which of an entity's methods the schema package declares, so
@@ -59,8 +64,8 @@ type Out struct {
 	UserDoc    bool   // Config.UserDoc
 	GenPath    string // Config.GenPath
 	// EntityTable says some entity has behaviour: velox.go then declares the
-	// package's velox.EntityTable, and every Descriptor names it, so that a
-	// condition by name finds its target when its statement runs.
+	// package's velox.EntityTable of every entity, which each entity's
+	// VeloxEntities method returns for velox.Entities and veloxtest.Create.
 	EntityTable bool
 	// Privacy says some schema's Policy is written with velox's privacy
 	// package (Bound.Privacy): Render then writes privacy/privacy.go, the
@@ -80,6 +85,15 @@ type OutEntity struct {
 	Bidi                                     bool   // the join entity of a bidirectional self edge: its Descriptor says Bidi
 	Comment                                  string // the Comment annotation's text, "" when none
 	Bound                                    Bound
+
+	// Entities is the function of the entity table the Descriptor names,
+	// in which a condition by name on the entity finds its target: the
+	// package's veloxEntityTable, the entity's own table of OwnTable, or ""
+	// for none.
+	Entities string
+	// OwnTable are the entities of the entity's own table, in the order of
+	// Out.Entities: those its behaviour names (Config.Tables).
+	OwnTable []*OutEntity
 
 	// Imports are the import paths this entity's file needs besides velox and
 	// the schema package: those of its fields' Go types, and the standard
@@ -186,4 +200,4 @@ const privacyPkg = "github.com/syssam/velox/privacy"
 // the velox.GeneratedCodeIsVersionN guard in every generated file.
 // testdata/golden/shape.txt records it with a hash of the golden code's
 // shape, and a test fails when the shape changes and it does not.
-const GeneratedCodeVersion = 35
+const GeneratedCodeVersion = 36

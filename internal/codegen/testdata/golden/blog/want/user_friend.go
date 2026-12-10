@@ -41,6 +41,11 @@ func (*UserFriend) VeloxMeta() *velox.Meta[UserFriend] {
 	return userFriendMeta.Load(userFriendDescriptor)
 }
 
+// VeloxEntities returns the table of every entity of the package, for
+// velox.Entities and veloxtest.Create. It is called by velox, not by
+// applications.
+func (*UserFriend) VeloxEntities() *velox.EntityTable { return veloxEntityTable() }
+
 // userFriendDescriptor describes UserFriend to velox: its table and columns.
 func userFriendDescriptor() velox.Descriptor[UserFriend] {
 	return velox.Descriptor[UserFriend]{
@@ -51,7 +56,6 @@ func userFriendDescriptor() velox.Descriptor[UserFriend] {
 		},
 		PrimaryKey: []int{userFriendColUserID, userFriendColFriendID},
 		Bidi:       true,
-		Entities:   veloxEntityTable,
 		FieldPtr: func(x *UserFriend, i int) any {
 			switch i {
 			case userFriendColUserID:
