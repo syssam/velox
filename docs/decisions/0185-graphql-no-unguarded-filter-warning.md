@@ -56,7 +56,30 @@ Kept:
 
 Under `orderfields=all`, which orders such a field without refusing it,
 `OrderUnguarded` now changes nothing. Its only effect there was to silence
-the warning.
+the warning. (Amended 2026-12-10, below.)
+
+## Amendment, 2026-12-10: orderfields=all leaves a guarded field out
+
+The paragraph above made `orderfields=all` order every field with an
+application directive. An order is not a filter the application's field
+control sees as a field: the cursors carry the field's value, and a client
+can binary-search a hidden value by where a node sorts. Hasura refuses an
+order by a column the role cannot select.
+
+So under `orderfields=all`:
+
+- A field with an application directive is left out of the order enum,
+  without a warning.
+- `graphql.OrderUnguarded` on it lists it, under `OrderField`'s name or
+  its upper snake case name. Alone, it is no longer "says nothing" there.
+- `graphql.OrderField` on it without `OrderUnguarded` is refused, as under
+  `orderfields=annotated`.
+- `OrderUnguarded` without `OrderField` on a field with no application
+  directive says nothing and is refused.
+
+An application whose directives guard no reads (nextapp's `@sensitive`)
+adds `graphql.OrderUnguarded()` to each field it orders by. Its order enum
+loses those values until it does. Test: `TestOrderFieldsAll`.
 
 ## Consequences
 

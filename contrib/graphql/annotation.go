@@ -143,8 +143,9 @@ type Annotation struct {
 	// OrderField makes a field orderable, under this enum value name; on a
 	// to-many edge, the edge's number of nodes.
 	OrderField string `json:"order_field,omitempty"`
-	// OrderUnguarded allows OrderField on a field with an application
-	// directive, which guards neither the cursors nor the order.
+	// OrderUnguarded allows an order on a field with an application
+	// directive, which guards neither the cursors nor the order: OrderField,
+	// or orderfields=all's order.
 	OrderUnguarded bool `json:"order_unguarded,omitempty"`
 	// OrderVia makes columns of a to-one edge's target orderable, on the
 	// connections to the edge's entity.
@@ -432,8 +433,9 @@ func OrderField(name string) Annotation { return Annotation{OrderField: name} }
 // one other than GraphQL's own. Such a directive guards the field in the type,
 // not the order: the field's values would be in the cursors, and the order of
 // the nodes would reveal them. Without OrderUnguarded the plugin refuses the
-// pair. It applies to a field with OrderField only, and changes nothing under
-// orderfields=all, which orders such a field without refusing it.
+// pair. Under orderfields=all, such a field is left out of the order enum;
+// OrderUnguarded on it, with or without OrderField, lists it. Elsewhere it
+// applies to a field with OrderField only.
 func OrderUnguarded() Annotation { return Annotation{OrderUnguarded: true} }
 
 // OrderVia makes a field of a to-one edge's target orderable, on the

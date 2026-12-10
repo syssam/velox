@@ -3350,7 +3350,7 @@ Each option stands alone, and a value it does not know fails the run.
 | `filters=` | `strict`: an empty `idIn` matches no node | `lenient`: an empty `In`, a false `IsNil` and an empty `or` add nothing, and an empty nested input wraps `veloxgql.ErrEmptyWhereInput` |
 | `node=` | `off` | `on`: `Node`, `node(id:)` and `nodes(ids:)`, for IDs unique across types |
 | `idops=` | `kind`: equality alone for a foreign key | `equality`: equality alone for the key, any field named like a key and an Other field |
-| `orderfields=` | `annotated` | `all`: every orderable field in the order enum |
+| `orderfields=` | `annotated` | `all`: every orderable field in the order enum; a field with an application directive only with `graphql.OrderUnguarded()` |
 | `queryfields=` | `annotated` | `all`: a root field for every type |
 | `optional=` | `nonnull`, as the column is | `nullable` |
 | `requirededges=` | `nullable`, as a policy may hide the node | `nonnull` |

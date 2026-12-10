@@ -223,9 +223,10 @@ func orderWarning(field string, f *plugin.Field, a graphql.Annotation) string {
 // graphql.OrderField names it, then every orderable field, in the schema's
 // order, each named by its graphql.OrderField or orderName. The fields are
 // those of the entity's that are neither sensitive nor left out of the type
-// or the order: a foreign key it declares too, and an implicit one never. No
-// directive guards the order here: an application's directive there is its
-// own.
+// or the order: a foreign key it declares too, and an implicit one never. A
+// field with an application directive is listed only with
+// graphql.OrderUnguarded: the directive guards the field, not the order, and
+// the cursors would carry its values and the order would reveal them.
 func allOrder(o *object, ord *order, by map[string]string) error {
 	e := o.ent
 	add := func(i int) error {
@@ -242,7 +243,8 @@ func allOrder(o *object, ord *order, by map[string]string) error {
 		a := o.fanns[i]
 		switch {
 		case o.hasID && i == e.PrimaryKey[0], f.Implicit != "", f.Sensitive, !orderable(f, a),
-			a.Skip&(graphql.SkipType|graphql.SkipOrderField) != 0:
+			a.Skip&(graphql.SkipType|graphql.SkipOrderField) != 0,
+			appDirective(a) != "" && !a.OrderUnguarded:
 			continue
 		}
 		if err := add(i); err != nil {

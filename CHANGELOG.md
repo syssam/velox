@@ -17,6 +17,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- velox-graphql's `orderfields=all` leaves a field with an application
+  directive out of the order enum unless `graphql.OrderUnguarded()` is on
+  it: the cursors carry the value and the order reveals it. An
+  `OrderField` on such a field without `OrderUnguarded` is refused, as
+  under `orderfields=annotated` (ADR 0185, amended).
 - A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
   `AfterRollback` functions of savepoints that rolled back (ADR 0111).
 - A generated connection skips a nil term of `orderBy`, which Go code can

@@ -96,7 +96,8 @@
 // An order is not guarded: the cursors hold the field's values and the order
 // of the nodes reveals them. So OrderField on a field with an application
 // directive, any but GraphQL's own (@deprecated…), fails generation unless
-// OrderUnguarded allows it.
+// OrderUnguarded allows it. orderfields=all leaves such a field out of the
+// order enum unless OrderUnguarded allows it.
 //
 // A directive is field-level access, as is gqlgen's srv.AroundFields;
 // row-level access, which rows a caller may read, is the entity's

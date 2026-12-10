@@ -92,7 +92,7 @@ func orderThing(t *testing.T) *plugin.Model {
 	hidden := field("hidden", "string")
 	hidden.Annotations = ann(t, graphql.Skip(graphql.SkipOrderField))
 	tagged := field("tagged", "string")
-	tagged.Annotations = ann(t, graphql.OrderField("TAG"), sensitiveDir())
+	tagged.Annotations = ann(t, graphql.OrderField("TAG"), graphql.OrderUnguarded(), sensitiveDir())
 	e := entity("Thing",
 		field("name", "string"), text, field("created_at", "time"), field("count", "int"),
 		field("small", "int32"), field("big", "int64"), field("active", "bool"), status,
@@ -108,12 +108,10 @@ func orderThing(t *testing.T) *plugin.Model {
 }
 
 // annotatedOrder strips from orderThing what orderfields=annotated refuses:
-// an order on a json field and an unguarded order on a field with a
-// directive.
+// an order on a json field.
 func annotatedOrder(t *testing.T, m *plugin.Model) *plugin.Model {
 	t.Helper()
 	m.Entities[0].Fields[10].Annotations = nil // data
-	m.Entities[0].Fields[14].Annotations = ann(t, graphql.OrderField("TAG"), graphql.OrderUnguarded(), sensitiveDir())
 	return m
 }
 
@@ -121,9 +119,10 @@ func annotatedOrder(t *testing.T, m *plugin.Model) *plugin.Model {
 // first, as its OrderField asks, then each string that is not Text, time,
 // int, int64, bool, enum and float in the schema's order, named by its
 // OrderField or its name upper-cased; a foreign key it declares too; an
-// Other field (a decimal) only when its OrderField asks. An
-// application's directive does not guard the order. By default the order is
-// the annotated fields alone, and a directive guards it.
+// Other field (a decimal) only when its OrderField asks. A field with an
+// application directive is listed only with OrderUnguarded, as under
+// orderfields=annotated: the cursors would carry its values and the order
+// would reveal them. By default the order is the annotated fields alone.
 func TestOrderFieldsAll(t *testing.T) {
 	m := orderThing(t)
 	s, sdl := loadWith(t, m, Config{OrderFields: "all"}, "scalar Decimal\n"+sensitiveDecl)
@@ -135,11 +134,35 @@ func TestOrderFieldsAll(t *testing.T) {
 		t.Errorf("tagged lost its directive:\n%s", sdl)
 	}
 
-	if _, err := Render(m); err == nil || !strings.Contains(err.Error(), "graphql.OrderField on a json field") {
+	// A directive's field is left out of the order unless OrderUnguarded
+	// allows it; an OrderField on it without OrderUnguarded is refused.
+	m.Entities[0].Fields[14].Annotations = ann(t, sensitiveDir())
+	s, sdl = loadWith(t, m, Config{OrderFields: "all"}, "scalar Decimal\n"+sensitiveDecl)
+	want = []string{"ID", "NAME", "CREATED_AT", "COUNT", "BIG", "ACTIVE", "STATUS", "RATIO", "AMOUNT", "CUSTOMER_ID"}
+	if got := enumValuesOf(s, "ThingOrderField"); !slices.Equal(got, want) {
+		t.Errorf("a directive's field: %v, want %v\n%s", got, want, sdl)
+	}
+	m.Entities[0].Fields[14].Annotations = ann(t, graphql.OrderUnguarded(), sensitiveDir())
+	s, sdl = loadWith(t, m, Config{OrderFields: "all"}, "scalar Decimal\n"+sensitiveDecl)
+	want = []string{"ID", "NAME", "CREATED_AT", "COUNT", "BIG", "ACTIVE", "STATUS", "RATIO", "AMOUNT", "TAGGED", "CUSTOMER_ID"}
+	if got := enumValuesOf(s, "ThingOrderField"); !slices.Equal(got, want) {
+		t.Errorf("OrderUnguarded on a directive's field: %v, want %v\n%s", got, want, sdl)
+	}
+	m.Entities[0].Fields[14].Annotations = ann(t, graphql.OrderField("TAG"), sensitiveDir())
+	if _, err := RenderConfig(m, Config{OrderFields: "all"}); err == nil || !strings.Contains(err.Error(), "add graphql.OrderUnguarded()") {
+		t.Errorf("all, an OrderField on a field with a directive: %v", err)
+	}
+	m.Entities[0].Fields[1].Annotations = ann(t, graphql.OrderUnguarded()) // name, no directive
+	m.Entities[0].Fields[14].Annotations = nil
+	if _, err := RenderConfig(m, Config{OrderFields: "all"}); err == nil || !strings.Contains(err.Error(), "field name: graphql.OrderUnguarded without graphql.OrderField or an application directive says nothing") {
+		t.Errorf("all, OrderUnguarded alone on a field with no directive: %v", err)
+	}
+
+	if _, err := Render(orderThing(t)); err == nil || !strings.Contains(err.Error(), "graphql.OrderField on a json field") {
 		t.Errorf("annotated, an order on a json field: %v", err)
 	}
-	m = orderThing(t)
-	m.Entities[0].Fields[10].Annotations = nil
+	m = annotatedOrder(t, orderThing(t))
+	m.Entities[0].Fields[14].Annotations = ann(t, graphql.OrderField("TAG"), sensitiveDir())
 	if _, err := Render(m); err == nil || !strings.Contains(err.Error(), "add graphql.OrderUnguarded()") {
 		t.Errorf("annotated, an order on a field with a directive: %v", err)
 	}
@@ -175,11 +198,11 @@ func TestOrderFieldsAllWarns(t *testing.T) {
 	}
 }
 
-// A field with an application directive keeps its where predicates and its
-// order value without a warning: the directive guards the field in the type,
-// and which caller may filter or order by it is the application's access
-// control, as under entgql (ADR 0185). The output carries no directive on the
-// predicate.
+// A field with an application directive keeps its where predicates without
+// a warning: the directive guards the field in the type, and which caller
+// may filter by it is the application's access control, as under entgql
+// (ADR 0185). Under orderfields=all it is left out of the order without a
+// warning. The output carries no directive on the predicate.
 func TestDirectiveFieldFiltersAndOrdersWithoutWarning(t *testing.T) {
 	tagged := func(anns ...graphql.Annotation) *plugin.Model {
 		m := annotatedOrder(t, orderThing(t))

@@ -49,7 +49,8 @@
 //     (id, *_id, *ID) and to an Other field; idops=kind, the default, gives
 //     equality alone to a foreign key and its kind's operators to every
 //     other field.
-//   - orderfields=all lists every orderable field in the order enum;
+//   - orderfields=all lists every orderable field in the order enum, but
+//     one with an application directive only with graphql.OrderUnguarded;
 //     orderfields=annotated, the default, those with graphql.OrderField.
 //   - queryfields=all gives every type a root Query field;
 //     queryfields=annotated, the default, those with graphql.QueryField.
