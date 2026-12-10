@@ -9,7 +9,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // Groups is the edge groups: a connection to the Group nodes it leads to. Its
 // queries batch with the same edge of every row on u's page.
@@ -103,8 +103,9 @@ type UserEdge struct {
 type UserPaginateOption struct{}
 
 // PaginateQuery is the connection to the User nodes q returns, ordered by the
-// key, and paged by the other arguments: velox.Query's Paginate. q must not be
-// ordered, and must select the key.
+// key, and paged by the other arguments: velox.Query's Paginate. q may be
+// ordered by expressions and by the node's own columns, which come before
+// orderBy, and must select the key.
 func (*User) PaginateQuery(
 	ctx context.Context, q velox.Query[User],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -172,7 +173,7 @@ type CreateUserInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateUserInput) Setters() ([]velox.Setter[User], error) {
-	var set []velox.Setter[User]
+	set := make([]velox.Setter[User], 0, 2)
 	set = append(set, Users.Name.Set(in.Name))
 	if len(in.GroupIDs) > 0 {
 		groupIDs, err := gqlgraph.IDs("CreateUserInput.groupIDs", in.GroupIDs)
@@ -219,7 +220,7 @@ type UpdateUserInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdateUserInput) Setters() ([]velox.Setter[User], error) {
-	var set []velox.Setter[User]
+	set := make([]velox.Setter[User], 0, 8)
 	if v := in.Name; v != nil {
 		set = append(set, Users.Name.Set(*v))
 	}

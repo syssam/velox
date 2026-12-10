@@ -11,7 +11,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // SalesOrderEntryStatus is SalesOrderStatus, under the name graphql.Type gives the GraphQL enum.
 type SalesOrderEntryStatus = SalesOrderStatus
@@ -113,8 +113,9 @@ func WithSalesOrderFilter(where *SalesOrderWhereInput) SalesOrderPaginateOption 
 
 // PaginateQuery is the connection to the SalesOrder nodes q returns, filtered
 // by where, ordered by orderBy and then the key, and paged by the other
-// arguments: velox.Query's Paginate. q must not be ordered, and must select the
-// key and the order columns.
+// arguments: velox.Query's Paginate. q may be ordered by expressions and by the
+// node's own columns, which come before orderBy, and must select the key and
+// the order columns.
 func (*SalesOrder) PaginateQuery(
 	ctx context.Context, q velox.Query[SalesOrder],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -307,7 +308,7 @@ type CreateSalesOrderInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateSalesOrderInput) Setters() ([]velox.Setter[SalesOrder], error) {
-	var set []velox.Setter[SalesOrder]
+	set := make([]velox.Setter[SalesOrder], 0, 7)
 	set = append(set, SalesOrders.OrganizationID.Set(in.OrganizationID))
 	set = append(set, SalesOrders.ImageURL.Set(in.ImageURL))
 	set = append(set, SalesOrders.Total.Set(in.Total))

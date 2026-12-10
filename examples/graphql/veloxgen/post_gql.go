@@ -13,7 +13,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // MarshalGQL writes e as its value of the GraphQL enum PostStatus.
 func (e PostStatus) MarshalGQL(w io.Writer) {
@@ -130,8 +130,9 @@ func WithPostFilter(where *PostWhereInput) PostPaginateOption {
 
 // PaginateQuery is the connection to the Post nodes q returns, filtered by
 // where, ordered by orderBy and then the key, and paged by the other arguments:
-// velox.Query's Paginate. q must not be ordered, and must select the key and
-// the order columns.
+// velox.Query's Paginate. q may be ordered by expressions and by the node's own
+// columns, which come before orderBy, and must select the key and the order
+// columns.
 func (*Post) PaginateQuery(
 	ctx context.Context, q velox.Query[Post],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -170,6 +171,9 @@ func newPostConnection(
 ) (*PostConnection, error) {
 	args := gqlgraph.Args{After: after, First: first, Before: before, Last: last, Where: gqlgraph.WhereOf(where, (*PostWhereInput).Predicate)}
 	for _, o := range orderBy {
+		if o == nil {
+			continue
+		}
 		args.Order = append(args.Order, gqlgraph.Order{Field: string(o.Field), Direction: o.Direction})
 	}
 	c, err := gqlgraph.Paginate(ctx, from, &postType, args)
@@ -364,7 +368,7 @@ type CreatePostInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreatePostInput) Setters() ([]velox.Setter[Post], error) {
-	var set []velox.Setter[Post]
+	set := make([]velox.Setter[Post], 0, 6)
 	set = append(set, Posts.Title.Set(in.Title))
 	if v := in.Status; v != nil {
 		set = append(set, Posts.Status.Set(*v))
@@ -425,7 +429,7 @@ type UpdatePostInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdatePostInput) Setters() ([]velox.Setter[Post], error) {
-	var set []velox.Setter[Post]
+	set := make([]velox.Setter[Post], 0, 10)
 	if v := in.Title; v != nil {
 		set = append(set, Posts.Title.Set(*v))
 	}

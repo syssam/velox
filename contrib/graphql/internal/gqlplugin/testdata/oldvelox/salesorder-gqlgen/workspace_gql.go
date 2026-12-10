@@ -9,7 +9,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // WorkspaceConnection is the GraphQL type WorkspaceConnection. Its fields run
 // their queries when gqlgen resolves them.
@@ -60,8 +60,9 @@ type WorkspaceEdge struct {
 type WorkspacePaginateOption struct{}
 
 // PaginateQuery is the connection to the Workspace nodes q returns, ordered by
-// the key, and paged by the other arguments: velox.Query's Paginate. q must not
-// be ordered, and must select the key.
+// the key, and paged by the other arguments: velox.Query's Paginate. q may be
+// ordered by expressions and by the node's own columns, which come before
+// orderBy, and must select the key.
 func (*Workspace) PaginateQuery(
 	ctx context.Context, q velox.Query[Workspace],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,

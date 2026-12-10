@@ -12,7 +12,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // UsingPredicateGQL is the field using_predicate as JSON, the GraphQL scalar it
 // is: gqlgen binds the field to it.
@@ -104,8 +104,9 @@ func WithDeviceFilter(where *DeviceWhereInput) DevicePaginateOption {
 
 // PaginateQuery is the connection to the Device nodes q returns, filtered by
 // where, ordered by orderBy and then the key, and paged by the other arguments:
-// velox.Query's Paginate. q must not be ordered, and must select the key and
-// the order columns.
+// velox.Query's Paginate. q may be ordered by expressions and by the node's own
+// columns, which come before orderBy, and must select the key and the order
+// columns.
 func (*Device) PaginateQuery(
 	ctx context.Context, q velox.Query[Device],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -382,7 +383,7 @@ type CreateDeviceInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateDeviceInput) Setters() ([]velox.Setter[Device], error) {
-	var set []velox.Setter[Device]
+	set := make([]velox.Setter[Device], 0, 9)
 	set = append(set, Devices.IPAddress.Set(in.IPAddress))
 	set = append(set, Devices.APIName.Set(in.APIName))
 	set = append(set, Devices.HasAPIAccess.Set(in.HasAPIAccess))
@@ -442,7 +443,7 @@ type UpdateDeviceInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdateDeviceInput) Setters() ([]velox.Setter[Device], error) {
-	var set []velox.Setter[Device]
+	set := make([]velox.Setter[Device], 0, 13)
 	if v := in.IPAddress; v != nil {
 		set = append(set, Devices.IPAddress.Set(*v))
 	}

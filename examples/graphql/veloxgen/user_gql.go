@@ -13,7 +13,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // MarshalGQL writes e as its value of the GraphQL enum UserRole.
 func (e UserRole) MarshalGQL(w io.Writer) {
@@ -122,8 +122,9 @@ func WithUserFilter(where *UserWhereInput) UserPaginateOption {
 
 // PaginateQuery is the connection to the User nodes q returns, filtered by
 // where, ordered by orderBy and then the key, and paged by the other arguments:
-// velox.Query's Paginate. q must not be ordered, and must select the key and
-// the order columns.
+// velox.Query's Paginate. q may be ordered by expressions and by the node's own
+// columns, which come before orderBy, and must select the key and the order
+// columns.
 func (*User) PaginateQuery(
 	ctx context.Context, q velox.Query[User],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -319,7 +320,7 @@ type CreateUserInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateUserInput) Setters() ([]velox.Setter[User], error) {
-	var set []velox.Setter[User]
+	set := make([]velox.Setter[User], 0, 4)
 	set = append(set, Users.Name.Set(in.Name))
 	set = append(set, Users.Email.Set(in.Email))
 	if v := in.Role; v != nil {
@@ -349,7 +350,7 @@ type UpdateUserInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdateUserInput) Setters() ([]velox.Setter[User], error) {
-	var set []velox.Setter[User]
+	set := make([]velox.Setter[User], 0, 4)
 	if v := in.Name; v != nil {
 		set = append(set, Users.Name.Set(*v))
 	}

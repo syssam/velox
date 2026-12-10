@@ -11,7 +11,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // MarshalGQL writes e as its value of the GraphQL enum PostStatus.
 func (e PostStatus) MarshalGQL(w io.Writer) {
@@ -132,7 +132,8 @@ func WithPostFilter(where *PostWhereInput) PostPaginateOption {
 
 // PaginateQuery is the connection to the Post nodes q returns, filtered by
 // where, ordered by the key, and paged by the other arguments: velox.Query's
-// Paginate. q must not be ordered, and must select the key.
+// Paginate. q may be ordered by expressions and by the node's own columns,
+// which come before orderBy, and must select the key.
 func (*Post) PaginateQuery(
 	ctx context.Context, q velox.Query[Post],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -288,7 +289,7 @@ type CreatePostInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreatePostInput) Setters() ([]velox.Setter[Post], error) {
-	var set []velox.Setter[Post]
+	set := make([]velox.Setter[Post], 0, 10)
 	set = append(set, Posts.Title.Set(in.Title))
 	set = append(set, Posts.Slug.Set(in.Slug))
 	if v := in.Status; v != nil {
@@ -365,7 +366,7 @@ type UpdatePostInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdatePostInput) Setters() ([]velox.Setter[Post], error) {
-	var set []velox.Setter[Post]
+	set := make([]velox.Setter[Post], 0, 15)
 	if v := in.Title; v != nil {
 		set = append(set, Posts.Title.Set(*v))
 	}

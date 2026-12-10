@@ -19,6 +19,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 - A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
   `AfterRollback` functions of savepoints that rolled back (ADR 0111).
+- A generated connection skips a nil term of `orderBy`, which Go code can
+  pass, where it panicked. A generated `Setters` sizes its slice for its
+  input's fields. `PaginateQuery`'s doc says q may be ordered by
+  expressions and the node's own columns (ADR 0166).
+  `veloxgql.GeneratedCodeIsVersion35` replaces Version34.
 - `veloxgql.WithoutNarrowing()` makes generated connections and edges read
   every column, as an application needs whose own resolvers, directives or
   hooks read columns a client may not select; edges still batch.

@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // MarshalGQL writes e as a GraphQL String, its stored value: the field
 // visibility of Group is a String, as graphql.Skip(graphql.SkipEnumField) asks.
@@ -103,8 +103,8 @@ func WithGroupOrder(orderBy *GroupOrder) GroupPaginateOption {
 
 // PaginateQuery is the connection to the Group nodes q returns, ordered by
 // orderBy and then the key, and paged by the other arguments: velox.Query's
-// Paginate. q must not be ordered, and must select the key and the order
-// columns.
+// Paginate. q may be ordered by expressions and by the node's own columns,
+// which come before orderBy, and must select the key and the order columns.
 func (*Group) PaginateQuery(
 	ctx context.Context, q velox.Query[Group],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,

@@ -31,3 +31,14 @@ func TestZeroConnectionIsEmpty(t *testing.T) {
 		t.Fatalf("TotalCount() = %d, %v; want 0 and no error", n, err)
 	}
 }
+
+// TestNilOrderTermDoesNotPanic: a nil term of orderBy, which Go code can
+// pass though the SDL's [PostOrder!] cannot, orders nothing: it panicked.
+func TestNilOrderTermDoesNotPanic(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("panic: %v", r)
+		}
+	}()
+	_, _ = (&veloxgen.Post{}).AuthorPosts(context.Background(), nil, nil, nil, nil, []*veloxgen.PostOrder{nil}, nil)
+}

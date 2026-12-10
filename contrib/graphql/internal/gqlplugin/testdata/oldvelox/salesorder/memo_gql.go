@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // MemoConnection is the GraphQL type MemoConnection. Its fields run their
 // queries when they are resolved.
@@ -67,8 +67,8 @@ func WithMemoOrder(orderBy *MemoOrder) MemoPaginateOption {
 
 // PaginateQuery is the connection to the Memo nodes q returns, ordered by
 // orderBy and then the key, and paged by the other arguments: velox.Query's
-// Paginate. q must not be ordered, and must select the key and the order
-// columns.
+// Paginate. q may be ordered by expressions and by the node's own columns,
+// which come before orderBy, and must select the key and the order columns.
 func (*Memo) PaginateQuery(
 	ctx context.Context, q velox.Query[Memo],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,

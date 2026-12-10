@@ -12,7 +12,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // Label is Tag under its GraphQL type name, so that gqlgen's autobind finds the
 // Go type of the GraphQL type Label.
@@ -90,8 +90,9 @@ func WithLabelFilter(where *LabelWhereInput) LabelPaginateOption {
 
 // PaginateQuery is the connection to the Label nodes q returns, filtered by
 // where, ordered by orderBy and then the key, and paged by the other arguments:
-// velox.Query's Paginate. q must not be ordered, and must select the key and
-// the order columns.
+// velox.Query's Paginate. q may be ordered by expressions and by the node's own
+// columns, which come before orderBy, and must select the key and the order
+// columns.
 func (*Tag) PaginateQuery(
 	ctx context.Context, q velox.Query[Tag],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -266,7 +267,7 @@ type CreateLabelInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateLabelInput) Setters() ([]velox.Setter[Tag], error) {
-	var set []velox.Setter[Tag]
+	set := make([]velox.Setter[Tag], 0, 3)
 	set = append(set, Tags.Name.Set(in.Name))
 	set = append(set, Tags.Rank.Set(in.Rank))
 	if len(in.PostIDs) > 0 {
@@ -305,7 +306,7 @@ type UpdateLabelInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdateLabelInput) Setters() ([]velox.Setter[Tag], error) {
-	var set []velox.Setter[Tag]
+	set := make([]velox.Setter[Tag], 0, 5)
 	if v := in.Name; v != nil {
 		set = append(set, Tags.Name.Set(*v))
 	}

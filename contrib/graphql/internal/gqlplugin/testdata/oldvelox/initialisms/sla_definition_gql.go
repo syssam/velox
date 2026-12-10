@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // Devices is the edge devices: a connection to the Device nodes it leads to.
 // Its queries batch with the same edge of every row on s's page.
@@ -86,8 +86,9 @@ func WithSLADefinitionFilter(where *SLADefinitionWhereInput) SLADefinitionPagina
 
 // PaginateQuery is the connection to the SLADefinition nodes q returns,
 // filtered by where, ordered by orderBy and then the key, and paged by the
-// other arguments: velox.Query's Paginate. q must not be ordered, and must
-// select the key and the order columns.
+// other arguments: velox.Query's Paginate. q may be ordered by expressions and
+// by the node's own columns, which come before orderBy, and must select the key
+// and the order columns.
 func (*SLADefinition) PaginateQuery(
 	ctx context.Context, q velox.Query[SLADefinition],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -247,7 +248,7 @@ type CreateSLADefinitionInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateSLADefinitionInput) Setters() ([]velox.Setter[SLADefinition], error) {
-	var set []velox.Setter[SLADefinition]
+	set := make([]velox.Setter[SLADefinition], 0, 2)
 	set = append(set, SLADefinitions.Name.Set(in.Name))
 	if len(in.DeviceIDs) > 0 {
 		deviceIDs, err := gqlgraph.IDs("CreateSLADefinitionInput.deviceIDs", in.DeviceIDs)
@@ -282,7 +283,7 @@ type UpdateSLADefinitionInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdateSLADefinitionInput) Setters() ([]velox.Setter[SLADefinition], error) {
-	var set []velox.Setter[SLADefinition]
+	set := make([]velox.Setter[SLADefinition], 0, 4)
 	if v := in.Name; v != nil {
 		set = append(set, SLADefinitions.Name.Set(*v))
 	}

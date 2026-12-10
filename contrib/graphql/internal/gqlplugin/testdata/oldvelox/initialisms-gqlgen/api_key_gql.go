@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // Devices is the edge devices: a connection to the Device nodes it leads to.
 // Its queries batch with the same edge of every row on a's page.
@@ -86,8 +86,9 @@ func WithAPIKeyFilter(where *APIKeyWhereInput) APIKeyPaginateOption {
 
 // PaginateQuery is the connection to the APIKey nodes q returns, filtered by
 // where, ordered by orderBy and then the key, and paged by the other arguments:
-// velox.Query's Paginate. q must not be ordered, and must select the key and
-// the order columns.
+// velox.Query's Paginate. q may be ordered by expressions and by the node's own
+// columns, which come before orderBy, and must select the key and the order
+// columns.
 func (*APIKey) PaginateQuery(
 	ctx context.Context, q velox.Query[APIKey],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -244,7 +245,7 @@ type CreateAPIKeyInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateAPIKeyInput) Setters() ([]velox.Setter[APIKey], error) {
-	var set []velox.Setter[APIKey]
+	set := make([]velox.Setter[APIKey], 0, 1)
 	set = append(set, APIKeys.Name.Set(in.Name))
 	return gqlgraph.Validate("CreateAPIKeyInput", &aPIKeyType, set)
 }
@@ -262,7 +263,7 @@ type UpdateAPIKeyInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdateAPIKeyInput) Setters() ([]velox.Setter[APIKey], error) {
-	var set []velox.Setter[APIKey]
+	set := make([]velox.Setter[APIKey], 0, 1)
 	if v := in.Name; v != nil {
 		set = append(set, APIKeys.Name.Set(*v))
 	}

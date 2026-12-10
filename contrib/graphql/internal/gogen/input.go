@@ -247,7 +247,7 @@ func (r *renderer) writeSetters(f *file, t *sdl.Type, in string, fs []sdl.InputF
 	f.p("//")
 	f.doc("", "It does no I/O. A value a validator refuses, or a list of more than gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See \"Mutations\" in the documentation of package github.com/syssam/velox/contrib/graphql.")
 	f.p("func (in %s) Setters() ([]%s.Setter[%s], error) {", in, vx, e.Name)
-	f.p("\tvar set []%s.Setter[%s]", vx, e.Name)
+	f.p("\tset := make([]%s.Setter[%s], 0, %d)", vx, e.Name, len(fs))
 	for i, fi := range fs {
 		if s.done[i] {
 			continue

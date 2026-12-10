@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // CustomerConnection is the GraphQL type CustomerConnection. Its fields run
 // their queries when gqlgen resolves them.
@@ -69,8 +69,8 @@ func WithCustomerOrder(orderBy *CustomerOrder) CustomerPaginateOption {
 
 // PaginateQuery is the connection to the Customer nodes q returns, ordered by
 // orderBy and then the key, and paged by the other arguments: velox.Query's
-// Paginate. q must not be ordered, and must select the key and the order
-// columns.
+// Paginate. q may be ordered by expressions and by the node's own columns,
+// which come before orderBy, and must select the key and the order columns.
 func (*Customer) PaginateQuery(
 	ctx context.Context, q velox.Query[Customer],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,

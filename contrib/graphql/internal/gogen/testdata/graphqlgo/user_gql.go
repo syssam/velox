@@ -14,7 +14,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // Account is User under its GraphQL type name.
 type Account = User
@@ -140,7 +140,8 @@ func WithAccountFilter(where *AccountWhereInput) AccountPaginateOption {
 
 // PaginateQuery is the connection to the Account nodes q returns, filtered by
 // where, ordered by the key, and paged by the other arguments: velox.Query's
-// Paginate. q must not be ordered, and must select the key.
+// Paginate. q may be ordered by expressions and by the node's own columns,
+// which come before orderBy, and must select the key.
 func (*User) PaginateQuery(
 	ctx context.Context, q velox.Query[User],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -339,7 +340,7 @@ func (in CreateAccountInput) GoString() string { return in.String() }
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateAccountInput) Setters() ([]velox.Setter[User], error) {
-	var set []velox.Setter[User]
+	set := make([]velox.Setter[User], 0, 17)
 	if v := in.CreatedAt; v != nil {
 		set = append(set, Users.CreatedAt.Set(*v))
 	}

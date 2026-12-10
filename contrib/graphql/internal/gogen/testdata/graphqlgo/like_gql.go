@@ -10,7 +10,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // User is the edge user: the Account it leads to, or nil. It is read in one
 // query with the same edge of every row on l's page.
@@ -75,8 +75,9 @@ type LikeEdge struct {
 type LikePaginateOption struct{}
 
 // PaginateQuery is the connection to the Like nodes q returns, ordered by the
-// key, and paged by the other arguments: velox.Query's Paginate. q must not be
-// ordered, and must select the key.
+// key, and paged by the other arguments: velox.Query's Paginate. q may be
+// ordered by expressions and by the node's own columns, which come before
+// orderBy, and must select the key.
 func (*Like) PaginateQuery(
 	ctx context.Context, q velox.Query[Like],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -154,7 +155,7 @@ type CreateLikeInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateLikeInput) Setters() ([]velox.Setter[Like], error) {
-	var set []velox.Setter[Like]
+	set := make([]velox.Setter[Like], 0, 4)
 	if v := in.Weight; v != nil {
 		set = append(set, Likes.Weight.Set(*v))
 	}

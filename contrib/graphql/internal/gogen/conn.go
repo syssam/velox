@@ -171,7 +171,11 @@ func (r *renderer) writeConnection(f *file, t *sdl.Type) error {
 	if t.Order != nil {
 		if t.MultiOrder {
 			// Paginate refuses more than MaxOrderTerms terms.
+			// A nil term, which Go code can pass, orders nothing.
 			f.p("\tfor _, o := range orderBy {")
+			f.p("\t\tif o == nil {")
+			f.p("\t\t\tcontinue")
+			f.p("\t\t}")
 			f.p("\t\targs.Order = append(args.Order, %s.Order{Field: string(o.Field), Direction: o.Direction})", impl)
 			f.p("\t}")
 		} else {
@@ -471,7 +475,7 @@ func (r *renderer) writePaginate(f *file, t *sdl.Type) {
 		f.p("func %s(where *%sWhereInput) %s { return %[3]s{where: where} }", withFilter(t), n, opt)
 		f.p("")
 	}
-	f.doc("", fmt.Sprintf("PaginateQuery is the connection to the %s nodes q returns, %s, and paged by the other arguments: velox.Query's Paginate. q must not be ordered, and must select %s.", n, strings.Join(how, ", "), selects))
+	f.doc("", fmt.Sprintf("PaginateQuery is the connection to the %s nodes q returns, %s, and paged by the other arguments: velox.Query's Paginate. q may be ordered by expressions and by the node's own columns, which come before orderBy, and must select %s.", n, strings.Join(how, ", "), selects))
 	f.p("%s", signature("func (*"+e.Name+") PaginateQuery", "ctx "+ctx+".Context, q "+velox+".Query["+e.Name+"]",
 		[]string{connParams(f, t)[0], "opts []" + opt}, "(*"+n+"Connection, error)"))
 	if t.Order != nil || t.Where != nil {

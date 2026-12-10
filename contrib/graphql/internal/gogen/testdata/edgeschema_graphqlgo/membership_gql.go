@@ -11,7 +11,7 @@ import (
 	"github.com/syssam/velox/untyped"
 )
 
-const _ = veloxgql.GeneratedCodeIsVersion34
+const _ = veloxgql.GeneratedCodeIsVersion35
 
 // MarshalGQL writes e as its value of the GraphQL enum MembershipRole.
 func (e MembershipRole) MarshalGQL(w io.Writer) {
@@ -103,8 +103,9 @@ type MembershipEdge struct {
 type MembershipPaginateOption struct{}
 
 // PaginateQuery is the connection to the Membership nodes q returns, ordered by
-// the key, and paged by the other arguments: velox.Query's Paginate. q must not
-// be ordered, and must select the key.
+// the key, and paged by the other arguments: velox.Query's Paginate. q may be
+// ordered by expressions and by the node's own columns, which come before
+// orderBy, and must select the key.
 func (*Membership) PaginateQuery(
 	ctx context.Context, q velox.Query[Membership],
 	after *veloxgql.Cursor, first *int, before *veloxgql.Cursor, last *int,
@@ -185,7 +186,7 @@ type CreateMembershipInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in CreateMembershipInput) Setters() ([]velox.Setter[Membership], error) {
-	var set []velox.Setter[Membership]
+	set := make([]velox.Setter[Membership], 0, 4)
 	if v := in.Role; v != nil {
 		set = append(set, Memberships.Role.Set(*v))
 	}
@@ -214,7 +215,7 @@ type UpdateMembershipInput struct {
 // gqlgraph.MaxIDs IDs, is BAD_USER_INPUT naming the field. See "Mutations" in
 // the documentation of package github.com/syssam/velox/contrib/graphql.
 func (in UpdateMembershipInput) Setters() ([]velox.Setter[Membership], error) {
-	var set []velox.Setter[Membership]
+	set := make([]velox.Setter[Membership], 0, 3)
 	if v := in.Role; v != nil {
 		set = append(set, Memberships.Role.Set(*v))
 	}
