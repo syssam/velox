@@ -3174,12 +3174,10 @@ func (User) Annotations() []velox.Annotation {
 A connection breaks ties by the entity's key, as entgql does. With one
 `orderBy` term the key follows that term's direction; with several it is
 ascending. An order whose last term is the key sets the ties' direction
-itself, and nothing follows it. To list the newest first within each
-status, give the entity `graphql.MultiOrder()`, give its declared `id`
-field `graphql.OrderField("ID")`, and send
-`orderBy: [{field: STATUS, direction: ASC}, {field: ID, direction: DESC}]`.
-A resolver sets the default order when a client sends none with the
-generated `With<Entity>Order`.
+itself, and nothing follows it. `graphql.DefaultOrder(graphql.Desc)` on
+the entity sets the key's direction instead: a connection with no
+`orderBy` lists the newest first, and `orderBy: {field: STATUS, direction:
+ASC}` the newest first within each status.
 
 Then generate with the plugin and run gqlgen:
 

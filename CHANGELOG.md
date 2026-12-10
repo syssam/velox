@@ -17,6 +17,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- `graphql.DefaultOrder(graphql.Desc)` sets the direction of an entity's
+  default order, by its key, as entgql's `DefaultXOrder`: a connection with
+  no `orderBy` lists the newest first, and one ordered by another field
+  breaks its ties newest first. Generated code of an entity without it is
+  unchanged.
 - A GraphQL connection whose `orderBy` ends on the key, as
   `[{STATUS, ASC}, {ID, DESC}]`, adds no key term after it, as entgql: its
   SQL and cursors drop the redundant `id ASC`. A cursor taken under such an

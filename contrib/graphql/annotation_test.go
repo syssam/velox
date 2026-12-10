@@ -39,6 +39,7 @@ var annotationCases = []annotationCase{
 	{"Mutations()", graphql.Mutations(), `{"mutations":["create","update"]}`},
 	{"Mutations(one)", graphql.Mutations(graphql.MutationUpdate), `{"mutations":["update"]}`},
 	{"MultiOrder", graphql.MultiOrder(), `{"multi_order":true}`},
+	{"DefaultOrder", graphql.DefaultOrder(graphql.Desc), `{"default_order":"DESC"}`},
 	{"FieldName", graphql.FieldName("fullName"), `{"field_name":"fullName"}`},
 	{"OrderField", graphql.OrderField("CREATED_AT"), `{"order_field":"CREATED_AT"}`},
 	{"OrderUnguarded", graphql.OrderUnguarded(), `{"order_unguarded":true}`},
@@ -209,6 +210,10 @@ func TestMerge(t *testing.T) {
 		got = merge(t, graphql.CreateDefault(3), graphql.FieldName("x"))
 		if string(got.CreateDefault) != "3" {
 			t.Errorf("an unset CreateDefault must not erase: %s", got.CreateDefault)
+		}
+		got = merge(t, graphql.DefaultOrder(graphql.Asc), graphql.DefaultOrder(graphql.Desc))
+		if got = merge(t, got, graphql.FieldName("x")); got.DefaultOrder != graphql.Desc {
+			t.Errorf("DefaultOrder = %q, want the later DESC, which an unset one does not erase", got.DefaultOrder)
 		}
 	})
 	t.Run("bools, lists and maps", func(t *testing.T) {

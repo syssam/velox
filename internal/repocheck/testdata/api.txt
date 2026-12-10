@@ -1741,6 +1741,8 @@ type TimeText = engine.TimeText
 var ErrOrderValue
 
 package contrib/graphql
+const Asc OrderDirection
+const Desc OrderDirection
 const MutationCreate MutationKind
 const MutationUpdate MutationKind
 const OpContains
@@ -1787,6 +1789,7 @@ func (m ResolverMapping) WithComment(comment string) ResolverMapping
 func Connection(on bool) Annotation
 func CreateDefault[T ~bool | ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~float32 | ~float64](v T) Annotation
 func CreateInput(on bool) Annotation
+func DefaultOrder(d OrderDirection) Annotation
 func Deprecated(reason string) Directive
 func Directives(ds ...Directive) Annotation
 func EnableWhereInputs(enable bool) Annotation
@@ -1810,9 +1813,10 @@ func WhereEdge() Annotation
 func WhereInput() Annotation
 func WhereInputEdges(edges ...string) Annotation
 func WhereOps(ops ...WhereOp) Annotation
-type Annotation struct { Skip SkipMode Type string QueryField string QueryFieldDefault bool RelayConnection bool Mutations []MutationKind MultiOrder bool FieldName string OrderField string OrderUnguarded bool OrderVia []ViaOrder Resolvers []ResolverMapping WhereOps WhereOp WhereEdge bool WhereInput bool WhereInputEdges []string Connection *bool MaxList int CreateInput *bool UpdateInput *bool CreateDefault json.RawMessage EnumValues map[string]string Directives []Directive }
+type Annotation struct { Skip SkipMode Type string QueryField string QueryFieldDefault bool RelayConnection bool Mutations []MutationKind MultiOrder bool DefaultOrder OrderDirection FieldName string OrderField string OrderUnguarded bool OrderVia []ViaOrder Resolvers []ResolverMapping WhereOps WhereOp WhereEdge bool WhereInput bool WhereInputEdges []string Connection *bool MaxList int CreateInput *bool UpdateInput *bool CreateDefault json.RawMessage EnumValues map[string]string Directives []Directive }
 type Directive struct { Name string Args map[string]any }
 type MutationKind string
+type OrderDirection string
 type ResolverMapping struct { Field string Type string Comment string }
 type SkipMode uint16
 type ViaOrder struct { Field string Value string }

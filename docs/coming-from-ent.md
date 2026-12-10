@@ -807,6 +807,13 @@ replacement.
   node's own columns, which come before the connection's order
   ([ADR 0166](decisions/0166-keyset-over-expressions.md)). A where input's
   `Pred(ctx)` is entgql's `P()`: a `velox.Pred[T]` for any query.
+- **The default order is an annotation.** entgql generates
+  `DefaultTodoOrder`, ID ascending, which orders a connection with no
+  `orderBy` and breaks its ties. velox's is the same unless the entity has
+  `graphql.DefaultOrder(graphql.Desc)`: then a connection with no `orderBy`
+  lists the newest first, and one ordered by `STATUS` the newest first
+  within each status, with `orderBy` still one term. An `orderBy` that ends
+  on the key adds no key term after it, as in entgql.
 - **No Node by default, and an ID is the key.** entgql's `WithRelaySpec`,
   on by default, turns on Relay connections and `Node` together.
   velox-graphql always writes connections, and writes `Node` only with

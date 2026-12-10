@@ -138,6 +138,9 @@ type Annotation struct {
 	Mutations []MutationKind `json:"mutations,omitempty"`
 	// MultiOrder lets a connection order by a list of fields.
 	MultiOrder bool `json:"multi_order,omitempty"`
+	// DefaultOrder is the direction of the entity's default order, by its
+	// key (DefaultOrder): Asc, Desc, or "" for entgql's.
+	DefaultOrder OrderDirection `json:"default_order,omitempty"`
 	// FieldName renames a field or an edge in GraphQL.
 	FieldName string `json:"field_name,omitempty"`
 	// OrderField makes a field orderable, under this enum value name; on a
@@ -237,6 +240,7 @@ func (a Annotation) Merge(other schema.Annotation) schema.Annotation {
 		QueryFieldDefault: o.QueryFieldDefault || a.QueryFieldDefault,
 		RelayConnection:   o.RelayConnection || a.RelayConnection,
 		MultiOrder:        o.MultiOrder || a.MultiOrder,
+		DefaultOrder:      OrderDirection(pick(string(a.DefaultOrder), string(o.DefaultOrder))),
 		FieldName:         pick(a.FieldName, o.FieldName),
 		OrderField:        pick(a.OrderField, o.OrderField),
 		OrderUnguarded:    o.OrderUnguarded || a.OrderUnguarded,
@@ -394,6 +398,24 @@ const (
 
 // MultiOrder lets the entity's connection order by a list of fields.
 func MultiOrder() Annotation { return Annotation{MultiOrder: true} }
+
+// OrderDirection is the direction of an order: Asc or Desc.
+type OrderDirection string
+
+// The directions of an order, as GraphQL's OrderDirection names them.
+const (
+	Asc  OrderDirection = "ASC"
+	Desc OrderDirection = "DESC"
+)
+
+// DefaultOrder sets the direction of the entity's default order, which is
+// by its key, as entgql's DefaultXOrder is. A connection to the entity
+// orders by it when orderBy is empty, and breaks orderBy's ties by it
+// unless orderBy ends on the key: DefaultOrder(Desc) lists the newest
+// first, and orderBy: {field: STATUS, direction: ASC} the newest first
+// within each status. Without it, entgql's rule holds: the key in the
+// direction of a single orderBy term, else ascending.
+func DefaultOrder(d OrderDirection) Annotation { return Annotation{DefaultOrder: d} }
 
 // FieldName names a field or an edge in GraphQL. The mutation and where
 // inputs' Go field is the name with its first letter in upper case, so

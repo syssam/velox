@@ -470,6 +470,24 @@ func typesModel(t *testing.T) *plugin.Model {
 	}}
 }
 
+// TestDefaultOrderRendered: graphql.DefaultOrder sets the type's
+// DefaultOrder; a type without it has none, so its code is unchanged.
+func TestDefaultOrderRendered(t *testing.T) {
+	m := typesModel(t)
+	b, err := json.Marshal(graphql.DefaultOrder(graphql.Desc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Entities[0].Annotations = map[string]json.RawMessage{"graphql": b}
+	files := render(t, m)
+	if ev := files["event_gql.go"]; !strings.Contains(ev, `DefaultOrder: "DESC",`) {
+		t.Errorf("event_gql.go has no DefaultOrder:\n%s", ev)
+	}
+	if strings.Contains(files["owner_gql.go"], "DefaultOrder") {
+		t.Error("owner_gql.go has a DefaultOrder it was not given")
+	}
+}
+
 // TestGoTypes pins the Go types of the where predicates, keys, getters and
 // enums of typesModel.
 func TestGoTypes(t *testing.T) {

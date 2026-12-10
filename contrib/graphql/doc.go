@@ -44,7 +44,7 @@
 //	}
 //
 // The annotations of an entity are Skip, Type, QueryField, Mutations,
-// MultiOrder and Directives; of a field, FieldName, Skip, OrderField,
+// MultiOrder, DefaultOrder and Directives; of a field, FieldName, Skip, OrderField,
 // OrderUnguarded, WhereOps, CreateInput, UpdateInput, CreateDefault,
 // EnumValues and Directives; of an edge, Skip, FieldName, WhereEdge, Connection, MaxList and
 // Directives. One on an element it does not apply to makes the generator

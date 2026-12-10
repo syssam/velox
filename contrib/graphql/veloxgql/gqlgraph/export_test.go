@@ -84,6 +84,17 @@ func NewConnectionOf[E any](ctx context.Context, q velox.Query[E], typ string, a
 	return ConnectionOf[E]{c}, err
 }
 
+// PageDefault is PageWith on a type whose DefaultOrder is dir.
+func PageDefault[E any](ctx context.Context, q velox.Query[E], typ string, args Args, order, key []OrderTerm[E], dir veloxgql.OrderDirection) (*PageOf[E], error) {
+	conn, o := TypeOf(typ, order, key)
+	conn.DefaultOrder = dir
+	c, err := newConnection(ctx, untyped.FromQuery(q), conn, args, o)
+	if err != nil {
+		return nil, err
+	}
+	return ConnectionOf[E]{c}.Page(ctx)
+}
+
 // TableType is a Conn of E's entity alone, as an edge's owner or target: a
 // selection reads every column.
 func TableType[E any](typ string) *Type {

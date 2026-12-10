@@ -53,6 +53,8 @@ func TestAnnotationMisuse(t *testing.T) {
 		{"Mutations on a field", anns{name: graphql.Mutations()}, []string{"schema User, field name", "graphql.Mutations"}},
 		{"Mutations on an edge", anns{posts: graphql.Mutations()}, []string{"schema User, edge posts", "graphql.Mutations"}},
 		{"MultiOrder on a field", anns{name: graphql.MultiOrder()}, []string{"schema User, field name", "graphql.MultiOrder"}},
+		{"DefaultOrder on a field", anns{name: graphql.DefaultOrder(graphql.Desc)}, []string{"schema User, field name", "graphql.DefaultOrder"}},
+		{"DefaultOrder of no direction", anns{user: graphql.DefaultOrder("down")}, []string{"schema User:", `graphql.DefaultOrder("down")`, "graphql.Asc or graphql.Desc"}},
 		{"QueryField on a field", anns{name: graphql.QueryField("names")}, []string{"schema User, field name", "graphql.QueryField"}},
 		{"Type on an edge", anns{posts: graphql.Type("Writings")}, []string{"schema User, edge posts", "graphql.Type"}},
 		{"WhereOps on an edge", anns{posts: graphql.WhereOps()}, []string{"schema User, edge posts", "graphql.WhereOps"}},

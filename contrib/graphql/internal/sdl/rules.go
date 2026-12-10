@@ -29,6 +29,7 @@ func misplaced(a graphql.Annotation, on, where string) error {
 		{"graphql.RelayConnection", a.RelayConnection, onSchema},
 		{"graphql.Mutations", len(a.Mutations) > 0, onSchema},
 		{"graphql.MultiOrder", a.MultiOrder, onSchema},
+		{"graphql.DefaultOrder", a.DefaultOrder != "", onSchema},
 		{"graphql.Resolvers", len(a.Resolvers) > 0, onSchema},
 		{"graphql.FieldName", a.FieldName != "", onField + " " + onEdge},
 		{"graphql.OrderField", a.OrderField != "", onField + " " + onEdge},
@@ -72,6 +73,11 @@ func checkSchema(e *plugin.Entity, a graphql.Annotation, where string) (warnings
 	if err := misplaced(a, onSchema, where); err != nil {
 		return nil, err
 	}
+	switch a.DefaultOrder {
+	case "", graphql.Asc, graphql.Desc:
+	default:
+		return nil, fmt.Errorf("%s: graphql.DefaultOrder(%q): the direction is graphql.Asc or graphql.Desc", where, string(a.DefaultOrder))
+	}
 	// gqlgen runs a type's directives only on fields that return the type,
 	// so one on an entity guards its objects and leaves its rows' values
 	// readable through the cursors, the where inputs, the order and
@@ -104,6 +110,7 @@ func checkSchema(e *plugin.Entity, a graphql.Annotation, where string) (warnings
 		{"graphql.QueryField", a.HasQueryField()},
 		{"graphql.Mutations", len(a.Mutations) > 0},
 		{"graphql.MultiOrder", a.MultiOrder},
+		{"graphql.DefaultOrder", a.DefaultOrder != ""},
 		{"graphql.Resolvers", len(a.Resolvers) > 0},
 	} {
 		if p.set {

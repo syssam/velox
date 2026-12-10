@@ -20,6 +20,7 @@ adapters for gqlgen and graphql-go.
   [annotation.go:Type]; [annotation.go:QueryField];
   [annotation.go:RelayConnection]; [annotation.go:Mutations] with
   `MutationCreate` and `MutationUpdate`; [annotation.go:MultiOrder];
+  [annotation.go:DefaultOrder] with `Asc` and `Desc`;
   [annotation.go:FieldName]; [annotation.go:OrderField];
   [annotation.go:OrderUnguarded]; [annotation.go:OrderVia];
   [annotation.go:Resolvers] with [annotation.go:Map];

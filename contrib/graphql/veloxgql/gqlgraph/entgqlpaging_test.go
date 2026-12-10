@@ -322,6 +322,53 @@ func TestOrderEndingOnKey(t *testing.T) {
 	}
 }
 
+// TestDefaultOrder: a type's DefaultOrder orders by the key when orderBy is
+// empty, and breaks the ties of any orderBy that does not end on the key:
+// DESC lists the newest first, and the newest first within each name.
+// Paging backward walks the same order.
+func TestDefaultOrder(t *testing.T) {
+	ctx := context.Background()
+	db := usersDB(t, []string{"B", "A", "B", "A", "B"}, []any{1, 1, 1, 1, 1})
+	asc, desc := veloxgql.OrderDirectionAsc, veloxgql.OrderDirectionDesc
+	for _, c := range []struct {
+		name  string
+		order []gqlgraph.OrderTerm[user]
+		want  []int64
+	}{
+		{"no orderBy", nil, []int64{5, 4, 3, 2, 1}},
+		{"name ASC", []gqlgraph.OrderTerm[user]{userName(asc)}, []int64{4, 2, 5, 3, 1}},
+		{"name DESC", []gqlgraph.OrderTerm[user]{userName(desc)}, []int64{5, 3, 1, 4, 2}},
+		{"name ASC, age ASC", []gqlgraph.OrderTerm[user]{userName(asc), userAge(asc)}, []int64{4, 2, 5, 3, 1}},
+		// An orderBy that ends on the key keeps its own direction.
+		{"name ASC, ID ASC", []gqlgraph.OrderTerm[user]{userName(asc), userID(asc)}, []int64{2, 4, 1, 3, 5}},
+	} {
+		page := func(args gqlgraph.Args) *gqlgraph.PageOf[user] {
+			t.Helper()
+			p, err := gqlgraph.PageDefault(ctx, db.Query[user](), "User", args, c.order, userKey(), desc)
+			if err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			return p
+		}
+		if got := userIDs(page(gqlgraph.Args{First: new(5)}).Rows); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+		var walk []int64
+		args := gqlgraph.Args{Last: new(2)}
+		for {
+			p := page(args)
+			walk = append(userIDs(p.Rows), walk...)
+			if !p.Info.HasPreviousPage {
+				break
+			}
+			args.Before = wire(t, *p.Info.StartCursor)
+		}
+		if !slices.Equal(walk, c.want) {
+			t.Errorf("%s: backward walk %v, want %v", c.name, walk, c.want)
+		}
+	}
+}
+
 // TestPageFlags: a forward page after a cursor has a previous page, and a
 // backward page before one a next page, as entgql says (VP:P2, VP:P4), even
 // when the cursor is the first or the last row; without a cursor the flag

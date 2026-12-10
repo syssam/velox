@@ -89,6 +89,12 @@ type Type struct {
 	// Key is the primary key's columns, each ASC: Name is the column's
 	// name, which a cursor's terms name "key:<column>".
 	Key []Column
+	// DefaultOrder is the direction of the type's default order, by its
+	// key (graphql.DefaultOrder): a connection orders by it when orderBy
+	// is empty, and breaks orderBy's ties by it unless orderBy ends on the
+	// key. "" keeps entgql's: the key in the direction of a single orderBy
+	// term, else ascending.
+	DefaultOrder veloxgql.OrderDirection
 	// Order is the order fields: Name is the GraphQL enum value, "TITLE".
 	Order []Column
 	// AlwaysRead is the columns every selection of the type reads: the key
@@ -663,7 +669,10 @@ func newConnection(ctx context.Context, q untyped.TableQuery, c *Type, args Args
 		key--
 	} else {
 		keyDir := veloxgql.OrderDirectionAsc
-		if len(order) == 1 && order[0].Direction == veloxgql.OrderDirectionDesc {
+		switch {
+		case c.DefaultOrder != "":
+			keyDir = c.DefaultOrder
+		case len(order) == 1 && order[0].Direction == veloxgql.OrderDirectionDesc:
 			// entgql's tie-break: with one term, the key in its direction.
 			keyDir = veloxgql.OrderDirectionDesc
 		}

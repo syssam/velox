@@ -206,6 +206,9 @@ func (r *renderer) writeConnection(f *file, t *sdl.Type) error {
 		keys = append(keys, fmt.Sprintf("{Name: %q, Index: %s}", fd.Name, colConst(e, fd)))
 	}
 	f.p("\tKey: %s,", items("[]"+impl+".Column{", keys, "}"))
+	if t.DefaultOrder != "" {
+		f.p("\tDefaultOrder: %q,", t.DefaultOrder)
+	}
 	if t.Order != nil {
 		f.p("\tOrder: []%s.Column{", impl)
 		for _, v := range t.Order {

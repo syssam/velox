@@ -56,6 +56,9 @@ type Type struct {
 	// when the type has no order. With MultiOrder, orderBy takes a list.
 	Order      []OrderValue
 	MultiOrder bool
+	// DefaultOrder is the direction of the type's default order, by its
+	// key: "ASC", "DESC", or "" for entgql's (graphql.DefaultOrder).
+	DefaultOrder string
 	// Where are the fields of XWhereInput, in the SDL's order; nil when the
 	// type has no where input.
 	Where []WhereField
@@ -269,7 +272,7 @@ func (g *graph) surface() *Surface {
 	}
 	for _, o := range g.objects {
 		t := types[o]
-		*t = Type{Entity: o.ent, Name: o.name, HasID: o.hasID, Key: o.key, KeyType: o.keyTyp, KeyPkg: o.keyPkg, Getters: o.getters, MultiOrder: o.ann.MultiOrder, Where: o.whereGo,
+		*t = Type{Entity: o.ent, Name: o.name, HasID: o.hasID, Key: o.key, KeyType: o.keyTyp, KeyPkg: o.keyPkg, Getters: o.getters, MultiOrder: o.ann.MultiOrder, DefaultOrder: string(o.ann.DefaultOrder), Where: o.whereGo,
 			Create: o.createGo, Update: o.updateGo, Fields: o.plain}
 		for _, en := range o.enums {
 			i := slices.IndexFunc(o.ent.Fields, func(f *plugin.Field) bool { return f.Name == en.field })
