@@ -59,6 +59,11 @@ func (t Table) OrderSig(o OrderTerm) string { return OrderSig(t.Info(), o) }
 // the same one with other bound values, is refused.
 func OrderSig(in *EntityInfo, o OrderTerm) string {
 	w := writer{d: SQLite, in: in}
+	if t, ok := o.Expr.(Term); ok {
+		// A joined term writes its join's alias: the joins it names stand
+		// in for the query's.
+		sigJoins(t, &w.joins)
+	}
 	if o.Expr != nil {
 		w.orderTerm(o)
 	} else {
@@ -73,6 +78,29 @@ func OrderSig(in *EntityInfo, o OrderTerm) string {
 		_, _ = fmt.Fprintf(h, "\x00%v", w.err)
 	}
 	return strconv.FormatUint(h.Sum64(), 16)
+}
+
+// sigJoins appends to joins a join of each relation t's joined terms name,
+// at any depth, once each.
+func sigJoins(t Term, joins *[]JoinClause) {
+	switch {
+	case t.kind == termJoined:
+		ref := t.r.n.V.(RelRef)
+		if _, ok := joinOf(*joins, ref.I); ok {
+			return
+		}
+		if l, err := ref.Link(); err == nil {
+			*joins = append(*joins, JoinClause{Ref: ref, Link: l})
+		}
+	case t.of != nil:
+		sigJoins(*t.of, joins)
+	case t.kind == termExpr:
+		for _, s := range t.x.slots {
+			if s.Term != nil {
+				sigJoins(*s.Term, joins)
+			}
+		}
+	}
 }
 
 // checkOrderValueTerm refuses of an OrderValueTerm that a keyset cannot

@@ -442,28 +442,80 @@ func swapExprData(d *exprData) *exprData {
 
 // RawReasons returns the reasons of the raw conditions (velox.ExprRaw and
 // velox.FieldInSelectRaw) st holds, in the order they are written: in
-// Where, a join's On, a projection's Having and an upsert's conditions, at
-// any depth (inside Or, Not or a relation's condition). It is nil when st holds none. An Around
-// hook reads it to record that a statement read past the policies, and why;
-// a raw condition does not set PolicyBypass, as the policies still apply to
-// the statement's own rows.
+// Where, a join's On, an upsert's conditions and update branch, the
+// assignments, the orderings and a projection's terms, keys and Having,
+// at any depth (inside Or, Not, an expression or a relation's condition or
+// aggregate). It is nil when st holds none. An Around hook reads it to
+// record that a statement read past the policies, and why; a raw condition
+// does not set PolicyBypass, as the policies still apply to the
+// statement's own rows.
 func (st *Statement) RawReasons() []string {
 	var rs []string
-	add := func(ps []Predicate) {
+	preds := func(ps []Predicate) {
 		for _, p := range ps {
 			rs = nodeRawReasons(rs, p.n)
 		}
 	}
-	add(st.Where)
-	for i := range st.Joins {
-		add(st.Joins[i].On)
+	terms := func(ts []Term) {
+		for _, t := range ts {
+			rs = termRawReasons(rs, t)
+		}
 	}
+	sets := func(as []Assignment) {
+		for _, a := range as {
+			if t, ok := a.Value.(Term); ok && a.Op == AssignExpr {
+				rs = termRawReasons(rs, t)
+			}
+		}
+	}
+	preds(st.Where)
+	for i := range st.Joins {
+		preds(st.Joins[i].On)
+	}
+	sets(st.Set)
 	if st.Project != nil {
-		add(st.Project.Having)
+		terms(st.Project.Terms)
+		terms(st.Project.GroupBy)
+		preds(st.Project.Having)
+	}
+	for _, o := range st.OrderBy {
+		if t, ok := o.Expr.(Term); ok {
+			rs = termRawReasons(rs, t)
+		}
 	}
 	if st.Conflict != nil {
-		add(st.Conflict.TargetWhere)
-		add(st.Conflict.Where)
+		preds(st.Conflict.TargetWhere)
+		preds(st.Conflict.Where)
+		sets(st.Conflict.Set)
+	}
+	return rs
+}
+
+// termRawReasons appends to rs the reasons of the raw conditions in t: in
+// its expression's slots, its relation's conditions and what it is of.
+func termRawReasons(rs []string, t Term) []string {
+	if t.x != nil {
+		rs = exprRawReasons(rs, t.x)
+	}
+	if t.r != nil {
+		rs = nodeRawReasons(rs, t.r.n)
+	}
+	if t.of != nil {
+		rs = termRawReasons(rs, *t.of)
+	}
+	return rs
+}
+
+// exprRawReasons appends to rs d's reason, if any, and those of the terms
+// in its slots.
+func exprRawReasons(rs []string, d *exprData) []string {
+	if d.reason != "" {
+		rs = append(rs, d.reason)
+	}
+	for _, sl := range d.slots {
+		if sl.Term != nil {
+			rs = termRawReasons(rs, *sl.Term)
+		}
 	}
 	return rs
 }
@@ -473,18 +525,25 @@ func (st *Statement) RawReasons() []string {
 func nodeRawReasons(rs []string, n Node) []string {
 	switch n.Op {
 	case OpExpr:
-		if d := n.V.(*exprData); d.reason != "" {
-			rs = append(rs, d.reason)
-		}
+		rs = exprRawReasons(rs, n.V.(*exprData))
 	case opNamedSub:
 		// A FieldInSelectRaw not resolved yet.
 		if s := n.V.(*namedSub); s.reason != "" {
 			rs = append(rs, s.reason)
 		}
 	case OpExists:
-		// A FieldInSelectRaw once resolved.
-		if l, ok := n.V.(Link); ok && l.Raw != "" {
-			rs = append(rs, l.Raw)
+		// A FieldInSelectRaw once resolved, and the conditions the scope
+		// added for an edge.Via.
+		if l, ok := n.V.(Link); ok {
+			if l.Raw != "" {
+				rs = append(rs, l.Raw)
+			}
+			for _, k := range l.Where {
+				rs = nodeRawReasons(rs, k)
+			}
+			for _, k := range l.JoinOn {
+				rs = nodeRawReasons(rs, k)
+			}
 		}
 	}
 	for _, k := range n.Kids {
