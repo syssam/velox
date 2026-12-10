@@ -38,8 +38,28 @@ func TestQuietValidation(t *testing.T) {
 	if got := post(t, context.Background(), plain, `{ cont }`); !strings.Contains(got, "Did you mean") {
 		t.Errorf("gqlgen's rules: %s", got)
 	}
+	// MaxErrors holds across the field rule and the others.
+	if got := do(`{ a b count(x: 1) count(y: 1) }`); strings.Count(got, `"message"`) != 4 || !strings.Contains(got, "over 3 validation errors") {
+		t.Errorf("fields and arguments: %s", got)
+	}
 	// A nil DB has the default MaxErrors.
 	if gqlgenx.QuietValidation(nil)() == nil {
 		t.Error("QuietValidation(nil) gave no rules")
+	}
+}
+
+// TestQuietValidationWithSuggestions: without SetDisableSuggestion,
+// QuietValidation still validates; gqlgen's field rule suggests again.
+func TestQuietValidationWithSuggestions(t *testing.T) {
+	db, _ := handlerDB(t)
+	srv := serve(handlerResolvers(db, nil))
+	srv.SetValidationRulesFn(gqlgenx.QuietValidation(db))
+	for _, q := range []string{`{ count(x: 1) }`, `query($v: NoSuchType) { count }`, `{ count count: __typename }`} {
+		if got := post(t, context.Background(), srv, q); !strings.Contains(got, "GRAPHQL_VALIDATION_FAILED") {
+			t.Errorf("%s passed validation: %s", q, got)
+		}
+	}
+	if got := post(t, context.Background(), srv, `{ cont }`); !strings.Contains(got, "Did you mean") {
+		t.Errorf("field rule: %s", got)
 	}
 }
