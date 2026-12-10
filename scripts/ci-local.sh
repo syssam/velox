@@ -284,7 +284,10 @@ lane_examples_graphql() (
   go tool velox-gen -check -out ./graphql/veloxgen -plugin velox-graphql ./graphql/veloxschema
   go tool velox-gen verify -out ./graphql/veloxgen -plugin velox-graphql ./graphql/veloxschema
   go test -race -count=1 -timeout 20m -coverprofile="$root/cover-examples-graphql.out" ./graphql/...
+  # The regeneration rewrites graphql/graph in the tree: the lanes that
+  # compile it, examples and veloxvet's run over the examples, finish first.
   wait_lane examples
+  wait_lane veloxvet
   # Regenerate gqlgen's output, and fail on any difference.
   go -C graphql tool gqlgen generate
   git diff --exit-code HEAD -- graphql/graph
