@@ -301,10 +301,14 @@ const budgetMutation = `mutation { updateLabel(id: "` + label1 + `", input: {ran
 // runs as one rule: 2 statements, 0 savepoint statements and 444
 // allocations in each of three runs, and 450, 451 and 452 under -race, as
 // CI runs it. The budget is the highest measurement plus 1%, rounded up to
-// 456: -race varies by a few allocations from run to run.
+// 456: -race varies by a few allocations from run to run. On 2026-12-10
+// QuietValidation's field rule became a rule of its own, so that gqlgen
+// without SetDisableSuggestion still runs the other rules: 452 allocations
+// in each of three runs, and 458 to 460 under -race in five. The budget is
+// 460 plus 1%, rounded up to 465.
 const (
 	mutationStmts        = 2
-	mutationAllocsBudget = 456
+	mutationAllocsBudget = 465
 )
 
 // TestMutationBudget pins what one mutation costs: the statements it sends,
