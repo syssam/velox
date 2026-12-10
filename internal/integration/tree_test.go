@@ -281,6 +281,7 @@ func TestRecursiveViaFailsClosed(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "to-many relation") {
 			t.Errorf("Join of a recursive Via: %v, want a refusal", err)
 		}
+		//velox:handle-ok the refusal under test
 		_, err = tg.db.Update[tm.Environment]().Set(tm.Environments.Descendants.Add(5)).Where(tm.Environments.ID.EQ(1)).Exec(ctx)
 		if err == nil || !strings.Contains(err.Error(), "Via edge") {
 			t.Errorf("a recursive Via's edge setter: %v, want a refusal", err)

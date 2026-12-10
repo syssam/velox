@@ -9,7 +9,7 @@ The `veloxvet` command runs every analyzer in `veloxvet.Analyzers` through
 - `[main.go:main]` `multichecker.Main(veloxvet.Analyzers...)`; it defines no
   flags of its own.
 - Flags come from multichecker: per-analyzer selectors (`-unbounded`,
-  `-zerodefault`, `-locktx`) and `-locktx.enable` from
+  `-zerodefault`, `-handles`, `-locktx`) and `-locktx.enable` from
   `[../../locktx.go:init]`.
 
 ## Invariants

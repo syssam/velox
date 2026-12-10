@@ -23,6 +23,13 @@ func TestZeroDefault(t *testing.T) {
 	analysistest.Run(t, testModule(t), veloxvet.ZeroDefault, "./gen", "./z")
 }
 
+// TestHandles runs the analyzer on testdata/hgen, hand-written entities
+// in velox-gen's shape, and testdata/h, which uses them and the test
+// model's handles.
+func TestHandles(t *testing.T) {
+	analysistest.Run(t, testModule(t), veloxvet.Handles, "./hgen", "./h")
+}
+
 // testModule copies testdata's packages into a temporary module that
 // reaches this repository's root through a replace, with the root's go.sum,
 // so that nothing here pins the root's dependencies. analysistest loads it

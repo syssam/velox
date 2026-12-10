@@ -227,6 +227,39 @@ func TestTablesMatchAPI(t *testing.T) {
 			}
 		}
 	}
+	// Handles' tables: the methods of Rel that return a Rel are relKeeps,
+	// and those that return a Setter relSetters.
+	rel := veloxPath + ".Rel."
+	for k, f := range all {
+		name, ok := strings.CutPrefix(k, rel)
+		if !ok || !f.Exported() {
+			continue
+		}
+		res := f.Signature().Results()
+		returns := ""
+		if res.Len() == 1 {
+			if n, ok := types.Unalias(res.At(0).Type()).(*types.Named); ok {
+				returns = n.Origin().Obj().Name()
+			}
+		}
+		if (returns == "Rel") != veloxvet.RelKeeps[name] {
+			t.Errorf("Rel.%s returns %q, and Handles' relKeeps has it: %v", name, returns, veloxvet.RelKeeps[name])
+		}
+		if (returns == "Setter") != slices.Contains(veloxvet.RelSetters, name) {
+			t.Errorf("Rel.%s returns %q, and Handles' relSetters has it: %v", name, returns, slices.Contains(veloxvet.RelSetters, name))
+		}
+	}
+	for name := range veloxvet.RelKeeps {
+		if all[rel+name] == nil {
+			t.Errorf("Rel.%s is in relKeeps but Rel has no such method", name)
+		}
+	}
+	for _, name := range veloxvet.RelSetters {
+		if all[rel+name] == nil {
+			t.Errorf("Rel.%s is in relSetters but Rel has no such method", name)
+		}
+	}
+
 	for _, set := range []map[string]bool{veloxvet.InsertKeeps, veloxvet.InsertRuns, ignoredInsert} {
 		for name := range set {
 			if all[veloxPath+".InsertQuery."+name] == nil {

@@ -1926,6 +1926,7 @@ type Target struct { Namespace string Address string Port int }
 
 package veloxvet
 var Analyzers
+var Handles
 var LockTx
 var Unbounded
 var ZeroDefault

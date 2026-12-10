@@ -324,6 +324,7 @@ func viaOwners(t *testing.T, tg target) {
 func TestViaRefusesWrites(t *testing.T) {
 	each(t, func(t *testing.T, tg target) {
 		viaSetup(t, tg)
+		//velox:handle-ok the refusals under test
 		for _, set := range []velox.Setter[tm.Project]{
 			tm.Projects.Deployments.Add(1), tm.Projects.LiveEnvironments.Remove(1), tm.Projects.GoodDeployments.Clear(),
 		} {
@@ -332,6 +333,7 @@ func TestViaRefusesWrites(t *testing.T) {
 				t.Errorf("a Via's edge setter: %v, want a refusal", err)
 			}
 		}
+		//velox:handle-ok the refusal under test
 		_, err := tg.db.Update[tm.Deployment]().Set(tm.Deployments.LiveEnvironment.Set(3)).Where(tm.Deployments.ID.EQ(1)).Exec(ctx)
 		if err == nil || !strings.Contains(err.Error(), "Via edge") {
 			t.Errorf("a Via's Set: %v, want a refusal", err)

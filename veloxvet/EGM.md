@@ -3,21 +3,26 @@
 ## Overview
 Module `github.com/syssam/velox/veloxvet` (its own `go.mod`) provides
 `go/analysis` analyzers for code that uses velox: `Unbounded`,
-`ZeroDefault` and the opt-in `LockTx`. It names velox types by import path
+`ZeroDefault`, `Handles` and the opt-in `LockTx`. It names velox types by import path
 and does not import velox, so the vettool does not build velox
 (`[doc.go:package doc]`). `Unbounded` and `LockTx` build `go/ssa` form
 themselves. `ZeroDefault` is AST-based and builds SSA lazily, to decide
 whether a tracked variable's zero reaches the insert
 (`[unbounded.go:buildSSA]`, `[zerodefault.go:zeroChecker.flows]`).
+`Handles` is AST-based and builds no SSA.
 
 ## Interface
-- `[doc.go:Analyzers]` = `{Unbounded, ZeroDefault, LockTx}`.
+- `[doc.go:Analyzers]` = `{Unbounded, ZeroDefault, Handles, LockTx}`.
 - `[unbounded.go:Unbounded]` (name `unbounded`) and fact
   `[unbounded.go:freshQuery]`; waiver `//velox:unbounded-ok`
   (`[unbounded.go:directive]`).
 - `[zerodefault.go:ZeroDefault]` (name `zerodefault`), fact
   `[zerodefault.go:defaults]`, which carries `[zerodefault.go:defaultField]`
   structs; waiver `//velox:zero-ok` (`[zerodefault.go:zeroDirective]`).
+- `[handles.go:Handles]` (name `handles`), fact `[handles.go:handleVar]`
+  on a handle variable, which carries `[handles.go:edgeRule]` structs of
+  `[handles.go:refusal]`; waiver `//velox:handle-ok`
+  (`[handles.go:handleDirective]`).
 - `[locktx.go:LockTx]` (name `locktx`), flag `-locktx.enable`
   (`[locktx.go:init]`), facts `[locktx.go:locksOnParam]`,
   `[locktx.go:txCallback]` and `[locktx.go:queryFrom]`; waiver
@@ -26,9 +31,9 @@ whether a tracked variable's zero reaches the insert
 - Child contract: [`./cmd/EGM.md`](./cmd/EGM.md) - the `veloxvet` command.
 
 ## Invariants
-- All three analyzers skip a package that does not transitively import
+- All four analyzers skip a package that does not transitively import
   `github.com/syssam/velox` (`[unbounded.go:reaches]`,
-  `[locktx.go:runLockTx]`).
+  `[locktx.go:runLockTx]`, `[handles.go:runHandles]`).
 - Unbounded reports a read (`All`, `Iter`, `Values`, `IDs`, `Rows`, `SQL`,
   `velox.Scan`, and `TableQuery` reads) only when its query is fresh (no
   `Limit` and no `AllowUnbounded`) on every path; values from parameters,
@@ -48,6 +53,21 @@ whether a tracked variable's zero reaches the insert
   `InsertBulk` is plain too (`[zerodefault.go:zeroChecker.plain]`).
 - The `defaults` fact comes from `velox.Descriptor[E]` literals in the package
   that declares `E` (`[zerodefault.go:exportDefaults]`).
+- The `handleVar` fact comes from a package variable whose value is a
+  literal of a struct of the package, every field of which is a velox
+  handle literal; a `Rel` field's refusals come from the `Descriptor`
+  literal of its owner, `I` indexing `Edges` (`[handles.go:handlesOf]`,
+  `[handles.go:readDescriptor]`, `[handles.go:readEdge]`).
+- Handles reports a setter only for refusals velox's
+  `internal/engine/edgeset.go` makes for the edge, with its error text;
+  a condition on the target needs the target's Descriptor in the same
+  package, and an unreadable Descriptor or edge gives none
+  (`[handles.go:entityDesc.refusals]`, `[handles.go:entityDesc.linkRefusal]`).
+  The setter's receiver must be the variable's field, directly or through
+  `relKeeps` (`[handles.go:handlesChecker.call]`).
+- Handles reports an assignment to a handle variable, or a field of one
+  reached without a pointer, only outside the variable's package
+  (`[handles.go:handlesChecker.write]`).
 - LockTx does nothing unless `-locktx.enable` is set
   (`[locktx.go:runLockTx]`). It reports a locking read (`ForUpdate` or
   `ForShare`, then a read) whose handle is not a transaction's on every path.
@@ -62,7 +82,7 @@ whether a tracked variable's zero reaches the insert
   `[directive.go:findDirectives]`).
 
 ## Side Effects
-- Exports object facts (`freshQuery`, `defaults`, `locksOnParam`,
+- Exports object facts (`freshQuery`, `defaults`, `handleVar`, `locksOnParam`,
   `txCallback`, `queryFrom`) and reports diagnostics via `pass.Reportf`; no
   suggested fixes (`[unbounded.go:runUnbounded]`,
   `[zerodefault.go:report]`, `[locktx.go:runLockTx]`).

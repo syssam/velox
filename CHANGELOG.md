@@ -22,6 +22,12 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   it: the cursors carry the value and the order reveals it. An
   `OrderField` on such a field without `OrderUnguarded` is refused, as
   under `orderfields=annotated` (ADR 0185, amended).
+- veloxvet's `handles` check reports an edge setter velox refuses for the
+  edge's kind, with velox's error: any setter of a Via, `Set` of a
+  many-to-many edge, `Add` of an edge whose key is on the owner's row,
+  and the like. It also reports an assignment to a generated handle
+  variable or its fields from another package. `//velox:handle-ok`
+  waives a report (ADR 0200).
 - A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
   `AfterRollback` functions of savepoints that rolled back (ADR 0111).
 - A generated connection skips a nil term of `orderBy`, which Go code can

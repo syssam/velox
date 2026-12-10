@@ -110,7 +110,8 @@ Run `go build ./...`, `go vet ./...` and `go test ./...`, and in CI
 `go tool velox-gen -check ./veloxschema`. Run veloxvet too
 (`go install github.com/syssam/velox/veloxvet/cmd/veloxvet@latest`, then
 `go vet -vettool=$(which veloxvet) ./...`): it finds the reads that would
-fail with `ErrUnbounded`, and the zeros an insert's default would replace.
+fail with `ErrUnbounded`, the zeros an insert's default would replace, and
+the edge setters velox refuses, such as `Add` on an edge.Via.
 Code that passes transaction handles explicitly can add `-locktx.enable`,
 which reports a locking read whose handle is not provably a transaction's. PostgreSQL and MySQL tests need their
 own DSNs; say so when you only ran SQLite.

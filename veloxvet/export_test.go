@@ -12,6 +12,9 @@ var (
 	TxResults   = txResults
 	SameHandle  = sameHandle
 	QueryHandle = keys(queryHandle)
+
+	RelKeeps   = relKeeps
+	RelSetters = relSetters
 )
 
 // keys are m's keys.

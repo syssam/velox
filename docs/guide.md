@@ -719,8 +719,9 @@ cap every read with `velox.WithMaxLimit` and `velox.WithMaxRows`.
 
 ### Catch unbounded reads and replaced zeros at build time
 
-veloxvet reports a read that would fail with `ErrUnbounded`, and a zero
-value that an insert's default would replace, before the program runs.
+veloxvet reports a read that would fail with `ErrUnbounded`, a zero
+value that an insert's default would replace, and an edge setter velox
+refuses, before the program runs.
 Run it as go vet's tool:
 
 ```sh
@@ -765,6 +766,23 @@ It follows a local variable of the entity, or of a pointer to it, only
 when the function does nothing else with it than read or set its fields
 and insert it. `//velox:zero-ok` waives a report, by the rule
 `//velox:unbounded-ok` follows.
+Its `handles` check reports an edge setter that velox refuses for the
+edge's kind, with the error the statement would fail with: any setter of
+an edge.Via, `Set` of a many-to-many edge or of an edge whose key the
+target holds, and `Add`, `Remove` or `Clear` of an edge whose key is on
+the owner's row:
+
+```go
+veloxgen.Environments.Descendants.Add(id) // reported: a Via is read-only
+veloxgen.Posts.Author.Add(id)             // reported: Author is set by Set
+veloxgen.Posts.Author.Set(id)             // not reported
+```
+
+It reads each edge's kind from the generated `Descriptor`, and checks a
+setter called on a handle variable's field, as above. It also reports an
+assignment to a handle variable, or a field of one, outside the
+generated package. `//velox:handle-ok` waives a report, by the rule
+`//velox:unbounded-ok` follows ([ADR 0200](decisions/0200-veloxvet-handles.md)).
 `veloxvet.Analyzers` are go/analysis analyzers, for golangci-lint's plugins
 and other drivers.
 
