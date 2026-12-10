@@ -772,7 +772,7 @@ func (db *DB) savepoint(ctx context.Context, fn func(context.Context, *DB) error
 // than with a broken transaction's error that wraps the deadline's.
 func (db *DB) breakOn(err error) {
 	if err != nil && db.txRoot.broken.Load() == nil && !db.pastTxDeadline() {
-		db.txRoot.broken.Set(fmt.Errorf("a savepoint did not roll back, so the transaction can only roll back: %w", err))
+		_ = db.txRoot.broken.Set(fmt.Errorf("a savepoint did not roll back, so the transaction can only roll back: %w", err))
 	}
 }
 
@@ -801,7 +801,7 @@ func (db *DB) noteServerRollback(ctx context.Context, err error) {
 		gone = db.sqliteRolledBack(ctx)
 	}
 	if gone {
-		db.txRoot.broken.Set(fmt.Errorf("the database rolled the transaction back, so it can only roll back: %w", err))
+		_ = db.txRoot.broken.Set(fmt.Errorf("the database rolled the transaction back, so it can only roll back: %w", err))
 	}
 }
 
