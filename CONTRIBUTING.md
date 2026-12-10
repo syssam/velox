@@ -398,6 +398,12 @@ logs of past CI runs (`gh run view --job <id> --log`).
 loop of `LoadEach`, one level a statement, on every database;
 `docs/decisions/0196-recursive-via.md` has the figures.
 
+`go test -run '^$' -bench '^BenchmarkCacheHitParallel$' -cpu=1,4,8,16 -count 6 ./internal/engine`
+measures render-cache hits from many goroutines: `shared` is one cache, as a
+DB has, and `own` is a cache per goroutine, the bound a sharded cache could
+reach. If `shared` stops scaling while `own` keeps going, the cache's lock is
+the limit.
+
 `go test -run '^$' -bench BenchmarkInsert -count 10 ./internal/apitest`
 measures one Insert on SQLite, without and with hooks; ADR 0193 has its
 before and after.
