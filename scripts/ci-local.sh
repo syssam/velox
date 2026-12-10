@@ -142,6 +142,11 @@ unformatted=$(cd examples && gofmt -l . | undotted)
 go mod tidy -diff
 go mod download all
 go mod tidy # download all adds to go.sum what tidy leaves out
+# internal/tempmod's tests build a module of the root and contrib/graphql
+# offline, so the cache holds contrib/graphql's graph too, before any lane.
+(cd contrib/graphql && go mod tidy -diff)
+(cd contrib/graphql && go mod download all)
+(cd contrib/graphql && go mod tidy)
 (cd examples && go mod tidy -diff)
 
 # The lanes. Each is a function, run in the background with its output in
@@ -253,14 +258,11 @@ lane_scale() {
 # velox-graphql plugin and the runtime. Its mutation and collection itests
 # (TestMutationsRun, TestCollectRun) run on SQLite, and on PostgreSQL and MySQL
 # under VELOX_TEST_POSTGRES and VELOX_TEST_MYSQL. The collection integration
-# test builds an application offline, with gqlgen as a tool: go mod download
-# all fetches its dependencies, after the tidy check, which it would fail.
+# test builds an application offline, with gqlgen as a tool: the run's
+# start checks contrib/graphql's tidiness and downloads its graph.
 lane_graphql() (
   cd contrib/graphql
   use_db velox_graphql
-  go mod tidy -diff
-  go mod download all
-  go mod tidy # download all adds to go.sum what tidy leaves out
   go vet ./...
   go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
   go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run --allow-serial-runners ./...

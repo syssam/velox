@@ -185,6 +185,14 @@ jobs:
       - run: |
           go mod download all
           go mod tidy # download all adds to go.sum what tidy leaves out
+      # internal/tempmod's tests build a module of the root and
+      # contrib/graphql offline: the cache needs contrib/graphql's graph too.
+      - name: contrib/graphql's modules
+        working-directory: contrib/graphql
+        run: |
+          go mod tidy -diff
+          go mod download all
+          go mod tidy # download all adds to go.sum what tidy leaves out
       - name: root
         if: github.event_name == 'pull_request'
         run: go test -race -count=1 -timeout ${{ matrix.test-timeout }} -skip '^(TestGraphQLServiceLinksOnlyItsEntities|TestScaleHarnessSmallGraphQL)$' ./...
