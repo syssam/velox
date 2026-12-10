@@ -28,6 +28,12 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   `velox.HasColumns` and `velox.HasCleared`, and checks each variable of
   `var a, b = x, y` by its own value. `velox.HasColumns` of a name the
   entity has no column of fails the write, as `HasCleared` does.
+- velox-gen refuses a JSON or bytes field whose `Default` marshals to JSON
+  that does not decode into the field's type ("Default does not decode"),
+  where the generated default was the zero value.
+- veloxotel's `RecordMetricFingerprint` leaves the fingerprint off raw
+  SQL's metric points. veloxvet's zerodefault reports a zero set after the
+  insert in a loop that reaches it on the next pass.
 - `veloxgql.WithoutNarrowing()` makes generated connections and edges read
   every column, as an application needs whose own resolvers, directives or
   hooks read columns a client may not select; edges still batch.
