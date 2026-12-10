@@ -46,6 +46,19 @@ func TestMergeProfiles(t *testing.T) {
 	}
 }
 
+// TestMergeProfilesSkipsFixtures: a package under testdata, a test's
+// fixture, is left out, and needs no floor.
+func TestMergeProfilesSkipsFixtures(t *testing.T) {
+	prof := "mode: set\nexample.com/m/a/a.go:1.1,2.2 1 1\nexample.com/m/v/testdata/x/schema/s.go:1.1,2.2 3 1\n"
+	cov, err := mergeProfiles([]io.Reader{strings.NewReader(prof)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := cov["example.com/m/v/testdata/x/schema"]; ok || len(cov) != 1 {
+		t.Errorf("packages %v, want example.com/m/a alone", sortedKeys(cov))
+	}
+}
+
 func TestMergeProfilesMalformed(t *testing.T) {
 	for _, in := range []string{"mode: set\nnot a block\n", "mode: set\nf.go:1.1,2.2 x 1\n"} {
 		if _, err := mergeProfiles([]io.Reader{strings.NewReader(in)}); err == nil {

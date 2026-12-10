@@ -20,6 +20,8 @@ and CI run it.
   (`[main.go:check]`).
 - Profiles merge by block, so a block covered in any profile is covered
   (`[main.go:mergeProfiles]`).
+- A package under a `testdata` directory, a test's fixture, is left out
+  and needs no floor (`[main.go:fixture]`).
 - Percent must be 0..100, and a package may appear only once
   (`[main.go:parseFloors]`).
 

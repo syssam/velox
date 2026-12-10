@@ -10,7 +10,8 @@
 //
 // It fails, naming every problem, when a package is under its floor, when a
 // package in the profiles has no floor, and when a floor names a package no
-// profile has.
+// profile has. A package under a testdata directory, a test's fixture, is
+// left out.
 package main
 
 import (
@@ -180,6 +181,9 @@ func mergeProfiles(rs []io.Reader) (map[string]pkgCov, error) {
 			return nil, fmt.Errorf("malformed block %q", key)
 		}
 		pkg := path.Dir(before)
+		if fixture(pkg) {
+			continue
+		}
 		c := cov[pkg]
 		c.total += b.stmts
 		if b.covered {
@@ -188,6 +192,12 @@ func mergeProfiles(rs []io.Reader) (map[string]pkgCov, error) {
 		cov[pkg] = c
 	}
 	return cov, nil
+}
+
+// fixture reports whether pkg is under a testdata directory: a test's
+// fixture, which the go tool leaves out of ./..., has no floor.
+func fixture(pkg string) bool {
+	return strings.Contains("/"+pkg+"/", "/testdata/")
 }
 
 // check returns one message per problem, sorted by package.
