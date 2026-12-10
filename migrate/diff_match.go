@@ -10,6 +10,26 @@ import (
 	"github.com/syssam/velox/internal/ddl"
 )
 
+// renameInIndexes renames column from to to in the keys, sort orders,
+// operator classes and predicates of indexes.
+func renameInIndexes(d velox.Dialect, indexes []Index, from, to string) {
+	for i := range indexes {
+		ix := &indexes[i]
+		for _, names := range [][]string{ix.Columns, ix.Desc} {
+			for j := range names {
+				if names[j] == from {
+					names[j] = to
+				}
+			}
+		}
+		if oc, ok := ix.OpClass[from]; ok {
+			delete(ix.OpClass, from)
+			ix.OpClass[to] = oc
+		}
+		ix.Where = renameIdent(d, ix.Where, from, to)
+	}
+}
+
 // renameError is a refusal of a rename.
 func renameError(object, format string, args ...any) error {
 	return &Error{Object: object, Code: "rename", Reason: fmt.Sprintf(format, args...)}
@@ -112,10 +132,7 @@ func (d *differ) renameColumns(tables map[TableRef]TableRef, m map[ColumnRef]str
 			}
 		}
 		rename(t.PrimaryKey)
-		for i := range t.Indexes {
-			rename(t.Indexes[i].Columns)
-			t.Indexes[i].Where = renameIdent(d.mid.Dialect, t.Indexes[i].Where, k.Column, dst)
-		}
+		renameInIndexes(d.mid.Dialect, t.Indexes, k.Column, dst)
 		// MySQL refuses to rename a column a check uses, so there the
 		// check keeps its expression: it is dropped before the rename and
 		// added after.

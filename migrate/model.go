@@ -298,6 +298,8 @@ func (s *Schema) clone() *Schema {
 		t.Indexes = slices.Clone(t.Indexes)
 		for j := range t.Indexes {
 			t.Indexes[j].Columns = slices.Clone(t.Indexes[j].Columns)
+			t.Indexes[j].Desc = slices.Clone(t.Indexes[j].Desc)
+			t.Indexes[j].OpClass = maps.Clone(t.Indexes[j].OpClass)
 		}
 		t.ForeignKeys = slices.Clone(t.ForeignKeys)
 		for j := range t.ForeignKeys {
