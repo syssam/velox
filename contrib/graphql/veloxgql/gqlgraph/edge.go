@@ -2,7 +2,9 @@ package gqlgraph
 
 import (
 	"context"
+	"database/sql/driver"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/syssam/velox"
@@ -355,12 +357,35 @@ func readOf(ctx context.Context, db *velox.DB, target untyped.Table) (string, bo
 	if err != nil {
 		return "", false
 	}
-	var b strings.Builder // LIMIT is a parameter, so args is never empty
+	// The text holds LIMIT, as a parameter or, on SQLite, a literal.
+	var b strings.Builder
 	b.WriteString(text)
 	for _, a := range args {
+		a = argValue(a)
 		fmt.Fprintf(&b, "\x00%T:%v", a, a)
 	}
 	return b.String(), true
+}
+
+// argValue is a, an argument of a statement, as the driver is sent it: a
+// pointer's value, not its address, so that two callers' equal reads have
+// one key though a Rewrite hook binds a new pointer for each. A nil
+// pointer is nil.
+func argValue(a any) any {
+	if v, err := driver.DefaultParameterConverter.ConvertValue(a); err == nil {
+		return v
+	}
+	v := reflect.ValueOf(a)
+	for v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			return nil
+		}
+		v = v.Elem()
+	}
+	if !v.IsValid() {
+		return nil
+	}
+	return v.Interface()
 }
 
 // loadBatch returns b's rows: each owner's, rows of owner, read by
