@@ -24,6 +24,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   input's fields. `PaginateQuery`'s doc says q may be ordered by
   expressions and the node's own columns (ADR 0166).
   `veloxgql.GeneratedCodeIsVersion35` replaces Version34.
+- velox-gen checks the column names of `Mutation.Cleared`,
+  `velox.HasColumns` and `velox.HasCleared`, and checks each variable of
+  `var a, b = x, y` by its own value. `velox.HasColumns` of a name the
+  entity has no column of fails the write, as `HasCleared` does.
 - `veloxgql.WithoutNarrowing()` makes generated connections and edges read
   every column, as an application needs whose own resolvers, directives or
   hooks read columns a client may not select; edges still batch.

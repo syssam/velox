@@ -166,17 +166,10 @@ func HasOp(ops ...Op) Condition {
 
 // HasColumns is the condition that the write assigns every one of the
 // given columns, by name, as Mutation.Columns reports them, as ent's
-// hook.HasFields is. With no name it holds for every write.
+// hook.HasFields is. With no name it holds for every write. A name the
+// entity has no column of is a misuse that fails the write.
 func HasColumns(names ...string) Condition {
-	return func(_ context.Context, m *Mutation) bool {
-		cols := m.Columns()
-		for _, n := range names {
-			if !slices.Contains(cols, n) {
-				return false
-			}
-		}
-		return true
-	}
+	return func(_ context.Context, m *Mutation) bool { return m.mu.AssignsAll("HasColumns", names) }
 }
 
 // HasCleared is the condition that an update sets every one of the given

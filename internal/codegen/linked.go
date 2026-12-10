@@ -45,8 +45,9 @@ import (
 //     FieldLT and FieldLTE's, and each of FieldIn and FieldNotIn's.
 //     FieldContains, FieldHasPrefix, FieldHasSuffix, FieldEqualFold and FieldContainsFold need
 //     a text column; FieldIsNull and FieldNotNull a nullable one.
-//   - A *velox.Mutation's Set, Fill and Value, and a velox.Row's Value,
-//     IsZero and Set, name a column of the entity; a Set or Fill value fits
+//   - A *velox.Mutation's Set, Fill, Value and Cleared, a velox.Row's
+//     Value, IsZero and Set, and each name of velox.HasColumns and
+//     HasCleared, name a column of the entity; a Set or Fill value fits
 //     it.
 //
 // A name is checked when go/types gives it a constant value. A value is
@@ -347,7 +348,8 @@ func (sc *sources) check(imp types.Importer, path string, p *listedSource) error
 }
 
 // recordDecl records, by objKey, the body of the function d declares, or
-// the spec of each variable or constant it declares.
+// the value of each variable or constant it declares: its own when the
+// spec has one per name, else the whole spec.
 func (sc *sources) recordDecl(d ast.Decl) {
 	switch d := d.(type) {
 	case *ast.FuncDecl:
@@ -360,8 +362,14 @@ func (sc *sources) recordDecl(d ast.Decl) {
 			if !ok {
 				continue
 			}
-			for _, n := range vs.Names {
-				if k := objKey(sc.info.Defs[n]); k != "" {
+			for i, n := range vs.Names {
+				k := objKey(sc.info.Defs[n])
+				switch {
+				case k == "":
+				case len(vs.Values) == len(vs.Names):
+					// var a, b = x, y: a is x alone.
+					sc.decls[k] = vs.Values[i]
+				default:
 					sc.decls[k] = vs
 				}
 			}
@@ -455,6 +463,14 @@ func (sc *sources) call(c *ast.CallExpr, prefix []string, w *walked) bool {
 			op: strings.TrimPrefix(fn, "Field"), args: c.Args[1:], spread: c.Ellipsis.IsValid()})
 		sc.inspectAll(c.Args, prefix, w)
 		return false
+	case fn == "HasColumns" || fn == "HasCleared":
+		// Each name is a column of the entity whose write the condition
+		// sees, as a Mutation's Value names one.
+		for _, a := range c.Args {
+			w.uses = append(w.uses, use{kind: useMutation, pos: a.Pos(), call: c, name: sc.constString(a), op: fn})
+		}
+		sc.inspectAll(c.Args, prefix, w)
+		return false
 	}
 	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
 	if !ok {
@@ -464,7 +480,7 @@ func (sc *sources) call(c *ast.CallExpr, prefix []string, w *walked) bool {
 	switch recvName(fn) {
 	case veloxPkg + ".Mutation", enginePkg + ".Row":
 		switch fn.Name() {
-		case "Set", "Fill", "Value", "IsZero":
+		case "Set", "Fill", "Value", "IsZero", "Cleared":
 		default:
 			return true
 		}

@@ -196,6 +196,9 @@ func TestCheckColumnsRefusesUnknown(t *testing.T) {
 		{"Row.Value", insert("Doc", "_ = r.Value(\"titel\")\n\t\treturn nil"), `"titel"`, `r.Value("titel"): Doc has no column "titel"; did you mean "title"? (Doc.Policy)`},
 		{"Row.IsZero", insert("Doc", "_ = r.IsZero(\"titel\")\n\t\treturn nil"), `"titel"`, `r.IsZero("titel"): Doc has no column "titel"; did you mean "title"? (Doc.Policy)`},
 		{"Row.Set", insert("Doc", `return r.Set("titel", "x")`), `"titel"`, `r.Set("titel", "x"): Doc has no column "titel"; did you mean "title"? (Doc.Policy)`},
+		{"Mutation.Cleared", hook("Doc", "_ = m.Cleared(\"titel\")\n\t\treturn nil"), `"titel"`, `m.Cleared("titel"): Doc has no column "titel"; did you mean "title"? (Doc.Hooks)`},
+		{"HasColumns", hook("Doc", "_ = velox.HasColumns(\"title\", \"titel\")\n\t\treturn nil"), `"titel"`, `velox.HasColumns("title", "titel"): Doc has no column "titel"; did you mean "title"? (Doc.Hooks)`},
+		{"HasCleared", hook("Doc", "_ = velox.HasCleared(\"titel\")\n\t\treturn nil"), `"titel"`, `velox.HasCleared("titel"): Doc has no column "titel"; did you mean "title"? (Doc.Hooks)`},
 	})
 	// Every refusal is reported, joined.
 	decls := read("User", `velox.And(velox.FieldEQ("a", 1), velox.FieldEQ("b", 1))`)
@@ -217,6 +220,10 @@ func TestCheckColumnsAccepts(t *testing.T) {
 		"mutation":  hook("User", "if err := m.Set(\"nick\", nil); err != nil {\n\t\t\treturn err\n\t\t}\n\t\t_, _ = m.Value(\"rank\")\n\t\treturn m.Fill(\"level\", 3)"),
 		"row":       insert("User", "_ = r.Value(\"nick\")\n\t\t_ = r.IsZero(\"rank\")\n\t\treturn nil"),
 		"unreached": "func unused() velox.Predicate { return velox.FieldEQ(\"nope\", 1) }\n",
+		// Each variable of one spec is checked by its own value.
+		"one spec, two variables": "var userP, docP = velox.FieldEQ(\"name\", \"a\"), velox.FieldEQ(\"title\", \"b\")\n\n" +
+			read("User", "userP") + read("Doc", "docP"),
+		"conditions of a write": hook("User", "_ = velox.HasColumns(\"nick\", \"rank\")\n\t\t_ = velox.HasCleared(\"nick\")\n\t\t_ = m.Cleared(\"nick\")\n\t\treturn nil"),
 	})
 	c.accepts(t, map[string]string{"nested": read("User", `velox.HasEdgeWith("docs", velox.HasEdgeWith("comments", velox.FieldEQ("doc_id", 1)))`)})
 }

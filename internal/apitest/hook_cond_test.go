@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/syssam/velox"
@@ -95,6 +96,29 @@ func TestHookCombinatorsInTheSchema(t *testing.T) {
 	_, err := db.Delete[hComb]().Where(hkID.EQ(1)).Exec(ctx)
 	if !errors.Is(err, velox.ErrDenied) || e.Calls != 0 {
 		t.Errorf("Reject: %v, calls %d", err, e.Calls)
+	}
+}
+
+// TestHookConditionUnknownColumn: HasColumns and HasCleared of a name the
+// entity has no column of fail the write, which sends nothing.
+func TestHookConditionUnknownColumn(t *testing.T) {
+	pass := func(next velox.Mutator) velox.Mutator { return next }
+	for _, c := range []struct {
+		name, want string
+		cond       velox.Condition
+	}{
+		{"HasColumns", `HasColumns("totl"): no column "totl"`, velox.HasColumns("total", "totl")},
+		{"HasCleared", `Cleared("totl"): no column "totl"`, velox.HasCleared("totl")},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := &fakeconn.Exec{}
+			db := openFake(velox.Postgres, e, velox.WithHooks[testmodel.Invoice](velox.If(pass, c.cond)))
+			_, err := db.Update[testmodel.Invoice]().Set(I.Total.Add(1)).Where(I.ID.EQ(1)).Exec(ctx)
+			want := c.want
+			if err == nil || !strings.Contains(err.Error(), want) || e.Calls != 0 {
+				t.Errorf("got %v, calls %d; want %s", err, e.Calls, want)
+			}
+		})
 	}
 }
 
