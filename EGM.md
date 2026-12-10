@@ -14,9 +14,10 @@ non-generic lives in `internal/engine`. Most root names alias engine or
 `veloxtype` names. `migrate/` is velox's own migration planner and applier.
 `contrib/` holds the GraphQL plugin and runtime and the OpenTelemetry adapter.
 
-Seven Go modules are checked separately: the root, `contrib/graphql`,
-`contrib/veloxotel`, `veloxvet`, `bench/compare`, `examples` (no contracts
-here) and `bench/compare/veloxe` (pins a tool, never tidied).
+Six Go modules are checked separately: the root, `contrib/graphql`,
+`contrib/veloxotel`, `veloxvet`, `bench/compare` and `examples` (no contracts
+here). A seventh, `bench/compare/veloxe`, only pins a tool and is never
+tidied or checked.
 
 ```
 schema pkg ──schema/load──▶ loadjson ──internal/codegen──▶ gen/*.go ─┐

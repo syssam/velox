@@ -17,6 +17,8 @@ equality and filter stand-ins.
   `[veloxtest.go:WithoutForeignKeys]`.
 - `[veloxtest.go:Budget]` and `[veloxtest.go:NoNPlusOne]`, statement budgets
   checked at test cleanup.
+- `[create.go:Create]` `Create[E](t, ctx, db, setters...) *E`, a test
+  factory that inserts a row with what no setter names filled.
 - `[rolledback.go:RolledBack]` runs `fn` in a transaction that always rolls
   back.
 - `[equal.go:Equal]` deep equality that ignores the hidden `velox.Source`.
@@ -27,11 +29,22 @@ equality and filter stand-ins.
 - `Schema` refuses no schemas, a nil schema, and schemas from more than one
   package; model errors are joined as `*codegen.Error`s
   (`[veloxtest.go:Schema]`).
-- Planned tables are cached per dialect, foreign-key setting and schema values
-  (`[veloxtest.go:cached]`).
+- Planned tables are cached per dialect, foreign-key setting, the schemas'
+  import path and schema values (`[veloxtest.go:cached]`).
 - `Open`'s DB counts statements (`velox.WithStatementCounting` before the
   caller's options), which `Budget` and `NoNPlusOne` need
   (`[veloxtest.go:open]`).
+- `Open`'s DB has a held-wait limit of 5 seconds
+  (`velox.WithHeldWaitLimit(heldWaitLimit)` before the caller's options): a
+  wait for the connection the test's own Tx or `Iter` loop holds fails with
+  `velox.ErrConnHeld`. `WithOptions(velox.WithHeldWaitLimit(0))` turns it off
+  (`[veloxtest.go:heldWaitLimit]`).
+- `Create` runs `db.Insert` with its defaults, hooks, validators and
+  policies. Before the hooks it fills each NOT NULL column that no setter
+  names, has no default and holds its zero value; after them, it inserts a
+  row for each required to-one relation that nothing set. A setter's value
+  is kept, zero or not. It fails the test when the insert fails
+  (`[create.go:Create]`).
 - On SQLite with an empty or in-memory DSN, each call gets its own file in
   `t.TempDir()`, copied from an image made once per driver and schema key; two
   calls never share a database (`[veloxtest.go:openCopy]`,

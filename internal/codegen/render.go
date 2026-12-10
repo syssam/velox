@@ -703,9 +703,10 @@ func cols(e *OutEntity, is []int) string {
 
 // entityString writes e's String and GoString methods: String prints its
 // fields except the sensitive ones, a pointer field as its value, or nil, and
-// a bytes field as its length, and GoString (for %#v) is the same text. Both have a value receiver, so that an
-// entity value, such as an element of the []E that All returns, prints without
-// its sensitive fields under %v, %+v and %#v as well as a pointer.
+// a bytes field as its length, and GoString (for %#v) is the same text. Both
+// have a value receiver, so that an entity value, such as *p of an element
+// p of the []*E that All returns, prints without its sensitive fields under
+// %v, %+v and %#v as well as a pointer.
 func entityString(w *writer, e *OutEntity) {
 	var verbs, args []string
 	var sensitive, implicit int
