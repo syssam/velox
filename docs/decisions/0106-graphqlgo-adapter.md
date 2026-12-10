@@ -105,6 +105,8 @@ no selection source for veloxe, so projection and batching never ran.
   graphql-go's own errors. graphql-go is not changed here; the ask is GA6
   (keep `Err` on a subscription source's error). `ErrorPresenter`'s godoc
   states the exception, and `TestSubscribeSourceError` pins today's output.
+  Amended 2026-12-10: graphql-go keeps the error now, so the presenter
+  presents it as any other, and the exception is gone.
 - Amends 0104: the options (`Option`, `WithLimits`, `WithTxOptions`,
   `WithTxFilter`, `WithBatchScope`), their config and `Cost` are gqlgen's
   alone, so they moved from the core to `gqlgenx`, unexported config and

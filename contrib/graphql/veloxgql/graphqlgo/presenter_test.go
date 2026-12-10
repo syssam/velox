@@ -321,12 +321,9 @@ func decodeMoney(v any) (int64, error) {
 	return 0, errors.New("not a Money")
 }
 
-// TestSubscribeSourceError pins what a client sees of a subscription
-// source function's error under ErrorPresenter: its text, with no code, as
-// graphql-go drops the error before the presenter sees it (ADR 0106; ask
-// GA6). Once graphql-go keeps the error, the presenter needs a rule that
-// sends a code-less *graphql.Error with a foreign Err through
-// veloxgql.Present, and this test changes with it.
+// TestSubscribeSourceError: a subscription source function's error is
+// presented as any other: a driver's text is logged, and the client gets
+// "internal error" with its code.
 func TestSubscribeSourceError(t *testing.T) {
 	quiet(t)
 	s, err := graphql.NewSchema(graphql.SDL(`type Query { n: Int } type Subscription { tick: Int }`),
@@ -345,8 +342,8 @@ func TestSubscribeSourceError(t *testing.T) {
 		t.Fatalf("Subscribe = %v, want one *SubscribeError", err)
 	}
 	got := se.Response.Errors[0]
-	if got.Message != `pq: relation "secret" does not exist` || got.Extensions["code"] != nil || len(logged) != 0 {
-		t.Errorf("%q %v, logged %v; want the source's text verbatim, no code, nothing logged", got.Message, got.Extensions, logged)
+	if got.Message != "internal error" || got.Extensions["code"] != "INTERNAL_SERVER_ERROR" || len(logged) != 1 {
+		t.Errorf("%q %v, logged %v; want internal error, INTERNAL_SERVER_ERROR, the source's error logged", got.Message, got.Extensions, logged)
 	}
 }
 

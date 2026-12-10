@@ -37,14 +37,9 @@ import (
 // (ctx is canceled, and each internal error in err's tree is
 // context.Canceled) is not passed to log; anything that failed with it is. a nil
 // log records it with slog.DebugContext, as "veloxgql: request canceled".
-// graphql-go's default presenter shows every error's text.
-//
-// One exception: the error a subscription's source function returns
-// (graphql.Subscribe's fn) reaches a client as its text. graphql-go makes it
-// a *graphql.Error of the text alone, dropping the error itself, before any
-// presenter or interceptor sees it, so this presenter cannot tell it from
-// graphql-go's own, and a *graphql.Error loses its code too.
-// A source function returns only errors whose text a client may read.
+// graphql-go's default presenter shows every error's text. The error a
+// subscription's source function returns (graphql.Subscribe's fn) is
+// presented as any other.
 func ErrorPresenter(log func(ctx context.Context, err error)) graphql.ErrorPresenter {
 	if log == nil {
 		return presenter(slogInternal, slogCanceled)

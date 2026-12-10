@@ -17,6 +17,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- contrib/graphql requires the latest `github.com/syssam/graphql-go`. A
+  subscription source function's error now passes through
+  `graphqlgo.ErrorPresenter` like any other: a driver's text is logged, and
+  the client gets "internal error".
 - velox-graphql's `orderfields=all` leaves a field with an application
   directive out of the order enum unless `graphql.OrderUnguarded()` is on
   it: the cursors carry the value and the order reveals it. An
