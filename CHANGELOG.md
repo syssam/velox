@@ -17,6 +17,8 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
+  `AfterRollback` functions of savepoints that rolled back (ADR 0111).
 - `veloxgql.WithoutNarrowing()` makes generated connections and edges read
   every column, as an application needs whose own resolvers, directives or
   hooks read columns a client may not select; edges still batch.

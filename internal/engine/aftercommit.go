@@ -186,16 +186,20 @@ func (f *txFrame) takeAfter() []func(context.Context) {
 }
 
 // closeAfter closes f's queues and drops the AfterCommit ones: the
-// transaction did not commit. It returns the AfterRollback functions, all
-// of which then run.
-func (f *txFrame) closeAfter() []func(context.Context) {
+// transaction did not commit. It returns the AfterRollback functions that
+// then run: all of them, or with unknown, a COMMIT whose outcome is
+// unknown, only those a rolled back savepoint made due, the rest of the
+// work having maybe committed.
+func (f *txFrame) closeAfter(unknown bool) []func(context.Context) {
 	f.afterMu.Lock()
 	defer f.afterMu.Unlock()
 	f.afterClosed = true
 	f.after, f.before = nil, nil
 	var out []func(context.Context)
 	for _, r := range f.rolled {
-		out = append(out, r.fn)
+		if r.due || !unknown {
+			out = append(out, r.fn)
+		}
 	}
 	return out
 }

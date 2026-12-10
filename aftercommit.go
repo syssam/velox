@@ -80,11 +80,13 @@ func BeforeCommit(ctx context.Context, db *DB, fn func(context.Context) error) e
 //	return velox.AfterRollback(ctx, tx, func(ctx context.Context) { _ = store.Delete(ctx, key) })
 //
 // It runs when the outermost transaction does not commit: fn's error, a
-// BeforeCommit function's error, a context that ended, a broken
-// transaction, or a COMMIT that failed. When db is a nested Tx's, it also
-// runs when that savepoint rolls back, its work being undone, whatever the
-// outer transaction then does. A retried attempt's run, as that attempt
-// rolled back.
+// BeforeCommit function's error, a context that ended, a broken transaction,
+// or a COMMIT that failed. After a COMMIT whose outcome is unknown
+// (ErrCommitUnknown) only those a savepoint's rollback made due run: the rest
+// of the work may have committed. When db is a nested Tx's, it also runs when
+// that savepoint rolls back, its work being undone, whatever the outer
+// transaction then does. A retried attempt's run, as that attempt rolled
+// back.
 //
 // The functions run as AfterCommit's do: in the order queued, once Tx's
 // work is done and its connection is back in the pool, before Tx returns,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -129,5 +130,31 @@ func TestCommitUnknownRetryableIsNotRetried(t *testing.T) {
 		if errors.Is(err, velox.ErrCommitUnknown) != tc.unknown || runs != tc.runs {
 			t.Errorf("MySQL %d at commit: %v, runs %d: want unknown %v after %d runs", tc.n, err, runs, tc.unknown, tc.runs)
 		}
+	}
+}
+
+// TestAfterRollbackOnCommitUnknown: after a COMMIT whose outcome is unknown,
+// only the AfterRollback functions a rolled back savepoint made due run;
+// the others' work may have committed.
+func TestAfterRollbackOnCommitUnknown(t *testing.T) {
+	e := &fakeconn.Exec{CommitErr: errors.New("connection reset by peer")}
+	var ran []string
+	err := openFake(velox.Postgres, e).Tx(context.Background(), func(ctx context.Context, tx *velox.DB) error {
+		if err := velox.AfterRollback(ctx, tx, func(context.Context) { ran = append(ran, "outer") }); err != nil {
+			return err
+		}
+		_ = tx.Tx(ctx, func(ctx context.Context, sp *velox.DB) error {
+			if err := velox.AfterRollback(ctx, sp, func(context.Context) { ran = append(ran, "savepoint") }); err != nil {
+				return err
+			}
+			return errors.New("roll the savepoint back")
+		})
+		return nil
+	})
+	if !errors.Is(err, velox.ErrCommitUnknown) {
+		t.Fatalf("Tx: %v, want ErrCommitUnknown", err)
+	}
+	if !slices.Equal(ran, []string{"savepoint"}) {
+		t.Errorf("ran %q, want [savepoint]", ran)
 	}
 }

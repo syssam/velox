@@ -573,7 +573,7 @@ func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) err
 	defer txSource(&f.db, db.src).end()
 	f.origin = db.src
 	f.cancelEnd = c.o.CancelOnEnd
-	finished, committedOK := false, false
+	finished, committedOK, unknown := false, false, false
 	defer func() {
 		if !finished {
 			endTx(c.info, TxRollback)
@@ -581,7 +581,7 @@ func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) err
 		}
 		if !committedOK {
 			f.unkeep(0) // rolled back, or a COMMIT that failed; and before a retry
-			rolled := f.closeAfter()
+			rolled := f.closeAfter(unknown)
 			if finished {
 				// Not on a panic or a Goexit: Tx does not return, and runs none.
 				*after = append(*after, rolled...)
@@ -598,6 +598,7 @@ func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) err
 	}
 	finished = true
 	if sent, err := db.commit(ctx, ctl, f, c.info, c.deadline, c.cause); err != nil {
+		unknown = errors.Is(err, ErrCommitUnknown)
 		return sent, err
 	}
 	committedOK = true

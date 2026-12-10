@@ -2205,6 +2205,9 @@ back. A transaction that commits runs, in order: each recorded write's sink,
 before its savepoint ends; the `BeforeCommit` functions; COMMIT; the
 `AfterRollback` functions of savepoints that rolled back; the `AfterCommit`
 functions ([ADR 0111](decisions/0111-upsert-setters-hook-conditions-tx-hooks.md)).
+A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
+`AfterRollback` functions of savepoints that rolled back: the rest of the
+work may have committed.
 
 See the [tx example](../examples/tx).
 

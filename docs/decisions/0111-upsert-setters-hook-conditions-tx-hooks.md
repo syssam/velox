@@ -120,7 +120,10 @@ Three ent features had no velox counterpart:
   That is when the outermost transaction does not commit, for any reason:
   `fn`'s error, a BeforeCommit error, a context that ended, a broken
   transaction or a failed COMMIT. It is also when the savepoint they were
-  queued in rolls back, even if the outer transaction then commits. A
+  queued in rolls back, even if the outer transaction then commits. A failed
+  COMMIT whose outcome is unknown (`ErrCommitUnknown`, 0134) runs only the
+  functions a rolled back savepoint made due: the rest of the work may have
+  committed, and undoing it then would lose it (amended 2026-12-10). A
   savepoint's rollback marks its functions due. It does not run them then,
   because the transaction still holds the connection, and a function that
   queries the database would wait for it on a pool of one. Each retried
