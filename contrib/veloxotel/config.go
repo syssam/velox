@@ -31,10 +31,9 @@ type Config struct {
 
 	// What a span or metric carries. The defaults are the safe ones.
 
-	OmitCallers        bool // leave call sites out: no code.* attributes, one SQL comment per shape
-	OmitQueryText      bool // leave db.query.text off spans
-	RecordScope        bool // add velox.scope, the scope values of the context, to spans
-	RecordReturnedRows bool // add db.response.returned_rows to spans
+	OmitCallers   bool // leave call sites out: no code.* attributes, one SQL comment per shape
+	OmitQueryText bool // leave db.query.text off spans
+	RecordScope   bool // add velox.scope, the scope values of the context, to spans
 
 	// RecordMetricFingerprint adds velox.fingerprint to the statement
 	// metrics. A fingerprint is one per SQL text, so the attribute has more
@@ -44,6 +43,8 @@ type Config struct {
 	// of 1024). Raw SQL's points never carry it, as raw text may hold
 	// literals.
 	RecordMetricFingerprint bool
+
+	RecordReturnedRows bool // add db.response.returned_rows to spans
 
 	// Which server ran it.
 
