@@ -140,7 +140,7 @@ func equalityDefault(name, kind string) bool {
 // adjust is a, the annotation of o's field i, as the options read it, and
 // the warnings of what it drops. An annotation that has no effect is dropped
 // with a warning, as ent ignores one:
-//   - an order (OrderField, OrderUnguarded) on a sensitive field, or on one
+//   - an order (OrderField) on a sensitive field, or on one
 //     graphql.Skip leaves out of the type: its values would be in the
 //     cursors; one that SkipOrderField leaves out says nothing;
 //   - predicates (WhereOps) on a sensitive field, or on one graphql.Skip
@@ -158,19 +158,19 @@ func (g *graph) adjust(o *object, i int, a graphql.Annotation) (_ graphql.Annota
 	pk := o.hasID && i == o.ent.PrimaryKey[0]
 	skipped := a.Skip&graphql.SkipType != 0
 	field := o.ent.Name + "." + f.Name
-	ordered := a.OrderField != "" || a.OrderUnguarded
+	ordered := a.OrderField != ""
 	switch {
 	case a.Skip&graphql.SkipOrderField != 0:
-		a.OrderField, a.OrderUnguarded = "", false
+		a.OrderField = ""
 	case ordered && f.Sensitive:
 		warnings = append(warnings, field+": "+orderAsked(a)+" has no effect on a sensitive field, whose values would be in the cursors")
-		a.OrderField, a.OrderUnguarded = "", false
+		a.OrderField = ""
 	case ordered && skipped:
 		warnings = append(warnings, field+": "+orderAsked(a)+" has no effect on a field graphql.Skip leaves out of the type, whose values would be in the cursors")
-		a.OrderField, a.OrderUnguarded = "", false
+		a.OrderField = ""
 	case ordered && g.cfg.orderAll() && !pk && !orderable(f, a):
 		warnings = append(warnings, orderWarning(field, f, a))
-		a.OrderField, a.OrderUnguarded = "", false
+		a.OrderField = ""
 	}
 	if a.WhereOps != 0 {
 		switch {
@@ -195,10 +195,7 @@ func (g *graph) adjust(o *object, i int, a graphql.Annotation) (_ graphql.Annota
 
 // orderAsked is the order annotation a gives, as the schema wrote it.
 func orderAsked(a graphql.Annotation) string {
-	if a.OrderField != "" {
-		return "graphql.OrderField(" + strconv.Quote(a.OrderField) + ")"
-	}
-	return "graphql.OrderUnguarded()"
+	return "graphql.OrderField(" + strconv.Quote(a.OrderField) + ")"
 }
 
 // orderWarning is the warning that the order a asks for on f, the field
@@ -224,9 +221,9 @@ func orderWarning(field string, f *plugin.Field, a graphql.Annotation) string {
 // order, each named by its graphql.OrderField or orderName. The fields are
 // those of the entity's that are neither sensitive nor left out of the type
 // or the order: a foreign key it declares too, and an implicit one never. A
-// field with an application directive is listed only with
-// graphql.OrderUnguarded: the directive guards the field, not the order, and
-// the cursors would carry its values and the order would reveal them.
+// field with an application directive is listed only with its own
+// graphql.OrderField, as entgql lists only such fields: the directive guards
+// the field, not the order, and the cursors would carry its values.
 func allOrder(o *object, ord *order, by map[string]string) error {
 	e := o.ent
 	add := func(i int) error {
@@ -244,7 +241,7 @@ func allOrder(o *object, ord *order, by map[string]string) error {
 		switch {
 		case o.hasID && i == e.PrimaryKey[0], f.Implicit != "", f.Sensitive, !orderable(f, a),
 			a.Skip&(graphql.SkipType|graphql.SkipOrderField) != 0,
-			appDirective(a) != "" && !a.OrderUnguarded:
+			appDirective(a) != "" && a.OrderField == "":
 			continue
 		}
 		if err := add(i); err != nil {

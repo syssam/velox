@@ -72,8 +72,8 @@ it returns strings, `plugin.File` values, errors and warnings.
   refused. [rules.go:checkSchema] An application directive on a schema is
   refused, and so are type-level annotations on a join entity.
   [rules.go:checkField] holds the per-field refusals, for example
-  `OrderField` on json or bytes, and an application directive without
-  `OrderUnguarded`.
+  `OrderField` on json or bytes, and an application directive on an
+  implicit foreign key.
 - [directive.go:ownDirective] [directive.go:ownDirectives] `@goField` and
   `@goModel` in `graphql.Directives` are refused everywhere, including on
   entities with no GraphQL type. Directive arguments are emitted in sorted

@@ -128,7 +128,9 @@ func (w *writer) order(o *object) {
 // orderVia adds to ord the values that order by a column of a to-one edge's
 // target (graphql.OrderVia). A connection reads it with a LEFT JOIN, and a cursor
 // holds the column's value, so everything checkField asks of an OrderField is
-// asked here of the target's field, and of the edge, which a directive can guard.
+// asked here of the target's field. A directive on the edge or the field
+// guards neither the cursors nor the order: OrderVia opts in, as an
+// OrderField does.
 func (g *graph) orderVia(o *object, ord *order, by map[string]string) error {
 	e := o.ent
 	for i, ed := range e.Edges {
@@ -145,8 +147,6 @@ func (g *graph) orderVia(o *object, ord *order, by map[string]string) error {
 			return fmt.Errorf("%s: graphql.OrderVia on an edge graphql.Skip leaves out of the type: its target's values would be in the cursors", ew)
 		case t == nil:
 			return fmt.Errorf("%s: graphql.OrderVia on an edge to %s, which has no GraphQL type", ew, ed.Target)
-		case appDirective(ea) != "":
-			return fmt.Errorf("%s: graphql.OrderVia on an edge with the directive @%s: the order would reveal its target's values, which no directive guards; remove the directive or the OrderVia", ew, appDirective(ea))
 		}
 		for _, v := range ea.OrderVia {
 			where := ew + ", graphql.OrderVia(" + fmt.Sprintf("%q, %q", v.Field, v.Value) + ")"
@@ -189,8 +189,9 @@ const CountOrderDoc = "Orders by the number of "
 // edge's nodes (graphql.OrderField on the edge, entgql's POSTS_COUNT). The
 // count is a subquery that applies the target's Read policy (0112), so it
 // reveals no node the reader may not see, but it reveals how many there
-// are: an edge a directive guards or the type leaves out is refused, as is
-// one to an entity with no GraphQL type.
+// are: an edge the type leaves out is refused, as is one to an entity with
+// no GraphQL type. A directive on the edge does not guard the order; the
+// OrderField opts in.
 func (g *graph) orderCount(o *object, ord *order, by map[string]string) error {
 	e := o.ent
 	for i, ed := range e.Edges {
@@ -207,8 +208,6 @@ func (g *graph) orderCount(o *object, ord *order, by map[string]string) error {
 			return fmt.Errorf("%s: graphql.OrderField on an edge graphql.Skip leaves out of the type: the order would reveal how many nodes it has", where)
 		case t == nil:
 			return fmt.Errorf("%s: graphql.OrderField on an edge to %s, which has no GraphQL type", where, ed.Target)
-		case appDirective(ea) != "":
-			return fmt.Errorf("%s: graphql.OrderField on an edge with the directive @%s: the order would reveal how many nodes it has, which no directive guards; remove the directive or the OrderField", where, appDirective(ea))
 		case !validEnumValue(ea.OrderField):
 			return fmt.Errorf("%s: %q is not a GraphQL enum value", where, ea.OrderField)
 		}
@@ -239,8 +238,6 @@ func viaCheck(f *plugin.Field, a graphql.Annotation, where string) error {
 		return fmt.Errorf("%s: the field is bytes: keyset paging cannot continue after a bytes value", where)
 	case a.Skip&graphql.SkipType != 0:
 		return fmt.Errorf("%s: the field is one graphql.Skip leaves out of the type: its values would be in the cursors", where)
-	case !a.OrderUnguarded && appDirective(a) != "":
-		return fmt.Errorf("%s: the field has the directive @%s: its values would be in the cursors and its order would reveal them, which no directive guards; add graphql.OrderUnguarded() to the field to allow it", where, appDirective(a))
 	}
 	return nil
 }

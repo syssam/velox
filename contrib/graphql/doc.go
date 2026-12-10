@@ -45,9 +45,9 @@
 //
 // The annotations of an entity are Skip, Type, QueryField, Mutations,
 // MultiOrder, DefaultOrder and Directives; of a field, FieldName, Skip, OrderField,
-// OrderUnguarded, WhereOps, CreateInput, UpdateInput, CreateDefault,
-// EnumValues and Directives; of an edge, Skip, FieldName, WhereEdge, Connection, MaxList and
-// Directives. One on an element it does not apply to makes the generator
+// WhereOps, CreateInput, UpdateInput, CreateDefault, EnumValues and
+// Directives; of an edge, Skip, FieldName, OrderField, OrderVia, WhereEdge,
+// Connection, MaxList and Directives. One on an element it does not apply to makes the generator
 // fail, naming the schema and the element.
 //
 // An edge.Via is a field of its type, as an edge is: a connection or a list
@@ -93,11 +93,12 @@
 // or order by such a field, or set it, is the application's access control,
 // as under entgql; the plugin does not warn of it (ADR 0185).
 //
-// An order is not guarded: the cursors hold the field's values and the order
-// of the nodes reveals them. So OrderField on a field with an application
-// directive, any but GraphQL's own (@deprecated…), fails generation unless
-// OrderUnguarded allows it. orderfields=all leaves such a field out of the
-// order enum unless OrderUnguarded allows it.
+// An order is not guarded either: a connection's cursors carry the order
+// field's value and the order of the nodes reveals it, so ordering by a field
+// reveals it to whoever can page the connection. OrderField (or OrderVia) on
+// an element with an application directive, any but GraphQL's own
+// (@deprecated…), is the opt-in, as under entgql. orderfields=all leaves such
+// a field out of the order enum unless it has its own OrderField.
 //
 // A directive is field-level access, as is gqlgen's srv.AroundFields;
 // row-level access, which rows a caller may read, is the entity's

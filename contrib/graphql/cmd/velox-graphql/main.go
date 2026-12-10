@@ -50,7 +50,7 @@
 //     equality alone to a foreign key and its kind's operators to every
 //     other field.
 //   - orderfields=all lists every orderable field in the order enum, but
-//     one with an application directive only with graphql.OrderUnguarded;
+//     one with an application directive only with its own graphql.OrderField;
 //     orderfields=annotated, the default, those with graphql.OrderField.
 //   - queryfields=all gives every type a root Query field;
 //     queryfields=annotated, the default, those with graphql.QueryField.

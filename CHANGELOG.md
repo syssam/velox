@@ -17,6 +17,9 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- `graphql.OrderUnguarded` is removed: an `OrderField` (or `OrderVia`) on a
+  field or edge with an application directive opts it in, as in entgql, and
+  is no longer refused (ADR 0185, amended).
 - `graphql.DefaultOrder(graphql.Desc)` sets the direction of an entity's
   default order, by its key, as entgql's `DefaultXOrder`: a connection with
   no `orderBy` lists the newest first, and one ordered by another field
@@ -31,10 +34,9 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   `graphqlgo.ErrorPresenter` like any other: a driver's text is logged, and
   the client gets "internal error".
 - velox-graphql's `orderfields=all` leaves a field with an application
-  directive out of the order enum unless `graphql.OrderUnguarded()` is on
-  it: the cursors carry the value and the order reveals it. An
-  `OrderField` on such a field without `OrderUnguarded` is refused, as
-  under `orderfields=annotated` (ADR 0185, amended).
+  directive out of the order enum unless its own `graphql.OrderField` lists
+  it: the cursors carry the value and the order reveals it (ADR 0185,
+  amended).
 - veloxvet's `handles` check reports an edge setter velox refuses for the
   edge's kind, with velox's error: any setter of a Via, `Set` of a
   many-to-many edge, `Add` of an edge whose key is on the owner's row,

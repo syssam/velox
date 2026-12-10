@@ -45,7 +45,7 @@ type Config struct {
 	// float, named by graphql.OrderField or in upper snake case, and the
 	// key only with graphql.OrderField. Under "all" an OrderField on a field
 	// of another type is dropped with a warning, and a field with an
-	// application directive is listed only with graphql.OrderUnguarded,
+	// application directive is listed only with its own graphql.OrderField,
 	// since no directive guards the order. "" is "annotated".
 	OrderFields string
 	// QueryFields is which types have a root Query field (velox-graphql's

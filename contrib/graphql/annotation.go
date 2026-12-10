@@ -146,10 +146,6 @@ type Annotation struct {
 	// OrderField makes a field orderable, under this enum value name; on a
 	// to-many edge, the edge's number of nodes.
 	OrderField string `json:"order_field,omitempty"`
-	// OrderUnguarded allows an order on a field with an application
-	// directive, which guards neither the cursors nor the order: OrderField,
-	// or orderfields=all's order.
-	OrderUnguarded bool `json:"order_unguarded,omitempty"`
 	// OrderVia makes columns of a to-one edge's target orderable, on the
 	// connections to the edge's entity.
 	OrderVia []ViaOrder `json:"order_via,omitempty"`
@@ -243,7 +239,6 @@ func (a Annotation) Merge(other schema.Annotation) schema.Annotation {
 		DefaultOrder:      OrderDirection(pick(string(a.DefaultOrder), string(o.DefaultOrder))),
 		FieldName:         pick(a.FieldName, o.FieldName),
 		OrderField:        pick(a.OrderField, o.OrderField),
-		OrderUnguarded:    o.OrderUnguarded || a.OrderUnguarded,
 		OrderVia:          slices.Concat(o.OrderVia, a.OrderVia),
 		Resolvers:         mergeResolvers(o.Resolvers, a.Resolvers),
 		WhereOps:          o.WhereOps | a.WhereOps,
@@ -445,20 +440,18 @@ func FieldName(name string) Annotation { return Annotation{FieldName: name} }
 // counted, unlike entgql's. The connection joins nothing for it: its rows and
 // totalCount are as without the order. A cursor holds null for the count, and
 // the next page computes the cursor row's count from its key. The plugin
-// refuses it on a to-one edge, an edge graphql.Skip leaves out of the type or
-// to an entity with no type, and an edge with an application directive: the
-// order would reveal how many nodes it has. The cost of an operation that
-// orders by it is that of a has<Edge>With.
+// refuses it on a to-one edge, and on an edge graphql.Skip leaves out of the
+// type or to an entity with no type. The cost of an operation that orders by
+// it is that of a has<Edge>With.
+//
+// An application directive on the field or the edge, one other than
+// GraphQL's own, guards the element in the type, not the order: a
+// connection's cursors carry the order field's value, and the order of the
+// nodes reveals it, to whoever can page the connection. OrderField is the
+// opt-in, as entgql's is. Under orderfields=all a field with such a
+// directive is left out of the order enum unless it has its own OrderField,
+// which lists it under that name.
 func OrderField(name string) Annotation { return Annotation{OrderField: name} }
-
-// OrderUnguarded allows OrderField on a field with an application directive,
-// one other than GraphQL's own. Such a directive guards the field in the type,
-// not the order: the field's values would be in the cursors, and the order of
-// the nodes would reveal them. Without OrderUnguarded the plugin refuses the
-// pair. Under orderfields=all, such a field is left out of the order enum;
-// OrderUnguarded on it, with or without OrderField, lists it. Elsewhere it
-// applies to a field with OrderField only.
-func OrderUnguarded() Annotation { return Annotation{OrderUnguarded: true} }
 
 // OrderVia makes a field of a to-one edge's target orderable, on the
 // connections to the edge's entity, under this enum value name:
@@ -470,10 +463,10 @@ func OrderUnguarded() Annotation { return Annotation{OrderUnguarded: true} }
 // the order changes neither which rows the connection holds nor its totalCount: a
 // row whose target is missing, or that the target's Read policy hides from the
 // caller, sorts as NULL. A NULL orders as in an OrderField of a nullable field: after
-// every value ascending, before them descending, and a cursor holds it as null. The plugin refuses it on a to-many edge, for a sensitive,
-// json or bytes field or one the type leaves out, and for a field or an edge with an
-// application directive, which guards neither the cursors nor the order. Call it once
-// for each field.
+// every value ascending, before them descending, and a cursor holds it as null. The plugin refuses it on a to-many edge, and for a sensitive,
+// json or bytes field or one the type leaves out. An application directive on the
+// field or the edge guards neither the cursors nor the order: OrderVia opts in, as
+// OrderField does. Call it once for each field.
 func OrderVia(field, value string) Annotation {
 	return Annotation{OrderVia: []ViaOrder{{Field: field, Value: value}}}
 }

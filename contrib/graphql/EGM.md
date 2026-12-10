@@ -22,7 +22,7 @@ adapters for gqlgen and graphql-go.
   `MutationCreate` and `MutationUpdate`; [annotation.go:MultiOrder];
   [annotation.go:DefaultOrder] with `Asc` and `Desc`;
   [annotation.go:FieldName]; [annotation.go:OrderField];
-  [annotation.go:OrderUnguarded]; [annotation.go:OrderVia];
+  [annotation.go:OrderVia];
   [annotation.go:Resolvers] with [annotation.go:Map];
   [annotation.go:WhereOps] with the [annotation.go:WhereOp] bits and groups
   (`OpsEquality`, `OpsComparison`, `OpsSubstring`, `OpsCaseFold`,

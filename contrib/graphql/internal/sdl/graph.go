@@ -358,7 +358,7 @@ func (g *graph) fieldAnnotations(o *object, where string) ([]graphql.Annotation,
 		var warnings []string
 		fa, warnings = g.adjust(o, i, fa)
 		g.warnings = append(g.warnings, warnings...)
-		warning, err := checkField(o.ent, i, fa, o.fks[f.Name], g.cfg.orderAll(), fw)
+		warning, err := checkField(o.ent, i, fa, o.fks[f.Name], fw)
 		if err != nil {
 			return nil, err
 		}

@@ -33,7 +33,6 @@ func misplaced(a graphql.Annotation, on, where string) error {
 		{"graphql.Resolvers", len(a.Resolvers) > 0, onSchema},
 		{"graphql.FieldName", a.FieldName != "", onField + " " + onEdge},
 		{"graphql.OrderField", a.OrderField != "", onField + " " + onEdge},
-		{"graphql.OrderUnguarded", a.OrderUnguarded, onField},
 		{"graphql.OrderVia", len(a.OrderVia) > 0, onEdge},
 		{"graphql.WhereOps", a.WhereOps != 0, onField},
 		{"graphql.WhereEdge", a.WhereEdge, onEdge},
@@ -122,11 +121,9 @@ func checkSchema(e *plugin.Entity, a graphql.Annotation, where string) (warnings
 
 // checkField checks the annotation of e's field i, which adjust has read.
 // fk says whether the field is a foreign key, which an edge stands for.
-// orderAll says whether the order lists every orderable field
-// (orderfields=all), where OrderUnguarded alone lists a field with an
-// application directive. warning is "" or says that
-// a directive on the key has no effect: the type's id never carries one.
-func checkField(e *plugin.Entity, i int, a graphql.Annotation, fk, orderAll bool, where string) (warning string, _ error) {
+// warning is "" or says that a directive on the key has no effect: the
+// type's id never carries one.
+func checkField(e *plugin.Entity, i int, a graphql.Annotation, fk bool, where string) (warning string, _ error) {
 	if err := ownDirective(a.Directives, where); err != nil {
 		return "", err
 	}
@@ -159,12 +156,6 @@ func checkField(e *plugin.Entity, i int, a graphql.Annotation, fk, orderAll bool
 		return "", fmt.Errorf("%s: graphql.OrderField on a json field, which has no order", where)
 	case a.OrderField != "" && f.Type == "bytes":
 		return "", fmt.Errorf("%s: graphql.OrderField on a bytes field: keyset paging cannot continue after a bytes value, since velox's After refuses a slice column, which a nil []byte stores as NULL", where)
-	case a.OrderField != "" && !a.OrderUnguarded && appDirective(a) != "":
-		return "", fmt.Errorf("%s: graphql.OrderField on a field with the directive @%s: its values would be in the cursors and its order would reveal them, which no directive guards; add graphql.OrderUnguarded() to allow it", where, appDirective(a))
-	case a.OrderUnguarded && a.OrderField == "" && orderAll && appDirective(a) == "":
-		return "", fmt.Errorf("%s: graphql.OrderUnguarded without graphql.OrderField or an application directive says nothing", where)
-	case a.OrderUnguarded && a.OrderField == "" && !orderAll:
-		return "", fmt.Errorf("%s: graphql.OrderUnguarded without graphql.OrderField says nothing", where)
 	case f.Implicit != "" && appDirective(a) != "":
 		return "", fmt.Errorf("%s: graphql.Directives with the directive @%s on an edge's implicit foreign key, which GraphQL does not show; put the directive on the edge", where, appDirective(a))
 	case a.CreateInput != nil && never != "":

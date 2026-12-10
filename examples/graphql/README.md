@@ -241,10 +241,10 @@ The application guards the mutations that set it: `createUser` and
 `X-Role: admin` fails with `FORBIDDEN`, at the path `["createUser"]`, and
 writes nothing.
 
-`email` has no `OrderField`: the order and the cursors would reveal its
-values, which no directive guards, so velox-graphql refuses `OrderField` on a
-field with an application directive unless `graphql.OrderUnguarded()` says
-so.
+`email` has no `OrderField`: a connection's cursors carry the order field's
+value and the order reveals it, which no directive guards. Ordering by a
+field reveals it to whoever can page the connection, so an `OrderField` on a
+field with an application directive is the opt-in, as under entgql.
 
 Like `X-Org-ID`, `X-Role` is for this demo only: a client that names its own
 role is whoever it says. A real server takes the role from what

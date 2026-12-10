@@ -79,7 +79,35 @@ So under `orderfields=all`:
 
 An application whose directives guard no reads (nextapp's `@sensitive`)
 adds `graphql.OrderUnguarded()` to each field it orders by. Its order enum
-loses those values until it does. Test: `TestOrderFieldsAll`.
+loses those values until it does. Test: `TestOrderFieldsAll`. (Amended
+again 2026-12-10, below.)
+
+## Amendment, 2026-12-10: OrderUnguarded is gone; OrderField opts in
+
+`graphql.OrderUnguarded` is removed. entgql has no such annotation: an
+`entgql.OrderField` on a field is the schema's choice to order by it, and
+that choice is the opt-in. The second annotation said the same thing
+twice. nextapp needed a converter rule to add it to every field it orders
+by, which is noise, not a decision.
+
+Now:
+
+- Under `orderfields=annotated`, the default, `graphql.OrderField` on a
+  field with an application directive is accepted, without a refusal or a
+  warning. A connection's cursors carry the order field's value, so
+  ordering by a field reveals it to whoever can page the connection; the
+  docs say so.
+- Under `orderfields=all`, a field with an application directive is left
+  out of the order enum unless it has its own `graphql.OrderField`, which
+  lists it under that name.
+- `graphql.OrderVia` and `graphql.OrderField` on an edge with an
+  application directive, and `OrderVia` to a target field with one, are
+  accepted: the annotation is the opt-in. The other refusals (json, bytes,
+  sensitive, `Skip`, to-one and to-many edges) stay.
+
+This replaces the "Kept" refusals in the Decision. Tests:
+`TestOrderFieldUnderDirective`, `TestOrderFieldsAll`, `TestOrderVia`,
+`TestOrderCount`.
 
 ## Consequences
 

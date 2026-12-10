@@ -161,19 +161,28 @@ func TestOrderVia(t *testing.T) {
 		{"a value that clashes with an own value", []graphql.Annotation{graphql.OrderVia("name", "TITLE")}, nil, []string{"both order by", `"TITLE"`}},
 		{"a sensitive field", via, func(user, _ *plugin.Entity, _ *plugin.Edge) { user.Fields[1].Sensitive = true }, []string{"sensitive"}},
 		{"a json field", via, func(user, _ *plugin.Entity, _ *plugin.Edge) { user.Fields[1].Type = "json" }, []string{"json"}},
-		{"a field with an application directive", via, func(user, _ *plugin.Entity, _ *plugin.Edge) {
-			user.Fields[1].Annotations = ann(t, graphql.Directives(graphql.Directive{Name: "auth"}))
-		}, []string{"@auth", "OrderUnguarded"}},
 		{"a field the type leaves out", via, func(user, _ *plugin.Entity, _ *plugin.Edge) {
 			user.Fields[1].Annotations = ann(t, graphql.Skip())
 		}, []string{"leaves out"}},
-		{"an edge with an application directive", append(slices.Clone(via), graphql.Directives(graphql.Directive{Name: "auth"})), nil, []string{"edge author", "@auth"}},
 		{"an edge the type leaves out", append(slices.Clone(via), graphql.Skip()), nil, []string{"edge author", "leaves out"}},
 		{"an edge to a type that is skipped", via, func(user, _ *plugin.Entity, _ *plugin.Edge) { user.Annotations = ann(t, graphql.Skip()) }, []string{"edge author", "no GraphQL type"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			renderErr(t, build(c.edge, c.mutate), c.want...)
 		})
+	}
+
+	// A directive on the edge or the target's field guards neither the
+	// cursors nor the order; OrderVia opts in, as entgql's OrderField does.
+	admin := graphql.Directives(graphql.Directive{Name: "admin"})
+	for name, m := range map[string]*plugin.Model{
+		"edge":  build(append(slices.Clone(via), admin), nil),
+		"field": build(via, func(user, _ *plugin.Entity, _ *plugin.Edge) { user.Fields[1].Annotations = ann(t, admin) }),
+	} {
+		s, _ := load(t, m, appDirectives)
+		if s.Types["PostOrderField"].EnumValues.ForName("AUTHOR_NAME") == nil {
+			t.Errorf("a directive on the %s: AUTHOR_NAME is not in PostOrderField", name)
+		}
 	}
 
 	// The entity's SkipOrderField leaves out the values of its edges too.
@@ -247,12 +256,18 @@ func TestOrderCount(t *testing.T) {
 		{"a to-one edge", count, func(_, _ *plugin.Entity, e *plugin.Edge) { e.Unique, e.Kind = true, plugin.O2O }, []string{"schema User, edge posts", "to-one", "OrderVia"}},
 		{"an enum value that is not one", []graphql.Annotation{graphql.OrderField("by-count")}, nil, []string{`"by-count"`}},
 		{"a value that clashes with an own value", []graphql.Annotation{graphql.OrderField("NAME")}, nil, []string{"both order by", `"NAME"`}},
-		{"an edge with an application directive", append(slices.Clone(count), graphql.Directives(graphql.Directive{Name: "auth"})), nil, []string{"edge posts", "@auth"}},
 		{"an edge the type leaves out", append(slices.Clone(count), graphql.Skip()), nil, []string{"edge posts", "leaves out"}},
 		{"an edge to a type that is skipped", count, func(_, post *plugin.Entity, _ *plugin.Edge) { post.Annotations = ann(t, graphql.Skip()) }, []string{"edge posts", "no GraphQL type"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			renderErr(t, build(c.edge, c.mutate), c.want...)
 		})
+	}
+
+	// A directive on the edge does not guard the count; the OrderField opts
+	// in, as entgql's does.
+	s, _ = load(t, build(append(slices.Clone(count), graphql.Directives(graphql.Directive{Name: "admin"})), nil), appDirectives)
+	if s.Types["UserOrderField"].EnumValues.ForName("POSTS_COUNT") == nil {
+		t.Error("a directive on the edge: POSTS_COUNT is not in UserOrderField")
 	}
 }

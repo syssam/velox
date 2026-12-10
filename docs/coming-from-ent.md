@@ -846,8 +846,7 @@ replacement.
   subquery under the target's Read policy, interceptors and filters, so a
   post the reader may not see is not counted; entgql counts every row. The
   connection's rows and `totalCount` are as without the order. It is refused
-  on a to-one edge (use `OrderVia`) and on an edge with an application
-  directive. A request that orders by it costs what a `has<Edge>With` costs.
+  on a to-one edge (use `OrderVia`). A request that orders by it costs what a `has<Edge>With` costs.
 - **JSON lists are GraphQL lists.** A JSON field of `[]string`, `[]int`,
   `[]int64`, `[]float64` or `[]bool` (`field.Strings` and the like) is
   `[String!]` and so on, as in entgql, in the type and in the inputs. Other JSON

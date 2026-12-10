@@ -285,9 +285,9 @@ func TestOrderFieldOnBytes(t *testing.T) {
 	renderErr(t, model(entity("Thing", blob)), "schema Thing, field blob", "graphql.OrderField", "bytes")
 }
 
-// A field an application directive guards cannot be ordered unless
-// OrderUnguarded says so: its values would be in the cursors, and its order
-// would reveal them, which no directive guards.
+// A field an application directive guards is ordered when its OrderField
+// asks, as under entgql: the OrderField is the opt-in, though the cursors
+// carry its values and no directive guards the order.
 func TestOrderFieldUnderDirective(t *testing.T) {
 	user := func(as ...graphql.Annotation) *plugin.Model {
 		salary := field("salary", "int")
@@ -295,15 +295,16 @@ func TestOrderFieldUnderDirective(t *testing.T) {
 		return model(entity("User", salary))
 	}
 	admin := graphql.Directives(graphql.Directive{Name: "admin"})
-	_, err := Render(user(admin, graphql.OrderField("SALARY")))
-	want := "schema User, field salary: graphql.OrderField on a field with the directive @admin: its values would be in the cursors and its order would reveal them, which no directive guards; add graphql.OrderUnguarded() to allow it"
-	if err == nil || err.Error() != want {
-		t.Errorf("got  %v\nwant %s", err, want)
+	s, sdl := load(t, user(admin, graphql.OrderField("SALARY")), appDirectives)
+	if got := enumValuesOf(s, "UserOrderField"); !slices.Equal(got, []string{"SALARY"}) {
+		t.Errorf("UserOrderField: %v, want [SALARY]\n%s", got, sdl)
 	}
-	load(t, user(admin, graphql.OrderField("SALARY"), graphql.OrderUnguarded()), appDirectives)
+	if w := warningsOf(t, user(admin, graphql.OrderField("SALARY")), Config{}); len(w) != 0 {
+		t.Errorf("warnings: %q, want none", w)
+	}
 	// GraphQL's own directives guard nothing; the type's field keeps one,
 	// and the predicates carry none.
-	s, _ := load(t, user(graphql.Directives(graphql.Directive{Name: "deprecated"}), graphql.OrderField("SALARY"), graphql.WhereOps(graphql.OpEQ, graphql.OpGT)))
+	s, _ = load(t, user(graphql.Directives(graphql.Directive{Name: "deprecated"}), graphql.OrderField("SALARY"), graphql.WhereOps(graphql.OpEQ, graphql.OpGT)))
 	if d := dirsOf(s, "User", "salary"); !slices.Equal(d, []string{"@deprecated"}) {
 		t.Errorf("User.salary: %v, want [@deprecated]", d)
 	}
@@ -312,18 +313,6 @@ func TestOrderFieldUnderDirective(t *testing.T) {
 			t.Errorf("%s: %v, want none", name, d)
 		}
 	}
-
-	_, err = Render(user(graphql.OrderUnguarded()))
-	want = "schema User, field salary: graphql.OrderUnguarded without graphql.OrderField says nothing"
-	if err == nil || err.Error() != want {
-		t.Errorf("got  %v\nwant %s", err, want)
-	}
-	// It applies to fields only.
-	u := entity("User")
-	posts := edge("posts", plugin.O2M, "User")
-	posts.Annotations = ann(t, graphql.OrderUnguarded())
-	u.Edges = []*plugin.Edge{posts}
-	renderErr(t, model(u), "schema User, edge posts", "graphql.OrderUnguarded")
 }
 
 // A declared foreign key is in the type, so its directives are on its field
