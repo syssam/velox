@@ -112,13 +112,14 @@ func loadVersion(ctx context.Context, db *DB) (int, error) {
 	if !slot.CompareAndSwap(0, versionLoading) {
 		return 0, errVersionBusy
 	}
-	v, err := readVersion(ctx, db)
+	v := int64(0) // a failed read, or a panic in it, is not kept
+	defer func() { slot.Store(v) }()
+	n, err := readVersion(ctx, db)
 	if err != nil {
-		slot.Store(0)
 		return 0, err
 	}
-	slot.Store(int64(v))
-	return v, nil
+	v = int64(n)
+	return n, nil
 }
 
 // versionSlot is where db's server version is kept: on the shard of db's
