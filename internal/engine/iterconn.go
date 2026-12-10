@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -77,6 +78,9 @@ type heldWatch struct {
 	failed atomic.Pointer[string] // the holder, once the limit ended the wait
 	limit  time.Duration
 	cancel context.CancelFunc // of the context watchHeld returned; nil without a limit
+
+	mu      sync.Mutex // orders the timer's cancel against stopTimer
+	stopped bool       // stopTimer ran: the timer cancels nothing after
 }
 
 // watchHeld returns ctx, or on a DB with a hold limit a context the watch
@@ -108,6 +112,11 @@ func watchHeld(ctx context.Context, db *DB, what string, own func(*connHold) boo
 	}
 	ctx, w.cancel = context.WithCancel(ctx)
 	w.t = time.AfterFunc(w.limit, func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if w.stopped {
+			return // Stop came too late to keep this from running
+		}
 		if by, ok := held(); ok {
 			w.failed.Store(&by)
 			w.cancel()
@@ -140,11 +149,21 @@ func (w *heldWatch) stop() {
 }
 
 // stopTimer ends the watch, leaving its context live: a BEGIN's, which the
-// transaction it began runs under; nil-safe.
+// transaction it began runs under; nil-safe. Once it returns, the timer
+// cancels nothing: a callback already running has cancelled, or returns.
 func (w *heldWatch) stopTimer() {
-	if w != nil {
-		w.t.Stop()
+	if w == nil {
+		return
 	}
+	w.t.Stop()
+	w.mu.Lock()
+	w.stopped = true
+	w.mu.Unlock()
+}
+
+// timedOut reports whether the limit ended the wait; nil-safe.
+func (w *heldWatch) timedOut() bool {
+	return w != nil && w.failed.Load() != nil
 }
 
 // release cancels the watch's context, once nothing runs under it; nil-safe.

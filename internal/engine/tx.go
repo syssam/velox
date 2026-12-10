@@ -545,6 +545,12 @@ func (db *DB) transaction(ctx context.Context, fn func(context.Context, *DB) err
 	bctx, w := watchHeld(ctx, db, "transaction", nil)
 	ex, ctl, err := primary.Begin(bctx, sql.TxOptions{Isolation: c.o.Isolation, ReadOnly: c.o.ReadOnly})
 	w.stopTimer()
+	if err == nil && w.timedOut() {
+		// The limit cancelled bctx as BEGIN returned: database/sql rolls the
+		// transaction back, so it fails here, as a BEGIN that waited.
+		_ = db.rollback(ctx, ctl)
+		err = context.Canceled
+	}
 	// database/sql rolls the transaction back when bctx ends: it ends after
 	// the transaction, deferred first so that it runs last.
 	defer w.release()
