@@ -229,7 +229,8 @@ func userIDs(rows []*user) []int64 {
 
 // TestTieOrder: an order of one term breaks ties by the key in the term's
 // direction, as entgql does (VP-ties T1, T2: NAME DESC gives 5, 3, 1, 4,
-// 2); an order of two terms keeps the key ASC, as entgql does too. Paging
+// 2); an order of two terms keeps the key ASC, as entgql does too, unless
+// it ends on the key, which then takes no key term after it. Paging
 // forward and backward by the cursors walks the same order with no gap and
 // no duplicate.
 func TestTieOrder(t *testing.T) {
@@ -245,6 +246,10 @@ func TestTieOrder(t *testing.T) {
 		{"T1 name ASC", []gqlgraph.OrderTerm[user]{userName(asc)}, []int64{2, 4, 1, 3, 5}},
 		{"T1 name DESC", []gqlgraph.OrderTerm[user]{userName(desc)}, []int64{5, 3, 1, 4, 2}},
 		{"name DESC, age DESC", []gqlgraph.OrderTerm[user]{userName(desc), userAge(desc)}, []int64{1, 3, 5, 2, 4}},
+		// An order that ends on the key sets the ties' direction itself, as
+		// in entgql: the newest of each name first.
+		{"name ASC, ID DESC", []gqlgraph.OrderTerm[user]{userName(asc), userID(desc)}, []int64{4, 2, 5, 3, 1}},
+		{"ID DESC", []gqlgraph.OrderTerm[user]{userID(desc)}, []int64{5, 4, 3, 2, 1}},
 	} {
 		want := c.want
 		page := func(args gqlgraph.Args) *gqlgraph.PageOf[user] {
@@ -288,6 +293,32 @@ func TestTieOrder(t *testing.T) {
 		if !slices.Equal(walk, want) {
 			t.Errorf("%s: backward walk %v, want %v", c.name, walk, want)
 		}
+	}
+}
+
+// TestOrderEndingOnKey: an order that ends on the key takes no key term
+// after it, as entgql: a cursor holds the name and the key, nothing more.
+// entgql's msgpack cursor of such an order, which holds a value for the
+// key term too, pages from where it was taken.
+func TestOrderEndingOnKey(t *testing.T) {
+	ctx := context.Background()
+	db := usersDB(t, []string{"B", "A", "B", "A", "B"}, []any{1, 1, 1, 1, 1})
+	asc, desc := veloxgql.OrderDirectionAsc, veloxgql.OrderDirectionDesc
+	order := []gqlgraph.OrderTerm[user]{userName(asc), userID(desc)}
+	p, err := gqlgraph.PageWith(ctx, db.Query[user](), "User", gqlgraph.Args{First: new(2)}, order, userKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cur := p.Cursors[0]; len(cur.Terms) != 1 || cur.Terms[0].Field != "NAME" || cur.Key != int64(4) {
+		t.Errorf("cursor %+v, want the term NAME and the key 4", cur)
+	}
+	// entgql's {"i": 2, "vs": ["A", 2]}: after A's id 2 come B's 5 and 3.
+	p, err = gqlgraph.PageWith(ctx, db.Query[user](), "User", gqlgraph.Args{First: new(2), After: msgpackCursor(t, "gqFpAqJ2c5KhQQI")}, order, userKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := userIDs(p.Rows); !slices.Equal(got, []int64{5, 3}) {
+		t.Errorf("after entgql's cursor: %v, want [5 3]", got)
 	}
 }
 

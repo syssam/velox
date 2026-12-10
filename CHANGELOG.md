@@ -17,6 +17,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- A GraphQL connection whose `orderBy` ends on the key, as
+  `[{STATUS, ASC}, {ID, DESC}]`, adds no key term after it, as entgql: its
+  SQL and cursors drop the redundant `id ASC`. A cursor taken under such an
+  order before this change is refused once as taken under another order.
 - contrib/graphql requires the latest `github.com/syssam/graphql-go`. A
   subscription source function's error now passes through
   `graphqlgo.ErrorPresenter` like any other: a driver's text is logged, and

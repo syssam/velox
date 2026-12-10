@@ -496,11 +496,14 @@ type Connection struct {
 	back  bool               // paging backward: last, or before
 	terms []term             // q's orderings, the order's terms, then the key's columns
 	key   int                // the index in terms of the key's first column
-	exprs int                // the number of q's orderings, first in terms, each read beside the row
-	after any                // the row the page starts after, in the paging direction
-	vals  []any              // after's values of q's orderings by an expression
-	other any                // the row the window ends before, in the paging direction: the cursor of the other side
-	oVals []any              // other's values of q's orderings by an expression
+	// keyed says the order's last term is the key's one column, as in
+	// orderBy [STATUS, ID]: it is the key's term, and none follows it.
+	keyed bool
+	exprs int   // the number of q's orderings, first in terms, each read beside the row
+	after any   // the row the page starts after, in the paging direction
+	vals  []any // after's values of q's orderings by an expression
+	other any   // the row the window ends before, in the paging direction: the cursor of the other side
+	oVals []any // other's values of q's orderings by an expression
 	// edge is set by edgeConnection when the connection is its part of a
 	// batch.
 	edge *edgeMode
@@ -586,6 +589,16 @@ func paginate(ctx context.Context, q untyped.TableQuery, c *Type, args Args, ord
 	return newConnection(ctx, q, c, args, order)
 }
 
+// keyOrdered reports whether terms end on key, a key of one column: a term
+// of the node's own column, not a count.
+func keyOrdered(terms []term, key []Column) bool {
+	if len(terms) == 0 || len(key) != 1 {
+		return false
+	}
+	t := terms[len(terms)-1]
+	return t.edge == 0 && !t.isCount && t.col == key[0].Index
+}
+
 // newConnFunc is the call that pages c's nodes, as an application's error
 // names it: "Paginate of Post", a query's Paginate.
 func newConnFunc(c *Type) string { return "Paginate of " + c.Name }
@@ -643,19 +656,26 @@ func newConnection(ctx context.Context, q untyped.TableQuery, c *Type, args Args
 	if len(order) > lim.MaxOrderTerms {
 		return nil, InputErrorf("%s connection: %w: orderBy has %d terms, and the most is %d", typ, veloxgql.ErrBadPagination, len(order), lim.MaxOrderTerms)
 	}
-	keyDir := veloxgql.OrderDirectionAsc
-	if len(order) == 1 && order[0].Direction == veloxgql.OrderDirectionDesc {
-		// entgql's tie-break: with one term, the key in its direction.
-		keyDir = veloxgql.OrderDirectionDesc
-	}
-	for i := range c.Key {
-		t, err := newTerm(own, &c.Key[i], keyDir)
-		if err != nil {
-			return nil, err
+	key, keyed := len(pre)+len(order), keyOrdered(terms, c.Key)
+	if keyed {
+		// As entgql: an order that ends on the key is unique, and takes no
+		// key term after it.
+		key--
+	} else {
+		keyDir := veloxgql.OrderDirectionAsc
+		if len(order) == 1 && order[0].Direction == veloxgql.OrderDirectionDesc {
+			// entgql's tie-break: with one term, the key in its direction.
+			keyDir = veloxgql.OrderDirectionDesc
 		}
-		terms = append(terms, t)
+		for i := range c.Key {
+			t, err := newTerm(own, &c.Key[i], keyDir)
+			if err != nil {
+				return nil, err
+			}
+			terms = append(terms, t)
+		}
 	}
-	conn := &Connection{query: q.Offset(0), typ: typ, n: n, back: back, key: len(pre) + len(order), exprs: len(pre), from: context.WithoutCancel(ctx)}
+	conn := &Connection{query: q.Offset(0), typ: typ, n: n, back: back, key: key, keyed: keyed, exprs: len(pre), from: context.WithoutCancel(ctx)}
 	var joined []int
 	for _, t := range terms {
 		if t.edge != 0 && !t.isCount && !slices.Contains(joined, t.edge) {
@@ -898,10 +918,15 @@ func (c *Connection) row(cur veloxgql.Cursor) (any, []any, error) {
 // alone for it.
 func (c *Connection) msgpack(l *gqlcore.MsgpackCursor) (veloxgql.Cursor, error) {
 	last := len(c.terms) - 1
-	vs, ok := l.Values(c.key)
+	n := c.key
+	if c.keyed {
+		n++ // entgql's cursor holds a value for the order's key term too
+	}
+	vs, ok := l.Values(n)
 	if !ok || c.key != last || c.exprs > 0 {
 		return veloxgql.Cursor{}, errOtherOrder(c.typ)
 	}
+	vs = vs[:c.key]
 	key := c.terms[last]
 	terms := make([]veloxgql.CursorTerm, len(vs))
 	for i, v := range vs {
