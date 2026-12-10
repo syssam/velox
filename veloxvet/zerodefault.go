@@ -21,6 +21,7 @@ var ZeroDefault = &analysis.Analyzer{
 	Doc:       zeroDefaultDoc,
 	URL:       "https://pkg.go.dev/github.com/syssam/velox/veloxvet#ZeroDefault",
 	Run:       runZeroDefault,
+	Requires:  []*analysis.Analyzer{ssaOnce},
 	FactTypes: []analysis.Fact{(*defaults)(nil)},
 }
 
@@ -255,7 +256,7 @@ type zeroChecker struct {
 // before it had paths.
 func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) (reach, found bool) {
 	if z.instrs == nil {
-		_, funcs := buildSSA(z.pass)
+		_, funcs := sharedSSA(z.pass)
 		for _, fn := range funcs {
 			for _, b := range fn.Blocks {
 				z.instrs = append(z.instrs, b.Instrs...)

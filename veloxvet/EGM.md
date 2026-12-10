@@ -5,10 +5,13 @@ Module `github.com/syssam/velox/veloxvet` (its own `go.mod`) provides
 `go/analysis` analyzers for code that uses velox: `Unbounded`,
 `ZeroDefault`, `Handles` and the opt-in `LockTx`. It names velox types by import path
 and does not import velox, so the vettool does not build velox
-(`[doc.go:package doc]`). `Unbounded` and `LockTx` build `go/ssa` form
-themselves. `ZeroDefault` is AST-based and builds SSA lazily, to decide
-whether a tracked variable's zero reaches the insert
-(`[unbounded.go:buildSSA]`, `[zerodefault.go:zeroChecker.flows]`).
+(`[doc.go:package doc]`). `Unbounded` and `LockTx` use `go/ssa` form.
+`ZeroDefault` is AST-based and uses SSA lazily, to decide whether a
+tracked variable's zero reaches the insert
+(`[unbounded.go:buildSSA]`, `[zerodefault.go:zeroChecker.flows]`). All
+three require the unexported `[unbounded.go:ssaOnce]` (name `veloxssa`),
+whose one build they share when `-locktx.enable` is set; otherwise each
+builds its own (`[unbounded.go:sharedSSA]`).
 `Handles` is AST-based and builds no SSA.
 
 ## Interface

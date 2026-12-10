@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
+	"reflect"
+	"sync"
 
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/ssa"
@@ -18,6 +20,7 @@ var Unbounded = &analysis.Analyzer{
 	Doc:       unboundedDoc,
 	URL:       "https://pkg.go.dev/github.com/syssam/velox/veloxvet#Unbounded",
 	Run:       runUnbounded,
+	Requires:  []*analysis.Analyzer{ssaOnce},
 	FactTypes: []analysis.Fact{(*freshQuery)(nil)},
 }
 
@@ -234,7 +237,7 @@ func runUnbounded(pass *analysis.Pass) (any, error) {
 	if !reaches(pass.Pkg, veloxPath, map[*types.Package]bool{}) {
 		return nil, nil
 	}
-	pkg, funcs := buildSSA(pass)
+	pkg, funcs := sharedSSA(pass)
 	c := &checker{pass: pass, pkg: pkg, sums: map[*ssa.Function]summary{}, ok: findDirectives(pass, directive)}
 	for _, fn := range funcs {
 		if obj, ok := fn.Object().(*types.Func); ok && obj.Pkg() == pass.Pkg && c.summary(fn) == sumFresh {
@@ -263,10 +266,42 @@ func reaches(p *types.Package, path string, seen map[*types.Package]bool) bool {
 	return false
 }
 
+// ssaOnce gives the analyzers that need the package's SSA form one build
+// of it, made on first use, when LockTx is on: then Unbounded and LockTx
+// both read it. Otherwise each use builds its own, which is dropped after
+// its analyzer: kept for the whole run, the one build Unbounded uses made
+// a run over the examples slower. A package that cannot hold a velox query
+// costs nothing, as it would through buildssa, which builds every
+// package's.
+var ssaOnce = &analysis.Analyzer{
+	Name:       "veloxssa",
+	Doc:        "build a package's SSA form once for veloxvet's analyzers, when one asks",
+	Run:        func(pass *analysis.Pass) (any, error) { return &lazySSA{pass: pass}, nil },
+	ResultType: reflect.TypeFor[*lazySSA](),
+}
+
+// lazySSA is a package's SSA form, built by its first get.
+type lazySSA struct {
+	pass  *analysis.Pass
+	once  sync.Once
+	pkg   *ssa.Package
+	funcs []*ssa.Function
+}
+
+// sharedSSA is the package's SSA form and its functions, as buildSSA
+// returns them: ssaOnce's, which pass's analyzer requires, when LockTx is
+// on, else a new build.
+func sharedSSA(pass *analysis.Pass) (*ssa.Package, []*ssa.Function) {
+	if !lockTxEnabled {
+		return buildSSA(pass)
+	}
+	l := pass.ResultOf[ssaOnce].(*lazySSA)
+	l.once.Do(func() { l.pkg, l.funcs = buildSSA(l.pass) })
+	return l.pkg, l.funcs
+}
+
 // buildSSA builds the package's SSA form, as buildssa does, and returns
-// its functions, the function literals among them. It is built here, not
-// through buildssa, so that a package that cannot hold a velox query costs
-// nothing.
+// its functions, the function literals among them.
 func buildSSA(pass *analysis.Pass) (*ssa.Package, []*ssa.Function) {
 	prog := ssa.NewProgram(pass.Fset, ssa.BuilderMode(0))
 	created := map[*types.Package]bool{pass.Pkg: true}

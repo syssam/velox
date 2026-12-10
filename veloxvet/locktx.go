@@ -21,6 +21,7 @@ var LockTx = &analysis.Analyzer{
 	Doc:       lockTxDoc,
 	URL:       "https://pkg.go.dev/github.com/syssam/velox/veloxvet#LockTx",
 	Run:       runLockTx,
+	Requires:  []*analysis.Analyzer{ssaOnce},
 	FactTypes: []analysis.Fact{(*locksOnParam)(nil), (*txCallback)(nil), (*queryFrom)(nil)},
 }
 
@@ -389,7 +390,7 @@ func runLockTx(pass *analysis.Pass) (any, error) {
 	if !lockTxEnabled || !reaches(pass.Pkg, veloxPath, map[*types.Package]bool{}) {
 		return nil, nil
 	}
-	pkg, funcs := buildSSA(pass)
+	pkg, funcs := sharedSSA(pass)
 	c := &lockChecker{
 		pass: pass, pkg: pkg, ok: findDirectives(pass, lockDirective),
 		sums: map[*ssa.Function]*lockSum{}, cbs: map[*ssa.Function][]int{},
