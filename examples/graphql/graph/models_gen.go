@@ -3,8 +3,8 @@
 package graph
 
 // The mutations, which the application declares: velox-graphql writes their
-// inputs, and each resolver, in schema.resolvers.go, calls the input's Create or
-// Update. createPost's author is the viewer, the user X-User names, who alone
+// inputs, whose Setters() Insert's and Update's SetInput take, and each
+// resolver, in schema.resolvers.go, passes its input to SetInput. createPost's author is the viewer, the user X-User names, who alone
 // may update or delete the post; deletePost is the application's own.
 type Mutation struct {
 }

@@ -69,7 +69,7 @@ adapters for gqlgen and graphql-go.
 - The plugin enforces where annotations may go ([`sdl`](./internal/sdl/EGM.md)
   `rules.go`), not this package.
 - Generated code and the runtime fail to compile together when their
-  versions differ (`veloxgql.GeneratedCodeIsVersion31`).
+  versions differ (`veloxgql.GeneratedCodeIsVersionN`).
 
 ## Side Effects
 - None in the root package. The plugin's I/O is on stdin and stdout, plus

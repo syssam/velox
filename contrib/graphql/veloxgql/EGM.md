@@ -42,6 +42,9 @@ internals are in [`internal`](./internal/EGM.md).
   sentinels, matched with `errors.Is`.
 - [batch.go:Batch] `Batch[E](ctx, rows)` groups rows so that the first edge
   resolved on one of them reads that edge for all.
+- [narrowing.go:WithoutNarrowing] A `velox.Option` that makes generated
+  connections and edges read every column; edges still batch.
+  [narrowing.go:Narrows] reports whether a DB narrows (true for nil).
 
 ## Invariants
 - [cursor.go:DecodeCursor] [cursor.go:decodeBase64] Strict decoding:

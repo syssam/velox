@@ -372,11 +372,12 @@ func (a Annotation) HasQueryField() bool { return a.QueryField != "" || a.QueryF
 func RelayConnection() Annotation { return Annotation{RelayConnection: true} }
 
 // Mutations generates the listed mutation inputs for the entity, as entgql's
-// Mutations does: MutationCreate the input CreateXInput and its method Create,
-// MutationUpdate UpdateXInput and its method Update. With no arguments, both.
-// velox-graphql writes no mutation field: the application declares its own in
-// its schema, with any name, argument, payload or directive, and its resolver
-// calls the input's method.
+// Mutations does: MutationCreate the input CreateXInput, MutationUpdate
+// UpdateXInput. With no arguments, both. Each input has Setters(), which
+// Insert's and Update's SetInput take. velox-graphql writes no mutation
+// field: the application declares its own in its schema, with any name,
+// argument, payload or directive, and its resolver passes the input to
+// SetInput.
 func Mutations(kinds ...MutationKind) Annotation {
 	if len(kinds) == 0 {
 		kinds = []MutationKind{MutationCreate, MutationUpdate}

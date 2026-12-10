@@ -111,9 +111,9 @@ func (g *graph) mutationsOf(o *object) error {
 //   - an edge to a type that has no ID is in neither;
 //   - an edge's inputs follow its foreign key's flags, on whichever entity
 //     holds it (see edgeInputs);
-//   - a field's inputs carry its directives, and an edge's its directives,
-//     as the where input's do: a directive that guards a value guards its
-//     writes too.
+//   - an input field carries no directive, as in entgql: a directive that
+//     guards a field in the type does not guard its writes; the mutation
+//     that takes the input must.
 //
 // It returns the fields for the SDL and, in the same order, for the Go code.
 func (g *graph) inputFields(o *object, typ string, create bool) ([]gqlField, []InputField, error) {

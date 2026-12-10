@@ -64,19 +64,9 @@
 // # Directives
 //
 // Directives puts the application's directives on the element's GraphQL
-// field, and on every where-input field that filters on it: a field's
-// predicates (salary, salaryGT, salaryIsNil…), an edge's has<Edge> and
-// has<Edge>With, and a foreign key's <edge>ID and <edge>IDIn, which carry the
-// key field's directives, then the edge's, each name once. So a directive
-// that guards a field guards its filters too, by which a client could
-// otherwise find its value a prefix or a bisection at a time.
-//
-// They also go on every mutation-input field that sets it: a field's
-// <field> and clear<Field> in CreateXInput and UpdateXInput, and an edge's
-// <edge>ID, <edge>IDs, add<Edge>IDs, remove<Edge>IDs and clear<Edge>, which
-// carry the key field's directives first when the key is on the row. A
-// directive that guards a field's value guards its writes too. @deprecated
-// stays off a required input field, where GraphQL forbids it.
+// field. A where-input or mutation-input field carries no directive, as in
+// entgql: a directive that guards a field in the type does not guard its
+// filters or its writes; the mutation that takes the input must.
 //
 // A key field takes GraphQL's own directives only (@deprecated…). A foreign
 // key is in no type: its edge stands for it, so a directive that guards it

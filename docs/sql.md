@@ -110,9 +110,10 @@ for row, err := range db.Query[veloxgen.Invoice]().
 }
 ```
 
-A projection is read with `Rows`, by position. An entity query ordered by
-an expression cannot be paged with `After` or a cursor. See
-[ADR 0074](decisions/0074-projection.md).
+A projection is read with `Rows`, by position. `After` refuses an entity
+query ordered by an expression; `Query.Paginate` and GraphQL connections
+page it by cursor ([ADR 0166](decisions/0166-keyset-over-expressions.md)).
+See [ADR 0074](decisions/0074-projection.md).
 
 A `Calc` whose text aggregates, such as `SUM(?)` or a user's aggregate, is
 marked with `velox.Agg`, and velox then places it as an aggregate term. velox

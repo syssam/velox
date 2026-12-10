@@ -12,10 +12,13 @@ The docs ship in the module, so you can read any of them offline:
 VELOX=$(go list -m -f '{{.Dir}}' github.com/syssam/velox)
 ```
 
-`$VELOX/docs/guide.md` is the tour by task. Its sections are `Defining a
-schema`, `Reading`, `Relations`, `Writing`, `Transactions`, `Hooks, policies
-and interceptors`, `Multi-tenancy with a scope`, `Soft delete` and `Raw SQL`.
-Open the one your task names. `$VELOX/docs/coming-from-ent.md` covers a schema
+`$VELOX/docs/guide.md` is the tour by task. Its sections are `How velox
+fits together`, `Defining a schema`, `Generating code`, `Migrations`,
+`Connecting`, `Reading`, `Relations`, `Aggregates and GROUP BY`, `Writing`,
+`Transactions`, `Hooks, policies and interceptors`, `Recording changes`,
+`Multi-tenancy with a scope`, `Soft delete`, `Raw SQL`, `Row locks`,
+`Deadlines`, `Errors`, `Read replicas and shards`, `Observability`,
+`GraphQL` and `Where to go next`. Open the one your task names. `$VELOX/docs/coming-from-ent.md` covers a schema
 that came from ent. The `examples/` module is in the repository only.
 
 ## The loop

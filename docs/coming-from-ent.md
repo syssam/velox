@@ -803,7 +803,9 @@ replacement.
   the entity's generated `PaginateQuery`, so it does not compile for an
   entity with no connection. The connection is lazy: it sends nothing
   until gqlgen resolves its fields. The query may carry the
-  application's own filters; it must not be ordered. A where input's
+  application's own filters, and may be ordered by expressions and by the
+  node's own columns, which come before the connection's order
+  ([ADR 0166](decisions/0166-keyset-over-expressions.md)). A where input's
   `Pred(ctx)` is entgql's `P()`: a `velox.Pred[T]` for any query.
 - **No Node by default, and an ID is the key.** entgql's `WithRelaySpec`,
   on by default, turns on Relay connections and `Node` together.
@@ -856,12 +858,13 @@ replacement.
   the ordering says `NullsFirst()` or `NullsLast()` (decision 0163).
 - **Limits apply to every request.** A connection with no `first` or
   `last` reads `MaxPage` rows, 100 by default, and a `first` or `last`
-  above it fails with `ErrPageTooLarge`; under graphql-go `MaxPage` is
-  fixed at 100. A list edge, one with no connection, reads at most
+  above it fails with `ErrPageTooLarge`; `MaxPage` comes from
+  `veloxgql.WithLimits`, under gqlgen and graphql-go alike. A list edge, one with no connection, reads at most
   `MaxList` rows, 1000 by default; more fails with `velox.ErrTooManyRows`.
   A cursor taken under another order is refused, and so is `after: ""`.
-  `first` with `before`, `last` with `after`, and `after` with `before`
-  are a `BAD_USER_INPUT` error. `totalCount` runs its COUNT only when the
+  `first` with `last` is a `BAD_USER_INPUT` error. `after` with `before`
+  bounds a window that `first` or `last` takes from
+  ([ADR 0187](decisions/0187-connection-window-cursors.md)). `totalCount` runs its COUNT only when the
   field is resolved. `xContainsFold` and `xEqualFold` compare `LOWER(x)`
   with `LOWER(v)`. An error from velox carries a code, such as
   `BAD_USER_INPUT`, in `extensions.code`.
@@ -873,8 +876,10 @@ replacement.
   gqlgen; `sdlfiles=entity` writes one SDL file per entity, and
   `entities=A+B` the SDL of some entities alone
   ([ADR 0125](decisions/0125-graphql-sdl-per-entity-and-subset.md)).
-- **Not built:** a chosen SDL path (the SDL is in the generated package),
-  federation, subscriptions, interfaces and unions, input validation
+- **The SDL's directory is velox-gen's `-files` dir**
+  ([ADR 0169](decisions/0169-plugin-files-directory.md)), where entgql
+  takes `WithSchemaPath`; without it the SDL is in the generated package.
+- **Not built:** federation, subscriptions, interfaces and unions, input validation
   annotations (generated inputs run the schema's validators),
   `WhereInputFields`, `Unbind`, `MapsTo`, `SkipField`, the generator's
   hooks (`WithSchemaHook`, `WithTemplates`, `WithGQLGenConfig`) and

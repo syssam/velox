@@ -3176,8 +3176,10 @@ or link `github.com/syssam/velox/contrib/graphql/veloxgql/gqlgenx`
 in the server (a blank import, or a call such as `gqlgenx.Harden`) and give
 velox-graphql `gqlgenx=linked`. It reads the
 first `.gqlgen.yml`, `gqlgen.yml` or `gqlgen.yaml` in the generated
-package's directory or one above it, up to the module's root, and checks
-nothing when there is none or under `engine=graphql-go`.
+package's directory or one above it, up to the module's root. With no
+configuration there, or a package in no module velox-graphql can see, it
+refuses too, unless given `gqlgenx=linked`; under `engine=graphql-go` it
+checks nothing.
 
 ```go
 srv := handler.New(graph.NewExecutableSchema(graph.Config{Resolvers: &graph.Resolver{DB: db}}))
