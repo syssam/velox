@@ -92,9 +92,93 @@ func (t *EntityTable) target(key string) (*EntityInfo, bool, error) {
 // behaviour names no other entity, which velox-gen gives no table.
 func (in *EntityInfo) entityTable() (*EntityTable, error) {
 	if in.entities == nil {
-		return nil, fmt.Errorf("%s has no entity table: velox-gen gives an entity one that holds the entities its schema's Policy, Hooks or Interceptors name; elsewhere use the relation's typed condition (Rel.Has, Rel.HasWith)", in.Name)
+		return nil, fmt.Errorf("%s has no entity table: velox-gen gives an entity one that holds the entities its schema's Policy, Hooks or Interceptors name; elsewhere use the relation's typed condition (Rel.Has, Rel.HasWith), or velox.LinkEntities", in.Name)
 	}
 	return in.entities(), nil
+}
+
+// linked are the tables LinkTable registered, as keys.
+var linked sync.Map // *EntityTable → struct{}
+
+// LinkTable registers the table of every entity of x's generated package
+// (FullTable), so that a condition by name on any of its entities finds
+// its target there when the entity's own table has none: velox.LinkEntities.
+// It is an error when x has no such table.
+func LinkTable(x any) error {
+	t := FullTable(x)
+	if t == nil {
+		return fmt.Errorf("velox: LinkEntities: %T has no table of every entity: velox-gen writes one in a package whose schema declares behaviour", x)
+	}
+	linked.Store(t, struct{}{})
+	return nil
+}
+
+// linkedTable is the table LinkTable registered that holds in, nil when
+// none does: one whose entry of in's table returns in. EntityInfo holds no
+// key of its package, which would add to every entity package's size.
+func linkedTable(in *EntityInfo) *EntityTable {
+	var found *EntityTable
+	linked.Range(func(k, _ any) bool {
+		t := k.(*EntityTable)
+		for _, i := range t.byTable[in.Table] {
+			if x, err := t.links[i].Get(); err == nil && x == in {
+				found = t
+				return false
+			}
+		}
+		return true
+	})
+	return found
+}
+
+// lookupTables are the tables a condition by name on in finds its target
+// in, in order: in's own table and the table LinkTable registered for in's
+// package. It is an error when there is neither.
+func lookupTables(in *EntityInfo) ([]*EntityTable, error) {
+	var out []*EntityTable
+	if in.entities != nil {
+		out = append(out, in.entities())
+	}
+	if t := linkedTable(in); t != nil {
+		out = append(out, t)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s has no entity table: velox-gen gives an entity one that holds the entities its schema's Policy, Hooks or Interceptors name; elsewhere use the relation's typed condition (Rel.Has, Rel.HasWith), or velox.LinkEntities", in.Name)
+	}
+	return out, nil
+}
+
+// lookupTarget returns the metadata of the entity of Go type key, the target
+// of in's relation, from the first of in's lookupTables that holds it; ok is
+// false when none does.
+func lookupTarget(in *EntityInfo, key string) (*EntityInfo, bool, error) {
+	ts, err := lookupTables(in)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, t := range ts {
+		if x, ok, err := t.target(key); ok || err != nil {
+			return x, ok, err
+		}
+	}
+	return nil, false, nil
+}
+
+// lookupEntity returns the metadata of the entity name names, by its name
+// or its table, from the first of in's lookupTables that knows the name;
+// the last table's error when none does.
+func lookupEntity(in *EntityInfo, name string) (*EntityInfo, error) {
+	ts, err := lookupTables(in)
+	if err != nil {
+		return nil, err
+	}
+	for i, t := range ts {
+		_, byName := t.byName[name]
+		if byName || len(t.byTable[name]) > 0 || i == len(ts)-1 {
+			return t.entity(name)
+		}
+	}
+	return nil, fmt.Errorf("no entity or table %q", name)
 }
 
 // FullTable returns the table of every entity of x's generated package,

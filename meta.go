@@ -159,3 +159,22 @@ func metaOf[E any]() (*metaState[E], error) {
 	m := &p.VeloxMeta().d
 	return m, m.Err
 }
+
+// LinkEntities makes every entity of E's generated package a target that a
+// condition by name on any of its entities finds, for names that
+// application code, not the schema's behaviour, gives HasEdge, HasEdgeWith,
+// FieldInSelect and FieldInSelectRaw when the statement runs. E is any one
+// entity of the package. Call it once, before such statements run:
+//
+//	if err := velox.LinkEntities[veloxgen.Invoice](); err != nil {
+//		log.Fatal(err)
+//	}
+//
+// An entity's own table holds only the entities its behaviour names, so
+// that a program links only the entities it uses (ADR 0199); LinkEntities
+// links every entity of the package. It returns an error for a package
+// without behaviour, which has no table of every entity, and for an entity
+// written by hand.
+func LinkEntities[E any, PE Entity[E]]() error {
+	return engine.LinkTable(PE(nil))
+}

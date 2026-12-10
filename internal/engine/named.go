@@ -349,13 +349,9 @@ func namedEdge(in *EntityInfo, n Node) (Node, error) {
 		return n, fmt.Errorf("no relation %q", name)
 	}
 	r := in.rels[i]
-	t, err := in.entityTable()
+	target, ok, err := lookupTarget(in, targetName(r.typ.(reflect.Type)))
 	if err != nil {
 		return n, fmt.Errorf("relation %s: %w", name, err)
-	}
-	target, ok, err := t.target(targetName(r.typ.(reflect.Type)))
-	if err != nil {
-		return n, err
 	}
 	if !ok {
 		return n, fmt.Errorf("relation %s: its target %s is not in the entity table of %s", name, targetName(r.typ.(reflect.Type)), in.Name)
@@ -386,11 +382,7 @@ func namedSubquery(in *EntityInfo, n Node) (Node, error) {
 	if !ok {
 		return n, fmt.Errorf("%s: no column %q", what, s.column)
 	}
-	t, err := in.entityTable()
-	if err != nil {
-		return n, fmt.Errorf("%s: %w", what, err)
-	}
-	target, err := t.entity(s.entity)
+	target, err := lookupEntity(in, s.entity)
 	if err != nil {
 		return n, fmt.Errorf("%s: %w", what, err)
 	}

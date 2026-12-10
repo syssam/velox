@@ -537,10 +537,6 @@ func SetViaWhere(in *EntityInfo, name string, ps []Predicate) error {
 // viaTarget is the target of in's relation r, found through in's entity
 // table; false when in has no table or the table no such target.
 func viaTarget(in *EntityInfo, r *relation) (*EntityInfo, bool) {
-	t, err := in.entityTable()
-	if err != nil {
-		return nil, false
-	}
-	target, ok, err := t.target(targetName(r.typ.(reflect.Type)))
+	target, ok, err := lookupTarget(in, targetName(r.typ.(reflect.Type)))
 	return target, ok && err == nil
 }

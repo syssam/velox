@@ -65,6 +65,14 @@ target, to make a parent row.
   entity. The factory carries the table in its context, and the parent rows
   it makes are found in it; without one, it reads the entity's own table,
   as a hand-written descriptor's.
+- A condition by name that application code gives, with names from
+  configuration (0137), finds its target in the entity's own table, then
+  in the table of every entity that `velox.LinkEntities[E]()` registered
+  for E's package, process-wide, as `FilterEntity.HasColumn` reads
+  process-wide metadata (`engine.LinkTable`). The call is the program's
+  choice to link every entity; a program that does not make it links only
+  what it uses. Without either table the statement fails naming
+  `LinkEntities` and the typed `Rel.Has`.
 - A table lists its entities in a function of its own, which the table's
   function names as a value. A `VeloxEntities` that called a function
   holding the list inline carried the list into every entity's export
@@ -80,8 +88,11 @@ target, to make a parent row.
   name read from a function, every table opens and the service links all
   ten, as every such service did before.
 - A condition by name in application code finds only the entities its
-  entity's table holds, and fails naming them otherwise. Application code
-  names a relation with `Rel.Has` and `Rel.HasWith`, as 0081 advised.
+  entity's table holds, unless the program calls `velox.LinkEntities`.
+  `internal/apitest`'s `TestMain` calls it for testmodel, whose
+  `TestRunTimeColumnNames` (0137) and FieldInSelectRaw tests name targets
+  from application code; `TestLinkTable` (internal/engine) covers the
+  lookup before and after it.
 - A package whose behaviour calls a shared rule package keeps 0081's
   cost. Its gain needs the rules' names in the schema package or a mixin
   velox-gen reads.
@@ -105,5 +116,8 @@ target, to make a parent row.
   every entity whenever that entity is used anyway.
 - A generated `AllEntities` function and a `velox.Entities` that takes a
   table. The factory finds the table from E alone, which needs a method.
+- A fallback to the entities whose metadata the process has built, as
+  `HasColumn` reads them. Whether a name resolves would depend on what ran
+  before, not on the program.
 - Required parents in each entity's table, for the factory. It links the
   chain of required relations into every binary for a test helper.

@@ -127,10 +127,10 @@ type EntityLink = engine.EntityLink
 // EntityTable is entities of one generated package, in which a condition by
 // name, HasEdge, HasEdgeWith and FieldInSelect, finds its target when its
 // statement runs: by the entity's name in the schema or, failing that, by its
-// table. An entity's descriptor names a table of the entities its behaviour
-// names, and each entity's VeloxEntities method returns the table of every
-// entity. For generated code. Its zero value is ready; Load builds it once,
-// from build, and returns it:
+// table. For generated code. An entity's descriptor names a table of the
+// entities its behaviour names, and each entity's VeloxEntities method
+// returns the table of every entity. Its zero value is ready; Load builds it
+// once, from build, and returns it:
 //
 //	var veloxEntities velox.EntityTable
 //

@@ -36,7 +36,9 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   before, when it cannot tell what some behaviour names: a name it cannot
   read, or code it does not see in a package that imports velox. A
   condition by name in application code finds only the entities that
-  table holds; the typed `Rel.Has` and `Rel.HasWith` need none. Each
+  table holds, unless the program calls the new
+  `velox.LinkEntities[E]()`, which links every entity of E's package for
+  such names; the typed `Rel.Has` and `Rel.HasWith` need neither. Each
   entity's new `VeloxEntities` method returns the table of every entity,
   for `velox.Entities` and `veloxtest.Create` (ADR 0199).
   `velox.GeneratedCodeIsVersion36` replaces Version35.

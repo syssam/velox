@@ -180,16 +180,16 @@ func ownedLinks(in *EntityInfo, all *EntityTable) ([]Link, error) {
 		if r.Many || r.through != nil || r.via != nil {
 			continue
 		}
-		t := all
-		if t == nil {
-			var err error
-			if t, err = in.entityTable(); err != nil {
-				return nil, fmt.Errorf("relation %s: %w", r.Name, err)
-			}
+		var target *EntityInfo
+		var ok bool
+		var err error
+		if all != nil {
+			target, ok, err = all.target(targetName(rtype(r.typ)))
+		} else {
+			target, ok, err = lookupTarget(in, targetName(rtype(r.typ)))
 		}
-		target, ok, err := t.target(targetName(rtype(r.typ)))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("relation %s: %w", r.Name, err)
 		}
 		if !ok {
 			return nil, fmt.Errorf("relation %s: its target %s is not in the entity table of %s", r.Name, targetName(rtype(r.typ)), in.Name)

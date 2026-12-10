@@ -26,7 +26,7 @@ type EntityInfo struct {
 	PrimaryKey []int // indexes into Columns
 	Indexes    []IndexInfo
 	rels       []*relation                // in the order of the generated shape
-	entities   func() *EntityTable        // the package's entities, which a condition by name finds its target in; nil when none
+	entities   func() *EntityTable        // the entities a condition by name on it finds its target in; nil when none
 	kit        *Kit                       // set by MetaOnce.Load
 	check      func(col int, v any) error // Descriptor.Check; nil when the entity has no validators
 	immutable  bool                       // some column is Immutable
