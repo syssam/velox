@@ -68,7 +68,8 @@ func TestDecodeModel(t *testing.T) {
 }
 
 // candidates refuses a file that does not parse, takes a base embedded as
-// an instance of a generic type for a base, and passes over an unexported
+// an instance of a generic type, of one type parameter or two, for a base,
+// and passes over an unexported
 // struct that embeds what the package does not declare, or embeds itself
 // through another.
 func TestCandidatesEdges(t *testing.T) {
@@ -79,11 +80,13 @@ func TestCandidatesEdges(t *testing.T) {
 import "github.com/syssam/velox/schema"
 type base[T any] struct{ schema.Schema }
 type User struct{ base[int] }
+type pair[K, V any] struct{ schema.Schema }
+type Pet struct{ *pair[int, string] }
 type x struct{ elsewhere }
 type a struct{ b }
 type b struct{ a }
 `)})
-	if err != nil || strings.Join(got, ",") != "User" {
+	if err != nil || strings.Join(got, ",") != "Pet,User" {
 		t.Fatalf("got %v %v", got, err)
 	}
 	if posString(token.Position{}) != "" {
