@@ -49,7 +49,8 @@ func handle(err error) {
 // after it ran (not on a panic); sh is its shape, tkv its server's
 // (Config.Target's or TargetFor's) and f its failure. fellOver counts a
 // failover. Its attributes are bounded: never the tags, scope, SQL or call
-// site, and the fingerprint only with Config.RecordMetricFingerprint. An
+// site, and the fingerprint only with Config.RecordMetricFingerprint and
+// never of raw SQL. An
 // instrument that is not enabled records nothing, and when none is, record
 // returns before it builds an attribute set. A success on an unsharded DB
 // without TargetFor uses its shape's set, built once.
@@ -94,7 +95,8 @@ func (a *adapter) pointAttrs(st *velox.Statement, sh *shape, shard string, tkv [
 	if f.code != "" {
 		kv = append(kv, attribute.String(attrStatusCode, f.code))
 	}
-	if a.cfg.RecordMetricFingerprint {
+	if a.cfg.RecordMetricFingerprint && !st.Op.Raw() {
+		// Raw SQL's text, and so its fingerprint, may hold literals.
 		kv = append(kv, attribute.String(attrFingerprint, st.Fingerprint))
 	}
 	return kv

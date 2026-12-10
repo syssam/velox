@@ -67,7 +67,8 @@
 //
 // Its text is recorded only when it has arguments: the conventions say text
 // that is not parameterized should not be collected by default, and velox
-// cannot tell whether raw text without arguments holds literals.
+// cannot tell whether raw text without arguments holds literals. Literals in
+// raw text that has arguments are recorded; Config.OmitQueryText stops that.
 //
 // # Transactions
 //
@@ -165,7 +166,10 @@
 // retried, the server and, on a sharded DB, shard. The fallback counter has
 // the shard alone. Tags, the scope values, the SQL text and the call site are
 // on spans only; the fingerprint is added to the statement metrics only with
-// Config.RecordMetricFingerprint.
+// Config.RecordMetricFingerprint, and never to raw SQL's. It is bounded by
+// the shapes of the code's statements, not by their number: each LIMIT
+// value is a shape of its own, and so is each padded In list length on
+// MySQL and SQLite.
 //
 // # Retrying hooks
 //

@@ -519,11 +519,12 @@ func TestFallbackSpanOncePerFailover(t *testing.T) {
 }
 
 // TestRawMetrics: raw SQL's points carry the database system and the entity,
-// and no operation or table; a Raw read's rows are returned rows, Exec's are
-// not.
+// and no operation or table, nor a fingerprint under RecordMetricFingerprint,
+// as raw text may hold literals; a Raw read's rows are returned rows, Exec's
+// are not.
 func TestRawMetrics(t *testing.T) {
 	f := &fakeDB{cols: []string{"id"}, rows: [][]driver.Value{{int64(1)}, {int64(2)}}, affected: 3}
-	db, r := metered(t, f, veloxotel.Config{})
+	db, r := metered(t, f, veloxotel.Config{RecordMetricFingerprint: true})
 	if _, err := db.Raw[testmodel.Invoice]("report", "SELECT id FROM invoices").All(ctx); err != nil {
 		t.Fatal(err)
 	}

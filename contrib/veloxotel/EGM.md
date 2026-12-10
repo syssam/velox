@@ -44,7 +44,7 @@ works through velox's `WithAround`, `WithTxAround` and, optionally,
   operation, collection or summary attributes.
 - [metrics.go:adapter.pointAttrs] Metric attributes are bounded. Tags,
   scope, SQL text and call site never go on metrics. The fingerprint does
-  only with `RecordMetricFingerprint`.
+  only with `RecordMetricFingerprint`, and never on raw SQL's points.
 - [statement.go:adapter.attributes] `velox.scope` is recorded only with
   `RecordScope`.
 - [statement.go:adapter.around] End attributes are set only on recording
