@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"path"
 	"reflect"
 	"slices"
 	"strconv"
@@ -277,14 +276,22 @@ func sameEnum(a, b *OutEnum) bool {
 }
 
 // importNames pairs each import path of g with the name the type's Ident
-// refers to it by: the Ident's qualifier that is the path's last element, or
-// else the one qualifier left over.
+// refers to it by: the loader's name for it, or, from a loader that writes
+// none, the Ident's qualifier that is the path's usual name (guessName),
+// or else the one qualifier left over.
 func importNames(g *loadjson.GoType) []struct{ path, name string } {
+	out := make([]struct{ path, name string }, len(g.Imports))
+	if len(g.Names) == len(g.Imports) {
+		for i, p := range g.Imports {
+			out[i].path, out[i].name = p, g.Names[i]
+		}
+		return out
+	}
 	qs := qualifiers(g.Ident)
 	names := make([]string, len(g.Imports))
 	var restP []int
 	for i, p := range g.Imports {
-		if b := path.Base(p); slices.Contains(qs, b) {
+		if b := guessName(p); slices.Contains(qs, b) {
 			names[i] = b
 		} else {
 			restP = append(restP, i)
@@ -297,12 +304,11 @@ func importNames(g *loadjson.GoType) []struct{ path, name string } {
 		}
 	}
 	for _, i := range restP {
-		names[i] = path.Base(g.Imports[i])
+		names[i] = guessName(g.Imports[i])
 		if len(restP) == 1 && len(restQ) == 1 {
 			names[i] = restQ[0]
 		}
 	}
-	out := make([]struct{ path, name string }, len(g.Imports))
 	for i, p := range g.Imports {
 		out[i].path, out[i].name = p, names[i]
 	}
@@ -430,6 +436,7 @@ func (s *entState) defaults(e *Entity, f *Field, o *OutField, at loc) {
 			o.DefaultFuncCode = fmt.Sprintf("func() any { return %s }", lit)
 		case f.Type == "bytes" || f.Type == "json":
 			// Decoded on each call, so that no two rows share a slice or a map.
+			// The loader refuses a Default that does not decode.
 			s.use("encoding/json", "json", at)
 			o.DefaultFuncCode = fmt.Sprintf("func() any { var v %s; _ = json.Unmarshal([]byte(%s), &v); return v }", elem, strconv.Quote(compact(f.Default)))
 		case !f.DefaultFunc: // else DefaultFunc below replaces it, and nothing reads this

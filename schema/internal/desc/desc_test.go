@@ -2,6 +2,7 @@ package desc
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -20,10 +21,13 @@ func TestGoTypeOf(t *testing.T) {
 	}{
 		{"", GoType{Ident: "string", Kind: "string"}},
 		{[]string{}, GoType{Ident: "[]string", Kind: "slice"}},
-		{time.Time{}, GoType{Ident: "time.Time", PkgPath: "time", Kind: "struct", Imports: []string{"time"}, Marshaler: true}},
-		{map[string]*http.Request{}, GoType{Ident: "map[string]*http.Request", Kind: "map", Imports: []string{"net/http"}}},
+		{time.Time{}, GoType{Ident: "time.Time", PkgPath: "time", Kind: "struct", Imports: []string{"time"}, Names: []string{"time"}, Marshaler: true}},
+		{map[string]*http.Request{}, GoType{Ident: "map[string]*http.Request", Kind: "map", Imports: []string{"net/http"}, Names: []string{"http"}}},
 		{&local{}, GoType{Ident: "*desc.local", PkgPath: "github.com/syssam/velox/schema/internal/desc", Kind: "ptr",
-			Imports: []string{"github.com/syssam/velox/schema/internal/desc"}}},
+			Imports: []string{"github.com/syssam/velox/schema/internal/desc"}, Names: []string{"desc"}}},
+		// A major version suffix is not the package's name.
+		{map[*url.URL]*rand.Rand{}, GoType{Ident: "map[*url.URL]*rand.Rand", Kind: "map",
+			Imports: []string{"math/rand/v2", "net/url"}, Names: []string{"rand", "url"}}},
 	} {
 		got := GoTypeOf(reflect.TypeOf(c.v))
 		if !reflect.DeepEqual(*got, c.want) {

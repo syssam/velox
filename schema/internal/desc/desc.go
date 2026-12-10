@@ -55,6 +55,7 @@ type GoType struct {
 	PkgPath string   // the named type's package; "" for builtin and unnamed composites of builtins
 	Kind    string   // reflect.Kind's String(), of the type itself: "slice", "ptr", "struct", "string"…
 	Imports []string // every package path the type mentions, sorted, without duplicates
+	Names   []string // the package name of each of Imports, as Ident spells it
 
 	// Marshaler reports that the type, or a pointer to it, has its own JSON
 	// or text encoding (json.Marshaler, encoding.TextMarshaler), so that its
@@ -70,15 +71,23 @@ type GoType struct {
 // is the sorted, deduplicated list of the package paths of the named types t
 // mentions, found by walking pointers, slices, arrays, maps (key and element)
 // and channels; it is nil when t mentions none. The walk stops at a named
-// type, whose name alone appears in Ident.
+// type, whose name alone appears in Ident. Names holds each import's
+// package name, which reflect writes before the type's name: that of
+// example.com/foo/v2 may be foo, and that of gopkg.in/yaml.v3 is yaml.
 func GoTypeOf(t reflect.Type) *GoType {
 	g := &GoType{Ident: spellAny(t.String()), Kind: t.Kind().String(), PkgPath: t.PkgPath()}
 	if t.Kind() == reflect.Pointer {
 		g.PkgPath = t.Elem().PkgPath()
 	}
-	g.Imports = collectImports(t, nil)
+	names := map[string]string{}
+	collectImports(t, names)
+	for p := range names {
+		g.Imports = append(g.Imports, p)
+	}
 	slices.Sort(g.Imports)
-	g.Imports = slices.Compact(g.Imports)
+	for _, p := range g.Imports {
+		g.Names = append(g.Names, names[p])
+	}
 	g.Marshaler = marshals(t) || t.Kind() != reflect.Pointer && marshals(reflect.PointerTo(t))
 	return g
 }
@@ -121,22 +130,24 @@ func marshals(t reflect.Type) bool {
 	return t.Implements(reflect.TypeFor[json.Marshaler]()) || t.Implements(reflect.TypeFor[encoding.TextMarshaler]())
 }
 
-func collectImports(t reflect.Type, out []string) []string {
+// collectImports adds to names the package path and name of each named
+// type t mentions.
+func collectImports(t reflect.Type, names map[string]string) {
 	if p := t.PkgPath(); p != "" {
-		return append(out, p)
+		names[p], _, _ = strings.Cut(t.String(), ".")
+		return
 	}
 	switch t.Kind() {
 	case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Chan:
-		out = collectImports(t.Elem(), out)
+		collectImports(t.Elem(), names)
 	case reflect.Map:
-		out = collectImports(t.Key(), out)
-		out = collectImports(t.Elem(), out)
+		collectImports(t.Key(), names)
+		collectImports(t.Elem(), names)
 	case reflect.Struct:
 		for sf := range t.Fields() {
-			out = collectImports(sf.Type, out)
+			collectImports(sf.Type, names)
 		}
 	}
-	return out
 }
 
 // FuncOf returns the function of a counter that Caller returned, as

@@ -657,6 +657,25 @@ func TestLowerImportClash(t *testing.T) {
 	}
 }
 
+// importNames takes the loader's package names; from a loader that writes
+// none, it guesses past a major version and a gopkg.in version.
+func TestImportNames(t *testing.T) {
+	paths := []string{"example.com/foo/v2", "gopkg.in/yaml.v3"}
+	for _, g := range []*loadjson.GoType{
+		{Ident: "map[foo.K]yaml.Node", Imports: paths, Names: []string{"foo", "yaml"}},
+		{Ident: "map[foo.K]yaml.Node", Imports: paths},
+	} {
+		got := importNames(g)
+		if got[0].name != "foo" || got[1].name != "yaml" {
+			t.Errorf("importNames(%+v) = %v, want foo and yaml", g, got)
+		}
+	}
+	// The loader's name is taken as it is.
+	if got := importNames(&loadjson.GoType{Ident: "*bar.T", Imports: []string{"example.com/foo"}, Names: []string{"bar"}}); got[0].name != "bar" {
+		t.Errorf("importNames = %v, want bar", got)
+	}
+}
+
 func TestLowerBound(t *testing.T) {
 	o := mustLower(t, Config{Bound: map[string]Bound{"LwPost": {Policy: true}}}, LwUser{}, LwPost{}, LwGroup{})
 	if b := o.entity("LwPost").Bound; !b.Policy || b.Hooks {
