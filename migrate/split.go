@@ -432,10 +432,7 @@ func (s *splitter) token(i int) (int, string) {
 		s.dquote = true
 		return s.quoted(i, true, "unterminated string literal")
 	case s.executable(i):
-		if j := strings.Index(src[i+3:], "*/"); j >= 0 {
-			return i + 3 + j + 2, ""
-		}
-		return 0, "unterminated comment"
+		return s.executableEnd(i)
 	case c == '"':
 		return s.quoted(i, false, "unterminated quoted name")
 	case c == '`' && s.d != velox.Postgres:
@@ -462,6 +459,36 @@ func (s *splitter) token(i int) (int, string) {
 // quoted is the index after the quoted text that starts with the quote at
 // i, in which the quote doubled, and with backslash a backslash, escapes the
 // next byte. On MySQL it notes a string literal that holds a backslash.
+// executableEnd is the end of the MySQL executable comment at i. A "*/"
+// inside a quoted string or name does not end it, as in MySQL's lexer.
+func (s *splitter) executableEnd(i int) (int, string) {
+	src := s.src
+	for j := i + 3; j < len(src); {
+		switch c := src[j]; {
+		case c == '*' && j+1 < len(src) && src[j+1] == '/':
+			return j + 2, ""
+		case c == '\'' || c == '"':
+			if c == '"' {
+				s.dquote = true
+			}
+			end, reason := s.quoted(j, true, "unterminated string literal")
+			if reason != "" {
+				return 0, reason
+			}
+			j = end
+		case c == '`':
+			end, reason := s.quoted(j, false, "unterminated quoted name")
+			if reason != "" {
+				return 0, reason
+			}
+			j = end
+		default:
+			j++
+		}
+	}
+	return 0, "unterminated comment"
+}
+
 func (s *splitter) quoted(i int, backslash bool, unterminated string) (int, string) {
 	src, q := s.src, s.src[i]
 	for j := i + 1; j < len(src); j++ {

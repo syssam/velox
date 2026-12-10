@@ -215,10 +215,10 @@ func replay(ctx context.Context, scratch *sql.DB, fsys fs.FS, cfg Config, m uint
 		}
 		return nil, fmt.Sprintf("the files up to version %d fail on the scratch database: %s", m, strings.TrimPrefix(err.Error(), "migrate: ")), nil
 	}
-	if want, err = Inspect(ctx, scratch, cfg.Dialect, nil); err != nil {
+	if want, _, err = inspectWith(ctx, scratch, cfg.Dialect, nil, nil); err != nil {
 		return nil, "", err
 	}
-	want.Tables = slices.DeleteFunc(want.Tables, func(t Table) bool { return t.Schema == "" && t.Name == cfg.Table })
+	want, _ = without(want, nil, cfg.Table)
 	return want, "", nil
 }
 

@@ -125,7 +125,7 @@ FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE c.relkind IN ('r', 'p') AND n.nspname = $1`
 
 // tables finds the tables to read: those of refs that are there, once each,
-// or with refs nil every table of the default schema but velox_migrations
+// or with refs nil every table of the default schema
 // and partitions, which belong to their table. An UNLOGGED or TEMPORARY
 // table is a note.
 func (r *pgReader) tables(refs []TableRef) ([]pgTable, error) {
@@ -150,7 +150,7 @@ func (r *pgReader) tables(refs []TableRef) ([]pgTable, error) {
 		return nil
 	}
 	if refs == nil {
-		err := r.each(pgTablesQuery+` AND c.relname <> 'velox_migrations' AND NOT c.relispartition`, []any{r.def}, scan)
+		err := r.each(pgTablesQuery+` AND NOT c.relispartition`, []any{r.def}, scan)
 		return out, err
 	}
 	for _, ref := range refs {

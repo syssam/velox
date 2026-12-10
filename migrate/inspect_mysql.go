@@ -83,7 +83,7 @@ FROM information_schema.TABLES
 WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA = ?`
 
 // tables finds the tables to read: those of refs that are there, once
-// each, or with refs nil every table of DATABASE() but velox_migrations. An
+// each, or with refs nil every table of DATABASE(). An
 // engine other than InnoDB, and options the model cannot hold, are a note.
 func (r *myReader) tables(refs []TableRef) ([]myTable, error) {
 	var out []myTable
@@ -111,7 +111,7 @@ func (r *myReader) tables(refs []TableRef) ([]myTable, error) {
 		return nil
 	}
 	if refs == nil {
-		err := r.each(myTablesQuery+` AND TABLE_NAME <> 'velox_migrations'`, []any{r.def}, scan)
+		err := r.each(myTablesQuery, []any{r.def}, scan)
 		return out, err
 	}
 	for _, ref := range refs {

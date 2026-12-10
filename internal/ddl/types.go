@@ -45,17 +45,19 @@ var mysqlAliases = map[string]string{
 // prints.
 var mysqlInts = map[string]bool{"tinyint": true, "smallint": true, "mediumint": true, "int": true, "integer": true, "bigint": true}
 
-// NormalizeType is t in the one form the dialect's server prints, so that what a
-// schema states and what the server reports compare: lower case and white space
-// collapsed, but quoted text kept as written. On PostgreSQL an alias is its
-// printed name (varchar, varbit, char, int2, int4, int8, float, float4, float8,
-// bool, decimal, int, with a length or precision kept), a bare char is
-// character(1), and a time type says its zone after its precision: timestamp(6)
-// is timestamp(6) without time zone, timestamptz timestamp with time zone. On
-// MySQL an alias is its printed name (integer, numeric, dec, fixed, real, bool,
-// boolean, double precision, character varying, character), an integer loses its
-// display width but for tinyint(1), a bare decimal is decimal(10,0), a bare char,
-// binary or bit has its (1), and a time type loses a precision of 0.
+// NormalizeType is t in the one form the dialect's server prints, so that
+// what a schema states and what the server reports compare: lower case and
+// white space collapsed, but quoted text kept as written. On PostgreSQL an
+// alias is its printed name (varchar, varbit, char, int2, int4, int8, float,
+// float4, float8, bool, decimal, int, with a length or precision kept),
+// numeric(p) is numeric(p,0), a bare char is character(1), and a time type
+// says its zone after its precision: timestamp(6) is timestamp(6) without
+// time zone, timestamptz timestamp with time zone. On MySQL an alias is its
+// printed name (integer, numeric, dec, fixed, real, bool, boolean, double
+// precision, character varying, character), an integer loses its display
+// width but for tinyint(1), a bare decimal is decimal(10,0) and decimal(p)
+// is decimal(p,0), a bare char, binary or bit has its (1), and a time type
+// loses a precision of 0.
 func NormalizeType(d velox.Dialect, t string) string {
 	t = collapse(d, t)
 	word, rest := t, ""
@@ -91,9 +93,22 @@ func pgType(t, word, rest string) string {
 		return "character(1)" + rest
 	}
 	if alias, ok := pgAliases[word]; ok {
-		return alias + rest
+		word = alias
 	}
-	return t
+	if word == "numeric" {
+		return word + scaleZero(rest)
+	}
+	return word + rest
+}
+
+// scaleZero is rest with a scale of 0 added to a lone precision: (10) is
+// (10,0), as the server prints a decimal's type.
+func scaleZero(rest string) string {
+	j := strings.IndexByte(rest, ')')
+	if !strings.HasPrefix(rest, "(") || j < 0 || strings.Contains(rest[:j], ",") {
+		return rest
+	}
+	return rest[:j] + ",0" + rest[j:]
 }
 
 // mysqlType is NormalizeType on MySQL of t, its leading word and the rest.
@@ -120,6 +135,8 @@ func mysqlType(t, word, rest string) string {
 		}
 	case word == "decimal" && !strings.HasPrefix(rest, "("):
 		return "decimal(10,0)" + rest
+	case word == "decimal":
+		return word + scaleZero(rest)
 	case rest == "" && (word == "char" || word == "binary" || word == "bit"):
 		return word + "(1)"
 	case (word == "datetime" || word == "timestamp" || word == "time") && strings.HasPrefix(rest, "(0)"):

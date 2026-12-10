@@ -100,7 +100,20 @@ func parseEnumCheck(d velox.Dialect, expr string, columns []Column) (col string,
 
 // inspect is Inspect with its notes; Inspect returns its schema alone.
 func inspect(ctx context.Context, db *sql.DB, d velox.Dialect, tables []TableRef) (*Schema, []note, error) {
-	return inspectWith(ctx, db, d, tables, nil)
+	s, notes, err := inspectWith(ctx, db, d, tables, nil)
+	if err != nil || tables != nil {
+		return s, notes, err
+	}
+	s, notes = without(s, notes, defaultTable)
+	return s, notes, nil
+}
+
+// without is s and notes without the table name of the default schema:
+// inspecting every table reads the history table too.
+func without(s *Schema, notes []note, name string) (*Schema, []note) {
+	s.Tables = slices.DeleteFunc(s.Tables, func(t Table) bool { return t.Schema == "" && t.Name == name })
+	notes = slices.DeleteFunc(notes, func(n note) bool { return n.table.Schema == "" && n.table.Name == name })
+	return s, notes
 }
 
 // inspectWith is inspect, reading the enum types enums names too, as Drift

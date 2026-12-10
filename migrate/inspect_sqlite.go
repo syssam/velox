@@ -72,7 +72,7 @@ WHERE type = 'table' AND substr(name, 1, 7) <> 'sqlite_'`
 }
 
 // tables finds the tables to read: those of refs that are there, once each,
-// or with refs nil every table of main but velox_migrations. A ref's schema
+// or with refs nil every table of main. A ref's schema
 // is an attached database; main is the default one.
 func (r *liteReader) tables(refs []TableRef) ([]liteTable, error) {
 	var out []liteTable
@@ -93,7 +93,7 @@ func (r *liteReader) tables(refs []TableRef) ([]liteTable, error) {
 		}
 	}
 	if refs == nil {
-		err := r.each(liteTablesQuery("main")+` AND name <> 'velox_migrations' ORDER BY name`, nil, scan("main"))
+		err := r.each(liteTablesQuery("main")+` ORDER BY name`, nil, scan("main"))
 		return out, err
 	}
 	var dbs []string
