@@ -49,24 +49,9 @@ import (
 // s.WithoutForeignKeys() with migrate.Create, as Open does under
 // WithoutForeignKeys.
 func Schema(d velox.Dialect, schemas ...schema.Interface) (*migrate.Schema, error) {
-	if len(schemas) == 0 {
-		return nil, errors.New("veloxtest: no schemas")
-	}
-	pkg := ""
-	for _, s := range schemas {
-		if s == nil {
-			return nil, errors.New("veloxtest: a schema is nil")
-		}
-		t := reflect.TypeOf(s)
-		if t.Kind() == reflect.Pointer {
-			t = t.Elem()
-		}
-		switch {
-		case pkg == "":
-			pkg = t.PkgPath()
-		case t.PkgPath() != pkg:
-			return nil, fmt.Errorf("veloxtest: schema %s is of package %s and the others of %s; velox-gen reads one package", t.Name(), t.PkgPath(), pkg)
-		}
+	pkg, err := schemaPackage(schemas)
+	if err != nil {
+		return nil, err
 	}
 	b, err := load.Marshal(pkg, schemas...)
 	if err != nil {
@@ -94,11 +79,41 @@ func Schema(d velox.Dialect, schemas ...schema.Interface) (*migrate.Schema, erro
 // values, so that the tests of one package build them once.
 var built sync.Map // string → *migrate.Schema
 
+// schemaPackage returns the import path of the package of schemas, all of
+// which are of one package.
+func schemaPackage(schemas []schema.Interface) (string, error) {
+	if len(schemas) == 0 {
+		return "", errors.New("veloxtest: no schemas")
+	}
+	pkg := ""
+	for _, s := range schemas {
+		if s == nil {
+			return "", errors.New("veloxtest: a schema is nil")
+		}
+		t := reflect.TypeOf(s)
+		if t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		switch {
+		case pkg == "":
+			pkg = t.PkgPath()
+		case t.PkgPath() != pkg:
+			return "", fmt.Errorf("veloxtest: schema %s is of package %s and the others of %s; velox-gen reads one package", t.Name(), t.PkgPath(), pkg)
+		}
+	}
+	return pkg, nil
+}
+
 // cached is Schema, built once per dialect, foreign keys and schema values,
 // without its foreign keys when noFKs, and the key it is kept by, which
-// tells the two apart.
+// tells the two apart. The key holds the schemas' import path, as %#v
+// names only the package: two packages named schema may have a User each.
 func cached(d velox.Dialect, noFKs bool, schemas []schema.Interface) (*migrate.Schema, string, error) {
-	key := fmt.Sprintf("%d %t %#v", d, noFKs, schemas)
+	pkg, err := schemaPackage(schemas)
+	if err != nil {
+		return nil, "", err
+	}
+	key := fmt.Sprintf("%d %t %s %#v", d, noFKs, pkg, schemas)
 	if s, ok := built.Load(key); ok {
 		return s.(*migrate.Schema), key, nil
 	}

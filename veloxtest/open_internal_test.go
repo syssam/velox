@@ -11,6 +11,9 @@ import (
 	"github.com/syssam/velox"
 	"github.com/syssam/velox/internal/benchschema"
 	"github.com/syssam/velox/migrate"
+	"github.com/syssam/velox/schema"
+	twina "github.com/syssam/velox/veloxtest/testdata/twina/schema"
+	twinb "github.com/syssam/velox/veloxtest/testdata/twinb/schema"
 )
 
 // TestInMemory: the DSNs of a database in memory, and the parameters a
@@ -68,6 +71,22 @@ type fatal struct {
 func (f *fatal) Fatalf(format string, args ...any) {
 	f.msg = fmt.Sprintf(format, args...)
 	panic(f.msg)
+}
+
+// TestCachedTellsPackagesApart: two schema packages named schema, with a
+// User each, are kept apart, so the second gets its own tables.
+func TestCachedTellsPackagesApart(t *testing.T) {
+	sa, _, err := cached(velox.SQLite, false, []schema.Interface{twina.User{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb, _, err := cached(velox.SQLite, false, []schema.Interface{twinb.User{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b := sa.Tables[0].Columns[1].Name, sb.Tables[0].Columns[1].Name; a != "alpha" || b != "beta" {
+		t.Errorf("columns %q and %q, want alpha and beta", a, b)
+	}
 }
 
 // BenchmarkOpenSQLite is Open of bench/scale's 500 wide tables
