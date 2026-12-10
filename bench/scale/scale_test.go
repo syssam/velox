@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -219,6 +220,20 @@ func TestCheckPassesAGenerousThreshold(t *testing.T) {
 	if problems := check(r, "30", th); len(problems) != 1 || !strings.Contains(problems[0], "no thresholds for n=30") {
 		t.Errorf("an n with no thresholds: %v", problems)
 	}
+	if _, err := thresholdsFor(th, "30"); !errors.Is(err, errNoThresholds) {
+		t.Errorf("a key with no thresholds: %v, want errNoThresholds", err)
+	}
+	if _, err := thresholdsFor(filepath.Join(t.TempDir(), "none.json"), "20"); err == nil || errors.Is(err, errNoThresholds) {
+		t.Errorf("a missing file: %v, want another error", err)
+	}
+}
+
+// The key carries the platform: binary size, link memory and the ratios
+// differ by GOOS/GOARCH, so each platform has thresholds of its own.
+func TestThresholdsKeyCarriesThePlatform(t *testing.T) {
+	if k := (config{n: 500, graphql: true}).platformKey("linux/amd64"); k != "500-graphql@linux/amd64" {
+		t.Errorf("platform key %q", k)
+	}
 }
 
 // TestCheckRefusesAMissingOrUnknownKey: the file and the code agree on the keys.
@@ -278,6 +293,10 @@ func TestGenerateShape(t *testing.T) {
 	}
 }
 
+// ciKeys are the thresholds CI and scripts/ci-local.sh check: n=500, plain
+// and with GraphQL, on darwin/arm64 and on CI's linux/amd64.
+var ciKeys = []string{"500@darwin/arm64", "500-graphql@darwin/arm64", "500@linux/amd64", "500-graphql@linux/amd64"}
+
 // TestCommittedThresholds reads the real thresholds.json (no build, so it runs
 // under -short too): it must parse, and every key that is not a comment must
 // name a measurement that check knows.
@@ -290,7 +309,7 @@ func TestCommittedThresholds(t *testing.T) {
 	if err := json.Unmarshal(b, &all); err != nil {
 		t.Fatalf("thresholds.json does not parse: %v", err)
 	}
-	for _, key := range []string{"500", "500-graphql"} {
+	for _, key := range ciKeys {
 		if _, ok := all[key]; !ok {
 			t.Errorf("no thresholds for %s, which CI checks", key)
 		}
@@ -310,7 +329,7 @@ func TestCommittedThresholds(t *testing.T) {
 		}
 	}
 	// A run that meets every recorded threshold exactly passes check.
-	for _, key := range []string{"500", "500-graphql"} {
+	for _, key := range ciKeys {
 		checkAtThresholds(t, all[key], key)
 	}
 }

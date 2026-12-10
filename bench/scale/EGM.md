@@ -12,10 +12,11 @@ runs it.
   `-m2m`, `-through`, `-check FILE`, `-json` (`[main.go:main]`).
 - `[main.go:report]` fields: `cold_build_x`, `schema_edit_rebuild_x`,
   `service_binary_mb`, `link_peak_mb`, plus reference and wall/CPU seconds.
-- `[thresholds.json]` keys `"500"` and `"500-graphql"`; the key is built by
-  `[main.go:thresholdsKey]`. That function also appends `-m2m<k>` and
-  `-through`, but the many-to-many probe has no thresholds, so `-check` is
-  not meant for `-m2m` or `-through` runs and fails with "no thresholds".
+- `[thresholds.json]` keys `"500@darwin/arm64"`, `"500-graphql@darwin/arm64"`,
+  `"500@linux/amd64"` and `"500-graphql@linux/amd64"`; the key is
+  `[main.go:platformKey]`, `[main.go:thresholdsKey]` with the host's
+  GOOS/GOARCH. thresholdsKey also appends `-m2m<k>` and `-through`, but the
+  many-to-many probe has no thresholds, so `-check` exits 3 on such a run.
 
 ## Invariants
 - Rejects n < 10, n not a multiple of 10, s < 1, m2m outside 0..n/5, and
@@ -28,7 +29,8 @@ runs it.
   (`[main.go:check]`).
 - Thresholds were measured at `-p=2`, which `scripts/scale-check.sh` sets
   (`[main.go:package main]`).
-- Exit 2 on a run error, 1 when `-check` finds problems (`[main.go:main]`).
+- Exit 2 on a run error, 1 when `-check` finds problems, 3 when the file has
+  no thresholds for the key on this platform (`[main.go:main]`).
 
 ## Side Effects
 - Creates and removes a `velox-scale-*` temp dir; builds velox-gen from this

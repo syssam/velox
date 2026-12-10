@@ -46,7 +46,8 @@ CI-database compose file and a revive config.
 - Each coverage floor is the measured figure minus 1.0, and a new package
   needs a line (`[coverage-floors.txt]`).
 - `scale-check.sh` builds at `-p=2` unless set; an over-threshold result fails
-  only on darwin/arm64 (`[scale-check.sh]`).
+  on a platform with thresholds (darwin/arm64, linux/amd64) and a platform
+  with none is a warning (`[scale-check.sh]`).
 - `release.sh` needs a clean tree and a semver version; it does not itself
   refuse the forbidden `v0.x` tags (`[release.sh]`).
 

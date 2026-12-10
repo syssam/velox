@@ -346,9 +346,8 @@ jobs:
           # tracker's PostgreSQL migrations: its tests apply them under VELOX_TEST_POSTGRES,
           # so here the check skips the replay, which would need a PostgreSQL scratch database.
           go tool velox-gen migrate diff -check -replay=false -dir ./tracker/migrations/postgres ./tracker/veloxschema
-  # velox's own build cost, report-only here until a Linux run recalibrates
-  # thresholds.json, which was measured on darwin/arm64 only. A run that fails
-  # still fails the step.
+  # velox's own build cost, checked against thresholds.json's linux/amd64
+  # entries, which this job's runs calibrated.
   scale:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -370,7 +369,7 @@ jobs:
       - run: |
           go mod download all
           go mod tidy # download all adds to go.sum what tidy leaves out
-      - name: scale (n=500, report-only)
+      - name: scale (n=500)
         run: scripts/scale-check.sh -n 500 -s 100
   # contrib/graphql's checks, its fuzz target, examples/graphql's generated
   # files and gqlgen's output, and bench/scale with GraphQL.
@@ -422,7 +421,7 @@ jobs:
       # need no database.
       - name: root's GraphQL tests
         run: go test -race -count=1 -timeout 20m -coverpkg=./... -coverprofile=cover-root-graphql.out -run '^(TestGraphQLServiceLinksOnlyItsEntities|TestScaleHarnessSmallGraphQL)$' ./bench/scale
-      - name: scale (n=500, GraphQL, report-only)
+      - name: scale (n=500, GraphQL)
         run: scripts/scale-check.sh -n 500 -s 100 -graphql
   # velox-graphql against the newest gqlgen. A red job says gqlgen moved.
   gqlgen-latest:

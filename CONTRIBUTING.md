@@ -382,11 +382,12 @@ scripts/scale-check.sh -n 500 -s 100
 scripts/scale-check.sh -n 500 -s 100 -graphql
 ```
 
-The thresholds were measured only on darwin/arm64. Binary size and link memory differ
-by platform, so going over one fails only on darwin/arm64, and elsewhere, CI's Linux
-included, is a warning. A failed build fails everywhere. To gate CI, recalibrate the
-file from its Linux runs, by the rule in its `_measured` notes, and drop the platform
-check from the script.
+Binary size and link memory differ by platform, so each platform has thresholds
+of its own, keyed by GOOS/GOARCH: darwin/arm64, measured on an M3 Max, and
+linux/amd64, from CI's runs. Going over one fails. A platform with none, such as
+linux/arm64, gets a warning. A failed build fails everywhere. Recalibrate a
+platform by the rule in its `_measured` notes; the Linux entries came from the
+logs of past CI runs (`gh run view --job <id> --log`).
 
 `go test -run '^$' -bench '^BenchmarkScan$' -benchmem -count 6 ./internal/integration`
 (with the database variables set) measures the read path on every database;

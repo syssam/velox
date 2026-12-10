@@ -3,7 +3,8 @@
 // what velox costs it to build: a cold build, the rebuild after adding a field
 // to one schema and regenerating, a service's binary size and the linker's
 // peak memory. With -check it compares the measurements with
-// recorded thresholds and exits 1 when one is exceeded. With -graphql the
+// the thresholds recorded for the host's platform and exits 1 when one is
+// exceeded, or 3 when the platform has none. With -graphql the
 // schemas also carry the velox-graphql annotations, velox-gen runs with that
 // plugin, and each service calls the GraphQL code of its five entities too.
 //
@@ -28,6 +29,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -97,7 +99,12 @@ func main() {
 			r.ServiceBinaryMB, r.LinkPeakMB)
 	}
 	if *thresholds != "" {
-		if problems := check(r, c.thresholdsKey(), *thresholds); len(problems) > 0 {
+		key := c.platformKey(runtime.GOOS + "/" + runtime.GOARCH)
+		if _, err := thresholdsFor(*thresholds, key); errors.Is(err, errNoThresholds) {
+			fmt.Fprintln(os.Stderr, "scale:", err)
+			os.Exit(3)
+		}
+		if problems := check(r, key, *thresholds); len(problems) > 0 {
 			for _, p := range problems {
 				fmt.Fprintln(os.Stderr, "scale: over threshold:", p)
 			}
@@ -121,6 +128,14 @@ func (c config) thresholdsKey() string {
 		k += "-through"
 	}
 	return k
+}
+
+// platformKey is thresholdsKey on the platform, a GOOS/GOARCH such as
+// linux/amd64: "500-graphql@linux/amd64". Binary size, link memory and the
+// ratios differ by platform, so each has thresholds of its own. The command
+// checks its own platform's, the host's, since go build made it there.
+func (c config) platformKey(platform string) string {
+	return c.thresholdsKey() + "@" + platform
 }
 
 // repo is the root of this repository: bench/scale's grandparent.
@@ -459,22 +474,36 @@ func addEdge(schemas map[string]string, i int, e string) error {
 	return nil
 }
 
-// check compares r with the thresholds recorded under key ("500", or
-// "500-graphql" for the GraphQL variant).
-func check(r report, key, path string) []string {
+// errNoThresholds is thresholdsFor's error when the file has no thresholds
+// under the key: on a platform not calibrated, the command exits 3.
+var errNoThresholds = errors.New("no thresholds")
+
+// thresholdsFor reads the thresholds recorded in the file path under key.
+// A key starting with _ inside a thresholds object is a comment. A
+// top-level _ key is not supported: its value is not an object, and
+// parsing fails.
+func thresholdsFor(path, key string) (map[string]any, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return []string{err.Error()}
+		return nil, err
 	}
-	// A key starting with _ inside a thresholds object is a comment. A top-level _ key
-	// is not supported: its value is not an object, and parsing fails.
 	var all map[string]map[string]any
 	if err := json.Unmarshal(b, &all); err != nil {
-		return []string{err.Error()}
+		return nil, err
 	}
 	th, ok := all[key]
 	if !ok {
-		return []string{fmt.Sprintf("no thresholds for n=%s in %s", key, path)}
+		return nil, fmt.Errorf("%w for n=%s in %s", errNoThresholds, key, path)
+	}
+	return th, nil
+}
+
+// check compares r with the thresholds recorded under key ("500@linux/amd64",
+// or "500-graphql@linux/amd64" for the GraphQL variant).
+func check(r report, key, path string) []string {
+	th, err := thresholdsFor(path, key)
+	if err != nil {
+		return []string{err.Error()}
 	}
 	got := map[string]float64{
 		"cold_build_x": r.ColdBuildX, "schema_edit_rebuild_x": r.SchemaEditRebuildX,
