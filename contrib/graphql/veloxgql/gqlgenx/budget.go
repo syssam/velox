@@ -103,9 +103,18 @@ func countFields(next graphql.FieldMiddleware) graphql.FieldMiddleware {
 			r.failed(ctx)
 			return v, err
 		}
-		r.count(v)
+		if !object(ctx) {
+			r.count(v)
+		}
 		return v, nil
 	}
+}
+
+// object reports whether the field ctx resolves has a selection set: its
+// value is a row, or rows, whose fields count when they resolve.
+func object(ctx context.Context) bool {
+	fc := graphql.GetFieldContext(ctx)
+	return fc != nil && len(fc.Field.Selections) > 0
 }
 
 // What stopped a response: a limit, in the order they are looked for.
@@ -204,12 +213,13 @@ func (r *response) count(v any) {
 	}
 }
 
-// valueBytes is what v, a field's value, writes in a response, if it can hold more than
-// a fixed few bytes: a string as it is escaped, []byte as base64, and JSON and
-// json.RawMessage as they are. A pointer to one of those, or a list of them, counts
-// what it points to or holds. Any other value is 0: a number costs one type switch, and
-// a row a type switch and a look at its type. It reads a string once more, which gqlgen
-// does in writing it.
+// valueBytes is what v, a scalar field's value, writes in a response, if
+// it can hold more than a fixed few bytes: a string as it is escaped,
+// []byte as base64, and JSON and json.RawMessage as they are. A pointer,
+// list, map or struct counts the strings and bytes it holds, a map's keys
+// and a struct's exported fields, as a Map scalar's map[string]any does.
+// Any other value is 0: a number costs one type switch. It reads a string
+// once more, which gqlgen does in writing it.
 func valueBytes(v any) int64 {
 	switch x := v.(type) {
 	case string:
@@ -240,21 +250,24 @@ func valueBytes(v any) int64 {
 		return 0
 	}
 	// A type of the application's whose kind is one of those, a pointer to
-	// one, or a list of them, such as the []*string of a [String] field.
+	// one, or a list, map or struct holding them, such as the []*string of
+	// a [String] field.
 	if !sized(reflect.TypeOf(v), 0) {
 		return 0
 	}
-	return reflectBytes(reflect.ValueOf(v))
+	return reflectBytes(reflect.ValueOf(v), 0)
 }
 
-// maxSizedDepth bounds the pointers and lists sized looks through. A GraphQL list
-// nests one level per [ ], so no schema comes near it, and a type that holds itself,
-// such as type L []L, ends at it instead of overflowing the stack.
+// maxSizedDepth bounds the pointers, lists, maps and structs sized and
+// reflectBytes look through. A GraphQL list nests one level per [ ], so no
+// schema comes near it, and a type that holds itself, such as type L []L,
+// ends at it instead of overflowing the stack.
 const maxSizedDepth = 16
 
-// sized reports whether a value of type t can hold more than a fixed few bytes: t is
-// a string, a []byte, a JSON, or a pointer to or list of one, under maxSizedDepth
-// levels; depth is the levels above t. A list of rows is not, so it costs no walk.
+// sized reports whether a value of type t can hold more than a fixed few
+// bytes: t is a string, a []byte, a JSON, an interface, or a pointer to,
+// list, map or struct of one, under maxSizedDepth levels; depth is the
+// levels above t. A list of numbers is not, so it costs no walk.
 func sized(t reflect.Type, depth int) bool {
 	for ; t.Kind() == reflect.Pointer; depth++ {
 		if depth >= maxSizedDepth {
@@ -266,23 +279,38 @@ func sized(t reflect.Type, depth int) bool {
 		return false
 	}
 	switch t.Kind() {
-	case reflect.String:
+	case reflect.String, reflect.Interface:
 		return true
 	case reflect.Slice:
 		return t.Elem().Kind() == reflect.Uint8 || sized(t.Elem(), depth+1)
+	case reflect.Array:
+		return sized(t.Elem(), depth+1)
+	case reflect.Map:
+		return sized(t.Key(), depth+1) || sized(t.Elem(), depth+1)
+	case reflect.Struct:
+		for f := range t.Fields() {
+			if f.IsExported() && sized(f.Type, depth+1) {
+				return true
+			}
+		}
 	}
 	return false
 }
 
-// reflectBytes is valueBytes of v, whose type is sized, so it ends within
-// maxSizedDepth levels.
-func reflectBytes(v reflect.Value) int64 {
-	for v.Kind() == reflect.Pointer {
-		if v.IsNil() {
+// reflectBytes is valueBytes of v, depth levels down. It ends at
+// maxSizedDepth, as a value that holds itself would not.
+func reflectBytes(v reflect.Value, depth int) int64 {
+	for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
+		if v.IsNil() || depth >= maxSizedDepth {
 			return 0
 		}
 		v = v.Elem()
+		depth++
 	}
+	if depth >= maxSizedDepth {
+		return 0
+	}
+	var n int64
 	switch v.Kind() {
 	case reflect.String:
 		return quotedLen(v.String())
@@ -293,13 +321,26 @@ func reflectBytes(v reflect.Value) int64 {
 			}
 			return int64(base64.StdEncoding.EncodedLen(v.Len()))
 		}
-		var n int64
 		for i := range v.Len() {
-			n += reflectBytes(v.Index(i))
+			n += reflectBytes(v.Index(i), depth+1)
 		}
-		return n
+	case reflect.Array:
+		for i := range v.Len() {
+			n += reflectBytes(v.Index(i), depth+1)
+		}
+	case reflect.Map:
+		for it := v.MapRange(); it.Next(); {
+			n += reflectBytes(it.Key(), depth+1) + reflectBytes(it.Value(), depth+1)
+		}
+	case reflect.Struct:
+		t := v.Type()
+		for i := range v.NumField() {
+			if t.Field(i).IsExported() {
+				n += reflectBytes(v.Field(i), depth+1)
+			}
+		}
 	}
-	return 0
+	return n
 }
 
 // quotedLen is the bytes of s as gqlgen quotes it, past the quotes.

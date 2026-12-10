@@ -134,7 +134,9 @@ type Limits struct {
 	MaxBodyBytes int
 
 	// MaxResponseBytes is the most bytes the strings, the bytes and the JSON of a
-	// response may write, counted as its fields resolve, a string as it is escaped. gqlgenx.Cost
+	// response may write, counted as its fields resolve, a string as it is escaped. A
+	// scalar that is a map, a list or a struct, such as a Map scalar's map[string]any,
+	// counts the strings and bytes it holds, to 16 levels down. gqlgenx.Cost
 	// cannot see the size of a value: one stored string of 900 KB under 300 aliases
 	// answered with 270 MB. More is ErrResponseTooLarge, with data null, and the fields
 	// not yet resolved do not run. A subscription's event has its own count.

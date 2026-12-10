@@ -33,7 +33,9 @@ type Query {
 	ints: [String!]
 	fail: Int
 	slow: Int
+	row: Row
 }
+type Row { s: String }
 type Mutation { add(id: Int!): Int }
 type Subscription { slow: Int }
 `
@@ -72,6 +74,9 @@ func TestResponseBytesBounded(t *testing.T) {
 		{"json", json.RawMessage(`"` + kb + `"`), 9}, // as it is, as JSON is
 		{"text", strings.Repeat("\x01", 500), 3},     // \u0001 is six bytes: 3000 a value
 		{"text", strings.Repeat(`"`, 500), 10},       // \" is two: 1000 a value
+		{"json", map[string]any{"k": kb}, 9},         // a Map scalar: 1001 a value
+		{"json", []any{kb, 1}, 10},                   //
+		{"json", struct{ S string }{kb}, 10},         //
 	} {
 		value := c.value
 		srv := serveSchema(testSchemaOf(budgetSDL, map[string]resolver{c.field: func(context.Context, map[string]any) (any, error) { return value, nil }}),
@@ -83,6 +88,23 @@ func TestResponseBytesBounded(t *testing.T) {
 		if !strings.Contains(got, `"code":"COST_LIMIT_EXCEEDED"`) || !strings.Contains(got, veloxgql.ErrResponseTooLarge.Error()) || !strings.Contains(got, `"data":null`) || strings.Contains(got, "xxx") {
 			t.Errorf("%T over the limit: %.300s", value, got)
 		}
+	}
+}
+
+// TestResponseBytesRowsOnce: a row's strings count once, as its fields
+// resolve, and not again in the row its field gives.
+func TestResponseBytesRowsOnce(t *testing.T) {
+	db, _ := limitDB(t, veloxgql.Limits{MaxResponseBytes: 10000})
+	kb := strings.Repeat("x", 1000)
+	srv := serveSchema(testSchemaOf(budgetSDL, map[string]resolver{
+		"row":   func(context.Context, map[string]any) (any, error) { return struct{ S string }{kb}, nil },
+		"Row.s": func(context.Context, map[string]any) (any, error) { return kb, nil },
+	}), gqlgenx.ResponseLimit(db))
+	if got := post(t, context.Background(), srv, aliases(10, "row { s }")); strings.Contains(got, "errors") {
+		t.Errorf("at the limit: %.200s", got)
+	}
+	if got := post(t, context.Background(), srv, aliases(11, "row { s }")); !strings.Contains(got, veloxgql.ErrResponseTooLarge.Error()) {
+		t.Errorf("over the limit: %.200s", got)
 	}
 }
 

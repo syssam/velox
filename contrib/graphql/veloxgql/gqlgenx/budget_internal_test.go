@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 )
 
 // TestValueBytesLists: a nullable list, a pointer to a list and a list of
-// Bytes or JSON count their elements; a list of rows and a nil count 0.
+// Bytes or JSON count their elements; a list of numbers and a nil count 0.
 func TestValueBytesLists(t *testing.T) {
 	a, b := "ab", `c"`
 	type row struct{ S string }
@@ -28,7 +29,7 @@ func TestValueBytesLists(t *testing.T) {
 		{&veloxgql.JSON{'1', '2'}, 2},
 		{[]name{"xyz"}, 3},
 		{(*[]string)(nil), 0},
-		{[]*row{{S: "abc"}}, 0},
+		{[]*row{{S: "abc"}}, 3},
 		{[]int{1, 2}, 0},
 		{json.RawMessage(`{"a":1}`), 7},
 		{[]json.RawMessage{json.RawMessage(`[]`)}, 2},
@@ -40,6 +41,43 @@ func TestValueBytesLists(t *testing.T) {
 		}
 	}
 }
+
+// TestValueBytesComposites: a Map scalar's map[string]any, a []any and a
+// struct count the strings they hold, where they counted 0.
+func TestValueBytesComposites(t *testing.T) {
+	big := strings.Repeat("x", 1<<20)
+	type hidden struct {
+		S string
+		h string
+	}
+	for _, c := range []struct {
+		v    any
+		want int64
+	}{
+		{map[string]any{"a": big}, 1 + 1<<20},
+		{[]any{big, 1, nil}, 1 << 20},
+		{struct{ S string }{big}, 1 << 20},
+		{hidden{S: "ab", h: big}, 2},
+		{[2]string{"a", "b"}, 2},
+		{map[string]any{"m": map[string]any{"k": []any{"v"}}}, 3},
+		{map[int]int{1: 2}, 0},
+		{selfAny{}, 0},
+	} {
+		if got := valueBytes(c.v); got != c.want {
+			t.Errorf("valueBytes(%T) = %d, want %d", c.v, got, c.want)
+		}
+	}
+	deep := any("abc")
+	for range 2 * maxSizedDepth {
+		deep = []any{deep}
+	}
+	if got := valueBytes(deep); got != 0 {
+		t.Errorf("valueBytes past maxSizedDepth = %d, want 0", got)
+	}
+}
+
+// selfAny holds itself through an interface.
+type selfAny struct{ A any }
 
 // selfList and selfPtr hold themselves: sized ends at maxSizedDepth, where it
 // recursed without end and overflowed the stack.
