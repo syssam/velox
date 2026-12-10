@@ -691,7 +691,7 @@ func (db *DB) commit(ctx context.Context, ctl txControl, f *txFrame, info *TxInf
 // one, or none. The count is the transaction's, not the nesting depth, because
 // savepoints made from DBs of one depth can be nested.
 func (db *DB) savepoint(ctx context.Context, fn func(context.Context, *DB) error) error {
-	if err := db.txRoot.broken; err != nil {
+	if err := db.txRoot.broken.Load(); err != nil {
 		return fmt.Errorf("velox: savepoint: %w", err)
 	}
 	if db.txShard != nil {
@@ -770,8 +770,8 @@ func (db *DB) savepoint(ctx context.Context, fn func(context.Context, *DB) error
 // as timed out (ErrTimeout), as they would without the savepoint, rather
 // than with a broken transaction's error that wraps the deadline's.
 func (db *DB) breakOn(err error) {
-	if err != nil && db.txRoot.broken == nil && !db.pastTxDeadline() {
-		db.txRoot.broken = fmt.Errorf("a savepoint did not roll back, so the transaction can only roll back: %w", err)
+	if err != nil && db.txRoot.broken.Load() == nil && !db.pastTxDeadline() {
+		db.txRoot.broken.Set(fmt.Errorf("a savepoint did not roll back, so the transaction can only roll back: %w", err))
 	}
 }
 
@@ -785,7 +785,7 @@ func (db *DB) breakOn(err error) {
 // so it is not asked. PostgreSQL keeps the transaction, aborted, and refuses
 // its COMMIT itself.
 func (db *DB) noteServerRollback(ctx context.Context, err error) {
-	if db.txRoot.broken != nil {
+	if db.txRoot.broken.Load() != nil {
 		return
 	}
 	gone := false
@@ -800,7 +800,7 @@ func (db *DB) noteServerRollback(ctx context.Context, err error) {
 		gone = db.sqliteRolledBack(ctx)
 	}
 	if gone {
-		db.txRoot.broken = fmt.Errorf("the database rolled the transaction back, so it can only roll back: %w", err)
+		db.txRoot.broken.Set(fmt.Errorf("the database rolled the transaction back, so it can only roll back: %w", err))
 	}
 }
 
@@ -825,7 +825,7 @@ func (db *DB) sqliteRolledBack(ctx context.Context) bool {
 // transaction wrongly refused fails, and one wrongly trusted loses its writes.
 // A no is kept for the rest of the transaction (txFrame.timeoutKeeps).
 func (db *DB) rollsBackOnTimeout(ctx context.Context) bool {
-	if db.txRoot.timeoutKeeps {
+	if db.txRoot.timeoutKeeps.Load() {
 		return false
 	}
 	qctx, cancel := db.rollbackContext(ctx, db.txDeadline)
@@ -839,7 +839,7 @@ func (db *DB) rollsBackOnTimeout(ctx context.Context) bool {
 	if !r.Next() || r.Scan(&on) != nil {
 		return true
 	}
-	db.txRoot.timeoutKeeps = on == 0
+	db.txRoot.timeoutKeeps.Store(on == 0)
 	return on != 0
 }
 
@@ -923,7 +923,9 @@ type txFrame struct {
 	// two goroutines used the Tx at once, which then cannot commit. An Iter's
 	// statement does not set sending, as its loop body may run statements.
 	sending, shared atomic.Bool
-	broken          error
+	// broken is, on the root, why the transaction can only roll back. It is
+	// atomic so that the check of a shared Tx does not race itself.
+	broken brokenErr
 	// cancelEnd is, on the root, TxCancelOnEnd: its savepoints cancel their
 	// fn's context when they return.
 	cancelEnd bool
@@ -932,7 +934,7 @@ type txFrame struct {
 	// in it do not ask again. The variable is global and not dynamic, and a
 	// transaction stays on one connection, so the answer holds while it
 	// lasts. Another transaction may reach another server, and asks again.
-	timeoutKeeps bool
+	timeoutKeeps atomic.Bool
 	// kept is, on the root, the rows Recorders kept in the transaction, in
 	// order: a savepoint that rolls back drops those after its mark, and a
 	// transaction that does not commit drops them all (unkeep).
@@ -970,8 +972,8 @@ func (f *txFrame) uncommittable() error {
 	switch {
 	case f.shared.Load():
 		return fmt.Errorf("velox: transaction: %w", errTxShared)
-	case f.broken != nil:
-		return fmt.Errorf("velox: transaction: %w", f.broken)
+	case f.broken.Load() != nil:
+		return fmt.Errorf("velox: transaction: %w", f.broken.Load())
 	}
 	return nil
 }
@@ -1076,3 +1078,26 @@ type commitUnknownError struct{ err error }
 func (e commitUnknownError) Error() string        { return e.err.Error() }
 func (e commitUnknownError) Unwrap() error        { return e.err }
 func (e commitUnknownError) Is(target error) bool { return target == ErrCommitUnknown } //nolint:errorlint // a sentinel compared by identity, as errors.Is does.
+
+// brokenErr is an error that is set once and read from any goroutine. It
+// holds an atomic.Value, not an atomic.Pointer, whose instantiation would
+// be compiled into every package that inlines a read of it.
+type brokenErr struct{ v atomic.Value }
+
+// errBox holds an error in an atomic.Value, which needs one concrete type.
+type errBox struct{ err error }
+
+// Load is the error, or nil.
+func (b *brokenErr) Load() error {
+	if box, ok := b.v.Load().(*errBox); ok {
+		return box.err
+	}
+	return nil
+}
+
+// Set stores err unless an error is stored already, and returns the one
+// stored.
+func (b *brokenErr) Set(err error) error {
+	b.v.CompareAndSwap(nil, &errBox{err})
+	return b.Load()
+}

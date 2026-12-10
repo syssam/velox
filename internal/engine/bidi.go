@@ -320,8 +320,8 @@ func bidiTx(ctx context.Context, db *DB, in *EntityInfo, fn func(ctx context.Con
 	if db.Foreign(ctx) {
 		return fmt.Errorf("velox: %s: %w", in.Name, ErrOutsideTx)
 	}
-	if db.txRoot != nil && db.txRoot.broken != nil {
-		return fmt.Errorf("velox: %s: %w", in.Name, db.txRoot.broken)
+	if db.txRoot != nil && db.txRoot.broken.Load() != nil {
+		return fmt.Errorf("velox: %s: %w", in.Name, db.txRoot.broken.Load())
 	}
 	if !db.InTx {
 		if _, err := db.ctxShard(ctx); err != nil {

@@ -258,8 +258,8 @@ func (db *DB) outsideTx(ctx context.Context, st *Statement) error {
 	if db.Foreign(ctx) {
 		return stmtErr(st, ErrOutsideTx)
 	}
-	if db.txRoot != nil && db.txRoot.broken != nil {
-		return stmtErr(st, db.txRoot.broken)
+	if db.txRoot != nil && db.txRoot.broken.Load() != nil {
+		return stmtErr(st, db.txRoot.broken.Load())
 	}
 	return nil
 }
@@ -616,8 +616,8 @@ func (db *DB) exec(ctx context.Context, st *Statement, t Target, read func(Rows)
 		}
 		defer f.sending.Store(false)
 	}
-	if db.txRoot != nil && db.txRoot.broken != nil {
-		return stmtErr(st, db.txRoot.broken)
+	if db.txRoot != nil && db.txRoot.broken.Load() != nil {
+		return stmtErr(st, db.txRoot.broken.Load())
 	}
 	err := heldHint(ctx, db, db.send(ctx, st, t, read, res))
 	if db.txRoot != nil {

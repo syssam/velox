@@ -191,7 +191,7 @@ func skipComment(d Dialect, q string) string {
 // Tx's say the transaction is gone. Text that ends the transaction and begins
 // another cannot be told.
 func (db *DB) noteRawEnd(ctx context.Context, st *Statement) error {
-	if db.txRoot.broken != nil {
+	if db.txRoot.broken.Load() != nil {
 		return nil //nolint:nilerr // already broken: the Tx reports that, not this statement
 	}
 	gone := false
@@ -204,8 +204,7 @@ func (db *DB) noteRawEnd(ctx context.Context, st *Statement) error {
 	if !gone {
 		return nil
 	}
-	db.txRoot.broken = fmt.Errorf("raw SQL ended the transaction, so it can only roll back: %w", ErrTxControl)
-	return stmtErr(st, db.txRoot.broken)
+	return stmtErr(st, db.txRoot.broken.Set(fmt.Errorf("raw SQL ended the transaction, so it can only roll back: %w", ErrTxControl)))
 }
 
 // multiStatement reports whether q holds a semicolon before its trailing ones:
