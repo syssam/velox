@@ -108,12 +108,16 @@ func (x *termExt) setZone(s string) error {
 
 // zoneOffset reads s, ±HH:MM, as minutes east of UTC.
 func zoneOffset(s string) (int, bool) {
-	if len(s) != 6 || s[3] != ':' {
+	if len(s) != 6 || s[0] != '+' && s[0] != '-' || s[3] != ':' {
 		return 0, false
 	}
-	h, err1 := strconv.Atoi(s[1:3])
-	m, err2 := strconv.Atoi(s[4:6])
-	if err1 != nil || err2 != nil || s[1] == '+' || s[4] == '+' || m > 59 || h*60+m > 14*60 {
+	for _, i := range []int{1, 2, 4, 5} {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+	}
+	h, m := int(s[1]-'0')*10+int(s[2]-'0'), int(s[4]-'0')*10+int(s[5]-'0')
+	if m > 59 || h*60+m > 14*60 {
 		return 0, false
 	}
 	if s[0] == '-' {
