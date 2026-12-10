@@ -204,27 +204,35 @@ func MySQLError(err error) (int, string, bool) {
 	return n, msg, true
 }
 
+// mysqlKind is the constraint kind and name of MySQL error n with text
+// msg. The kind comes from the number. The name is read after the English
+// words around it; under another lc_messages, where the server translates
+// them, it is the message's first quoted word, or for 1062 its last.
 func mysqlKind(n int, msg string) (veloxtype.ConstraintKind, string) {
 	switch n {
 	case 1062:
 		// The key is the message's suffix. The duplicate value comes before
 		// it and can contain "for key '" itself, so read from the last one.
-		name := ""
+		var name string
 		if i := strings.LastIndex(msg, "for key '"); i >= 0 {
 			name = between(msg[i:], "for key '", "'")
+		} else {
+			name = lastQuoted(msg)
 		}
 		if i := strings.LastIndexByte(name, '.'); i >= 0 {
 			name = name[i+1:] // MySQL 8 prefixes the table
 		}
 		return veloxtype.ConstraintUnique, name
 	case 1451, 1452:
+		// The name is in the statement text the message quotes, which no
+		// language changes.
 		return veloxtype.ConstraintForeignKey, between(msg, "CONSTRAINT `", "`")
 	case 1048:
-		return veloxtype.ConstraintNotNull, between(msg, "Column '", "'")
+		return veloxtype.ConstraintNotNull, quotedAfter(msg, "Column '")
 	case 3819:
-		return veloxtype.ConstraintCheck, between(msg, "Check constraint '", "'")
+		return veloxtype.ConstraintCheck, quotedAfter(msg, "Check constraint '")
 	case 1364: // strict mode: "Field 'code' doesn't have a default value"
-		return veloxtype.ConstraintNotNull, between(msg, "Field '", "'")
+		return veloxtype.ConstraintNotNull, quotedAfter(msg, "Field '")
 	case 4025:
 		// MariaDB's ER_CONSTRAINT_FAILED, "CONSTRAINT `p_n_ck` failed for
 		// `velox`.`p`". MySQL 8.4's 4025 is ER_INNODB_AUTOEXTEND_SIZE_OUT_OF_RANGE,
@@ -234,6 +242,28 @@ func mysqlKind(n int, msg string) (veloxtype.ConstraintKind, string) {
 		}
 	}
 	return 0, ""
+}
+
+// quotedAfter is the word of msg after open up to the next quote, or
+// msg's first word in single quotes when it has no open.
+func quotedAfter(msg, open string) string {
+	if strings.Contains(msg, open) {
+		return between(msg, open, "'")
+	}
+	return between(msg, "'", "'")
+}
+
+// lastQuoted is the last word of msg in single quotes, or "".
+func lastQuoted(msg string) string {
+	j := strings.LastIndexByte(msg, '\'')
+	if j <= 0 {
+		return ""
+	}
+	i := strings.LastIndexByte(msg[:j], '\'')
+	if i < 0 {
+		return ""
+	}
+	return msg[i+1 : j]
 }
 
 // sqliteError reads a SQLite error of modernc.org/sqlite or
