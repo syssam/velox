@@ -244,6 +244,13 @@ func TestBindingRoundTrip(t *testing.T) {
 						t.Errorf("%s = 'c': %v", col, err)
 					}
 				}
+				// A value outside Values, as one removed from them leaves,
+				// still reads, and IsValid refuses it.
+				if tg.d != velox.MySQL {
+					if got := readBind(t, tg, row.ID); got.Kind != "c" || got.Kind.IsValid() {
+						t.Errorf("kind 'c' read back as %q, valid %v", got.Kind, got.Kind.IsValid())
+					}
+				}
 			})
 
 			t.Run("nil and empty strings", func(t *testing.T) {

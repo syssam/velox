@@ -200,6 +200,12 @@ is stored as ent stores it: `character varying` on PostgreSQL,
 `SchemaType` that names a type, `map[string]string{dialect.Postgres: "mood"}`,
 makes a PostgreSQL enum type of that name instead.
 
+So a text enum's values are in the Go code alone. Removing one from
+`Values` changes no column: `migrate diff` plans nothing, and rows that hold
+it keep it and still read, though `IsValid` refuses it. MySQL's `enum(...)`
+refuses the change as `drop-enum-value`. Before removing a value, update the
+rows that hold it.
+
 ### Edges
 
 Relations are declared with `edge.To` on one side and `edge.From(...).Ref(...)`
