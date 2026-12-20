@@ -1,6 +1,11 @@
 package engine
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+)
 
 // jsonNumberText is a regular expression that a text matches exactly when
 // it is a number in JSON's grammar with an exponent of at most two digits:
@@ -36,6 +41,24 @@ const jsonTimeText = `^(` +
 // does not read: an offset west of UTC moves its instant past 9999, which
 // MySQL's DATETIME and SQLite's date functions cannot hold.
 const jsonTimeLast = "'9999-12-31'"
+
+// jsonTimeRE is jsonTimeText compiled, on first use.
+var jsonTimeRE = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(jsonTimeText) })
+
+// ParseTextTime returns the instant that a JSONKindTextTime path reads
+// from s, the text of a JSON string, and whether it reads one: s matches
+// jsonTimeText and its date is not jsonTimeLast's. The instant is in UTC,
+// to the nanosecond as s spells it.
+func ParseTextTime(s string) (time.Time, bool) {
+	if !jsonTimeRE().MatchString(s) || s[:10] == jsonTimeLast[1:11] {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t.UTC(), true
+}
 
 // jsonParsedSQL is, by dialect and kind, the template of the value a
 // JSONKindTextNumber or JSONKindTextTime path reads. In it @ and a letter

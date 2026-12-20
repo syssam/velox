@@ -1129,8 +1129,17 @@ no offset, `2026-02-30` or a number for `Time`. A number is JSON's grammar,
 with an exponent of at most two digits. A time has an upper-case `T` and
 `Z`, a fraction of up to nine digits, an offset within ±14:59 and a year
 from 1000 to 9999. PostgreSQL and MySQL compare times to the microsecond.
-`Time().Term()` scans into a `time.Time`. See
-[ADR 0165](decisions/0165-json-text-number-and-time.md).
+`Time().Term()` scans into a `time.Time`. `velox.ParseJSONTextTime(s)`
+reads a string by the same rule, so an application can refuse, when it
+writes a value, a time that every condition and order would read as NULL:
+
+```go
+if _, ok := velox.ParseJSONTextTime(v); !ok {
+	return fmt.Errorf("due: %q is not an RFC 3339 time velox reads", v)
+}
+```
+
+See [ADR 0165](decisions/0165-json-text-number-and-time.md).
 
 ### Inside a JSON array: Has, HasSome, HasEvery and IsEmpty
 

@@ -139,6 +139,12 @@ past 9999 (nor the zero time when it interpolates), and SQLite's text of
 the year 10000 sorts first. The form of the SQL depends on the
 condition, not the value, as the render cache needs.
 
+`velox.ParseJSONTextTime` reads a string by the same rule, from the same
+regular expression, so that an application's check of a value it writes
+cannot drift from what the conditions read. `TestParseTextTime`
+(`internal/engine`) checks it against Go's parser, and
+`TestJSONTextParsedParity` against every dialect.
+
 `TestJSONTextTimeFineFraction` (`internal/integration`) checks fractions of
 seven to nine digits, exact halves, a carry into the next second, an offset
 and years outside the bounds, on every dialect.

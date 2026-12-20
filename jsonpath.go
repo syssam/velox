@@ -72,10 +72,18 @@ func (t JSONText[E]) Number[_ Lazy[E]]() JSONNumber[E] {
 // alone, a time with no zone, a space for the T, a lower-case z, 2026-02-30
 // and a leap second do not, and are NULL, never an error, as a number or a
 // missing path is. PostgreSQL and MySQL compare to the microsecond, rounding
-// finer digits; SQLite to the nanosecond.
+// finer digits; SQLite to the nanosecond. ParseJSONTextTime reads a string
+// by the same rule.
 func (t JSONText[E]) Time[_ Lazy[E]]() JSONTime[E] {
 	return JSONTime[E]{t.col, engine.JSONPath{Kind: engine.JSONKindTextTime, Keys: t.path.Keys}}
 }
+
+// ParseJSONTextTime returns the instant that JSONText.Time reads from s,
+// the text of a JSON string, in UTC and to the nanosecond as s spells it,
+// and whether it reads one: false is where Time is NULL. An application
+// can check a value with it before writing it, so that no stored time
+// drops out of the conditions, orders and sums that read it.
+func ParseJSONTextTime(s string) (time.Time, bool) { return engine.ParseTextTime(s) }
 
 // Term returns the value as a Term: a result column of Select, which
 // Scan reads into a string field, a key of GroupBy, or an operand of Calc.
@@ -286,8 +294,9 @@ func (b JSONBool[E]) NotNull[_ Lazy[E]]() Pred[E] {
 // EQ is true where the string at the path spells the instant v, in any
 // offset. v, as every time a JSONTime's condition takes, is bound in UTC.
 // It is rounded as the held text is: to the microsecond on PostgreSQL and
-// MySQL, to the nanosecond on SQLite. A time outside the years 1 to 9999
-// is moved within them, which no held time is.
+// MySQL, to the nanosecond on SQLite. A time far outside the years a
+// string can hold, before 0001-01-02 or after 9999-12-31 23:59:59 UTC, is
+// moved to that bound, which compares with every held time alike.
 func (m JSONTime[E]) EQ[_ Lazy[E]](v time.Time) Pred[E] {
 	return jsonPred[E](m.col, m.path, engine.Node{Op: engine.OpEQ, V: v.UTC()})
 }

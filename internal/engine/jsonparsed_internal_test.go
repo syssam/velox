@@ -94,3 +94,35 @@ func TestJSONParsedText(t *testing.T) {
 		t.Errorf("%d numbers and %d times matched: too few valid texts", nums, times)
 	}
 }
+
+// TestParseTextTime: ParseTextTime reads exactly the texts the SQL reads,
+// those jsonTimeText matches but 9999-12-31, as the instant Go's RFC 3339
+// parser gives, in UTC and to the nanosecond.
+func TestParseTextTime(t *testing.T) {
+	re := regexp.MustCompile(jsonTimeText)
+	extra := []string{"9999-12-31T00:00:00Z", "9999-12-30T23:59:59.999999999-14:59",
+		"2026-04-01T00:00:01.1234567Z", "2026-03-01T02:00:00.1234567890Z", "2026-03-01T10:00:00+08:00"}
+	read := 0
+	for _, s := range append(parsedTexts(), extra...) {
+		got, ok := ParseTextTime(s)
+		want := re.MatchString(s) && !strings.HasPrefix(s, "9999-12-31")
+		if ok != want {
+			t.Errorf("%q: read %v, want %v", s, ok, want)
+			continue
+		}
+		if !ok {
+			continue
+		}
+		read++
+		ref, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil || !got.Equal(ref) || got.Location() != time.UTC {
+			t.Errorf("%q: %v, want %v in UTC (%v)", s, got, ref, err)
+		}
+	}
+	if read < 100 {
+		t.Errorf("%d texts read: too few valid texts", read)
+	}
+	if got, ok := ParseTextTime("2026-04-01T05:30:07.7654321+05:30"); !ok || got != time.Date(2026, 4, 1, 0, 0, 7, 765432100, time.UTC) {
+		t.Errorf("an offset's time: %v %v", got, ok)
+	}
+}

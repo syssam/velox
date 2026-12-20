@@ -834,6 +834,7 @@ func OpenConn(d Dialect, c Conn, opts ...Option) *DB
 func OpenShards(d Dialect, shards map[string]Shard, opts ...Option) *DB
 func Options(opts ...Option) Option
 func Or[E any](ps ...Pred[E]) Pred[E]
+func ParseJSONTextTime(s string) (time.Time, bool)
 func PinUntil(ctx context.Context, t time.Time)
 func PinnedUntil(ctx context.Context) time.Time
 func Pool(db *DB) *sql.DB

@@ -351,6 +351,10 @@ func TestJSONTextParsedParity(t *testing.T) {
 			} else if ok {
 				times++
 			}
+			// ParseJSONTextTime reads what the database reads.
+			if tm, ok := velox.ParseJSONTextTime(s); ok != (r.T != nil) || ok && !r.T.Equal(tm) && !r.T.Equal(tm.Round(time.Microsecond)) {
+				t.Errorf("ParseJSONTextTime(%q): %v %v, the database read %v", s, tm, ok, r.T)
+			}
 		}
 		if numbers < 50 || times < 50 {
 			t.Errorf("%d numbers and %d times read: too few samples are valid", numbers, times)
