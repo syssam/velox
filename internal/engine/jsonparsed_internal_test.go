@@ -100,19 +100,24 @@ func TestJSONParsedText(t *testing.T) {
 	}
 }
 
-// TestParseTextTime: ParseTextTime reads the texts timeRef, written apart
-// from jsonTimeText, accepts, but those of the date 9999-12-31, as the
-// instant Go's RFC 3339 parser gives, in UTC and to the nanosecond. That
-// every dialect's SQL reads the same texts is TestJSONTextParsedParity's.
+// TestParseTextTime: ParseTextTime reads the texts that timeRef, written
+// apart from jsonTimeText, and jsonTimeText itself accept, but those of the
+// date 9999-12-31, as the instant Go's RFC 3339 parser gives, in UTC and to
+// the nanosecond. That every dialect's SQL reads the same texts is
+// TestJSONTextParsedParity's.
 func TestParseTextTime(t *testing.T) {
 	extra := []string{"9999-12-31T00:00:00Z", "9999-12-30T23:59:59.999999999-14:59", "1000-01-01T00:00:00+14:59",
 		"2026-04-01T00:00:01.1234567Z", "2026-03-01T02:00:00.1234567890Z", "2026-03-01T10:00:00+08:00"}
 	read := 0
+	re := regexp.MustCompile(jsonTimeText)
 	for _, s := range append(parsedTexts(), extra...) {
 		got, ok := ParseTextTime(s)
 		if want := timeRef(s) && !strings.HasPrefix(s, jsonTimeLastDate); ok != want {
 			t.Errorf("%q: read %v, want %v", s, ok, want)
 			continue
+		}
+		if sql := re.MatchString(s) && !strings.HasPrefix(s, jsonTimeLastDate); ok != sql {
+			t.Errorf("%q: read %v, the SQL's expression %v", s, ok, sql)
 		}
 		if !ok {
 			continue
@@ -178,4 +183,27 @@ func TestTextTimeArgSQL(t *testing.T) {
 			t.Errorf("%v: bound %v, want %v", d, got, textTimeMax)
 		}
 	}
+}
+
+// FuzzParseTextTime: ParseTextTime reads a text exactly when the SQL's
+// expression, jsonTimeText, matches it and its date is not
+// jsonTimeLastDate, and then as the instant time.Parse gives, in UTC.
+func FuzzParseTextTime(f *testing.F) {
+	for _, s := range parsedTexts() {
+		f.Add(s)
+	}
+	re := regexp.MustCompile(jsonTimeText)
+	f.Fuzz(func(t *testing.T, s string) {
+		got, ok := ParseTextTime(s)
+		if want := re.MatchString(s) && !strings.HasPrefix(s, jsonTimeLastDate); ok != want {
+			t.Fatalf("%q: read %v, the SQL's expression %v", s, ok, want)
+		}
+		if !ok {
+			return
+		}
+		ref, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil || !got.Equal(ref) || got.Location() != time.UTC {
+			t.Fatalf("%q: %v, want %v in UTC (%v)", s, got, ref, err)
+		}
+	})
 }

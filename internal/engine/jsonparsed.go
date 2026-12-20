@@ -1,9 +1,7 @@
 package engine
 
 import (
-	"regexp"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -45,15 +43,15 @@ const jsonTimeLast = "'" + jsonTimeLastDate + "'"
 // jsonTimeLastDate is jsonTimeLast's date.
 const jsonTimeLastDate = "9999-12-31"
 
-// jsonTimeRE is jsonTimeText compiled, on first use.
-var jsonTimeRE = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(jsonTimeText) })
-
 // ParseTextTime reports whether a JSONKindTextTime path reads s, the text
 // of a JSON string, and returns the instant s spells, in UTC and to the
-// nanosecond: s matches jsonTimeText and its date is not jsonTimeLastDate.
-// PostgreSQL and MySQL read that instant rounded to the microsecond.
+// nanosecond. It reads what jsonTimeText matches, its date not
+// jsonTimeLastDate: the layout is checked here, the date and the clock by
+// time.Parse. It holds no regular expression, which every program that
+// links velox would then carry. PostgreSQL and MySQL read the instant
+// rounded to the microsecond.
 func ParseTextTime(s string) (time.Time, bool) {
-	if !jsonTimeRE().MatchString(s) || s[:10] == jsonTimeLastDate {
+	if !textTimeLayout(s) || s[:10] == jsonTimeLastDate {
 		return time.Time{}, false
 	}
 	t, err := time.Parse(time.RFC3339Nano, s)
@@ -61,6 +59,47 @@ func ParseTextTime(s string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return t.UTC(), true
+}
+
+// textTimeLayout reports whether s has jsonTimeText's layout:
+// YYYY-MM-DDTHH:MM:SS with a year from 1000, then a "." and one to nine
+// digits or nothing, then Z or an offset of hours from 00 to 14 and
+// minutes from 00 to 59. Whether the date and the clock exist is
+// time.Parse's to say: it refuses 2026-02-30, hour 24 and second 60.
+func textTimeLayout(s string) bool {
+	if len(s) < 20 || s[0] < '1' || s[0] > '9' || !digitsAt(s, 1, 4) || s[4] != '-' || !digitsAt(s, 5, 7) || s[7] != '-' ||
+		!digitsAt(s, 8, 10) || s[10] != 'T' || !digitsAt(s, 11, 13) || s[13] != ':' || !digitsAt(s, 14, 16) ||
+		s[16] != ':' || !digitsAt(s, 17, 19) {
+		return false
+	}
+	rest := s[19:]
+	if rest[0] == '.' {
+		n := 1
+		for n < len(rest) && rest[n] >= '0' && rest[n] <= '9' {
+			n++
+		}
+		if n == 1 || n > 10 {
+			return false
+		}
+		rest = rest[n:]
+	}
+	switch {
+	case rest == "Z":
+		return true
+	case len(rest) == 6 && (rest[0] == '+' || rest[0] == '-') && digitsAt(rest, 1, 3) && rest[3] == ':' && digitsAt(rest, 4, 6):
+		return rest[1:3] <= "14" && rest[4:6] <= "59"
+	}
+	return false
+}
+
+// digitsAt reports whether s[i:j] is all ASCII digits.
+func digitsAt(s string, i, j int) bool {
+	for ; i < j; i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // jsonParsedSQL is, by dialect and kind, the template of the value a

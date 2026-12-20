@@ -135,7 +135,7 @@ group.
 - `root_test` (merge): the root's `go test -race -count=1`, but for
   `bench/scale`'s two GraphQL tests, which `root_graphql` runs.
 - `root_cover` (full): the same, with `-coverpkg=./...` and a coverage profile.
-- `fuzz` (gate): the root's nine fuzz targets.
+- `fuzz` (gate): the root's eleven fuzz targets.
 - `generated` (gate): `velox-gen -check` and `velox-gen verify` on the test
   models, and revive on their generated code.
 - `examples` (gate): `go vet`, govulncheck, golangci-lint, revive on the
@@ -146,7 +146,7 @@ group.
 - `scale` (gate): `scripts/scale-check.sh`, which runs `bench/scale` against
   `bench/scale/thresholds.json`.
 - `graphql` (graphql): the tidy check, `go vet`, govulncheck, golangci-lint, the
-  tests with a coverage profile, `FuzzCost` and `FuzzMsgpackCursor`, in
+  tests with a coverage profile, and its five fuzz targets, in
   `contrib/graphql`.
 - `examples_graphql` (graphql): `examples/graphql`'s generated files, its tests,
   and gqlgen's output, which waits for the `examples` lane, whose vet builds
@@ -341,20 +341,23 @@ value minus 1.0. The checker prints that value. The file's header has the rest.
 
 ## Fuzz targets
 
-There are eleven. CI runs each for 10 or 20 seconds, and for 5 minutes in
+There are sixteen. CI runs each for 10 or 20 seconds, and for 5 minutes in
 the weekly `fuzz-long` job:
 
 ```sh
 go test -run XXX -fuzz '^FuzzRender$' -fuzztime 10s ./internal/engine
 ```
 
-The targets are `FuzzRender`, `FuzzRenderWrite`, `FuzzQuote` and `FuzzScope`
-in `internal/engine`, `FuzzConstraint` in `internal/dberr`, `FuzzColumnScan`
-in `internal/conn`, `FuzzLiteral` in `internal/ddl`, `FuzzSplit` and
-`FuzzDiff` in `migrate`, and, run from `contrib/graphql`, `FuzzCost` in
-`veloxgql/internal/cost` and `FuzzMsgpackCursor` in
-`veloxgql/internal/gqlcore`. `.github/workflows/ci.yml` and `scripts/ci-local.sh` list
-them with their packages and times.
+The targets are `FuzzRender`, `FuzzRenderWrite`, `FuzzQuote`, `FuzzScope`,
+`FuzzOrderValue` and `FuzzParseTextTime` in `internal/engine`,
+`FuzzConstraint` in `internal/dberr`, `FuzzColumnScan` in `internal/conn`,
+`FuzzLiteral` in `internal/ddl`, `FuzzSplit` and `FuzzDiff` in `migrate`,
+and, run from `contrib/graphql`, `FuzzDecodeCursor` in `veloxgql`,
+`FuzzCost` in `veloxgql/internal/cost`, `FuzzMsgpackCursor` in
+`veloxgql/internal/gqlcore`, `FuzzWSFrames` in `veloxgql/gqlgenx` and
+`FuzzRequestCheck` in `veloxgql/gqlgenx/internal/request`.
+`.github/workflows/ci.yml` and `scripts/ci-local.sh` list them with their
+packages and times.
 
 There is no committed corpus yet: the targets' seeds are their `f.Add` calls.
 A new target needs a line in each of `ci.yml`'s `fuzz` and `fuzz-long`

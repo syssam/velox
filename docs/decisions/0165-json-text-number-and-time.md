@@ -143,13 +143,18 @@ condition, not the value, as the render cache needs.
 `velox.ParseJSONTextTime` reads a string by the same rule, so that an
 application can check a value it writes against what the conditions read.
 It returns the instant to the nanosecond; PostgreSQL and MySQL read it
-rounded to the microsecond. It uses the regular expression and the
-excluded date that PostgreSQL's and MySQL's SQL use. SQLite's SQL reads
-without one, so `TestJSONTextParsedParity` (`internal/integration`) checks
-that every dialect reads the texts `ParseJSONTextTime` reads, as the same
-instant. `TestParseTextTime` (`internal/engine`) checks it against a
-reference written apart from the expression, and `TestTextTimeArgSQL` that
-the SQL does not depend on the value.
+rounded to the microsecond. It checks the layout by hand and the date by
+`time.Parse`, holding no regular expression: `regexp` would be linked into
+every program that uses velox, and with it `bench/scale`'s service binary
+grew to 6.16 MB, past its 5.90 MB threshold. `TestRuntimeDeps`
+(`internal/repocheck`) refuses it in the runtime.
+`FuzzParseTextTime` and `TestParseTextTime` (`internal/engine`) check that
+it reads exactly what `jsonTimeText`, the expression PostgreSQL's and
+MySQL's SQL use, matches, and `TestParseTextTime` also against a reference
+written apart from it. SQLite's SQL reads without an expression, so
+`TestJSONTextParsedParity` (`internal/integration`) checks that every
+dialect reads the texts `ParseJSONTextTime` reads, as the same instant.
+`TestTextTimeArgSQL` checks that the SQL does not depend on the value.
 
 `TestJSONTextTimeFineFraction` (`internal/integration`) checks fractions of
 seven to nine digits, exact halves, a carry into the next second, an offset
