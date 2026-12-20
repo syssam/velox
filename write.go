@@ -325,9 +325,9 @@ type SaveQuery[E any] struct {
 //
 //	db.Save(&inv, I.Number, I.Total).Exec(ctx)
 //
-// At least one column is required, which the signature enforces. Naming a
-// column twice is an error, reported by Exec and SQL. *x is read when Exec or
-// SQL runs, not here; after Exec, *x holds the values written, the
+// At least one column is required, which the signature enforces. A column
+// named twice is written once (ADR 0140). *x is read when Exec or SQL runs,
+// not here; after Exec, *x holds the values written, the
 // UpdateDefault ones included.
 func (db *DB) Save[E any, PE Entity[E]](x PE, col Column[E], more ...Column[E]) SaveQuery[E] {
 	cols := make([]Column[E], 1+len(more))

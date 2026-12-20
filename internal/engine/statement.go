@@ -220,9 +220,6 @@ type Statement struct {
 	// iter says Iter runs the statement: its rows are open while the caller's
 	// loop body runs.
 	iter bool
-	// loaded says a With load runs it, for owners read under this statement's scope:
-	// its join rows need no condition of their own.
-	loaded bool
 	// upsertPolicy is set by the scope when it added the policy's conditions to
 	// the upsert's update branch: an upsert that then affected fewer rows than it
 	// sent met a row the policy hides.

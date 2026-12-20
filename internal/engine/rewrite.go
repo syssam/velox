@@ -58,7 +58,7 @@ type rewriteSnapshot struct {
 	returning      bool
 	bidi           *bidiStep
 	pin            Target
-	iter, loaded   bool
+	iter           bool
 	rec            recordState // velox's read-back marks, put back whole
 	ret            []int       // an update's Returning, which velox reads by position
 }
@@ -71,7 +71,7 @@ func takeRewriteSnapshot(st *Statement) rewriteSnapshot {
 		count: st.Count, exists: st.Exists, distinct: st.Distinct, orderVals: orderValueCount(st), group: st.GroupBy, agg: st.Aggregate,
 		lock: st.Lock, wait: st.LockWait, cols: st.Columns, joins: st.Joins, project: st.Project,
 		was: st.Each, returning: len(st.Returning) > 0,
-		bidi: st.bidi, pin: st.pin, iter: st.iter, loaded: st.loaded,
+		bidi: st.bidi, pin: st.pin, iter: st.iter,
 		rec: st.recordState, ret: st.Returning,
 	}
 }
@@ -82,7 +82,7 @@ func takeRewriteSnapshot(st *Statement) rewriteSnapshot {
 func (s *rewriteSnapshot) restoreAndCheck(st *Statement) error {
 	st.bidi = s.bidi
 	st.pin = s.pin
-	st.iter, st.loaded, st.recordState = s.iter, s.loaded, s.rec
+	st.iter, st.recordState = s.iter, s.rec
 	name := s.entity.Name
 	changed := func(what string) error {
 		return fmt.Errorf("velox: %s: a Rewrite hook changed the statement's %s", name, what)

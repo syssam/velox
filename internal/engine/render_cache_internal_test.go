@@ -56,7 +56,6 @@ var shapeUnkeyed = map[string]string{
 	"keep":                   "rendered only by defaultCell, under dflt, which renders uncached",
 	"handed":                 "how Iter's rows are read, after rendering",
 	"iter":                   "how the rows are read, after rendering",
-	"loaded":                 "the scope reads it before rendering",
 	"upsertPolicy":           "checked after the upsert runs",
 	"patched":                "checked before rendering (CheckUpdateSet)",
 	"columnRead":             "checked before rendering, with Distinct",

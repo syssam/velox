@@ -256,3 +256,61 @@ func TestPrivacyMutationRules(t *testing.T) {
 		t.Errorf("insert of a forbidden title: %v", err)
 	}
 }
+
+// pvMixDoc's mixin allows every read with an ent-style Allow, and its own
+// Policy hides secret rows. ent ends the evaluation at the mixin's Allow;
+// velox ends each Policy's list on its own, so the entity's rule still runs.
+type pvMixDoc struct {
+	ID     int64
+	OrgID  int64
+	Owner  string
+	Secret bool
+	Title  string
+}
+
+var pvMixDocMeta velox.MetaOnce[pvMixDoc]
+
+func (*pvMixDoc) VeloxMeta() *velox.Meta[pvMixDoc] {
+	return pvMixDocMeta.Load(func() velox.Descriptor[pvMixDoc] {
+		d := pvDocDescriptor()
+		return velox.Descriptor[pvMixDoc]{
+			Schema: (*pvMixDoc)(nil), Table: d.Table, Columns: d.Columns, PrimaryKey: d.PrimaryKey,
+			FieldPtr: func(x *pvMixDoc, i int) any {
+				return [...]any{&x.ID, &x.OrgID, &x.Owner, &x.Secret, &x.Title}[i]
+			},
+		}
+	})
+}
+
+func (*pvMixDoc) Mixin() []schema.Mixin {
+	allow := func() velox.Policy {
+		return privacy.Policy{Query: privacy.QueryPolicy{privacy.AlwaysAllowRule()}}
+	}
+	return fixture.Fns{Policy: []func() velox.Policy{allow}}.Mixin()
+}
+
+func (*pvMixDoc) Policy() velox.Policy {
+	return privacy.Policy{Query: privacy.QueryPolicy{
+		privacy.FilterFunc(func(_ context.Context, f privacy.Filter) error {
+			f.Where(velox.FieldEQ("secret", false))
+			return privacy.Skip
+		}),
+	}}
+}
+
+// TestPrivacyMixinAllowLiftsNothing: a mixin list's Allow does not skip the
+// entity's own rules, as it does in ent: the secret row stays hidden.
+func TestPrivacyMixinAllowLiftsNothing(t *testing.T) {
+	docs, err := pvDB(t).Query[pvMixDoc]().AllowUnbounded().All(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range docs {
+		if d.Secret {
+			t.Errorf("read secret doc %d past the entity's rule", d.ID)
+		}
+	}
+	if len(docs) != 3 {
+		t.Errorf("%d docs, want the 3 not secret", len(docs))
+	}
+}

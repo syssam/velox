@@ -33,6 +33,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   a plain connection does, under the reader's cancellation with
   Paginate's values (ADR 0172).
 
+- Changed: `velox.Reject()` with no op panics when the hook is built, as
+  `On` does; it rejected nothing. The docs of `AllowUnbounded` (WithMaxLimit
+  bounds only a Limit the query sets) and `Save` (a column named twice is
+  written once) say what the code does; `coming-from-ent.md` notes that a
+  mixin policy's `Allow` does not skip the entity's rules, as it does in ent.
 - `velox.ParseJSONTextTime(s)` reports whether `Text(...).Time()` reads a
   string, by the same rule, and returns the instant it spells, so that an
   application can refuse a value every condition would read as NULL, such

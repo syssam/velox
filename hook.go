@@ -189,10 +189,14 @@ func HasCleared(names ...string) Condition {
 
 // Reject returns the hook that refuses the given kinds of write, as ent's
 // hook.Reject does: such a write fails before anything is sent, with an
-// error that matches ErrDenied. Other writes pass.
+// error that matches ErrDenied. Other writes pass. Reject with no op panics,
+// as On does: it would reject nothing.
 //
 //	func (Ledger) Hooks() []velox.Hook { return []velox.Hook{velox.Reject(velox.OpUpdate, velox.OpDelete)} }
 func Reject(ops ...Op) Hook {
+	if len(ops) == 0 {
+		panic("velox: Reject: no op; give OpInsert, OpUpdate or OpDelete")
+	}
 	return func(next Mutator) Mutator {
 		return MutateFunc(func(ctx context.Context, m *Mutation) error {
 			if slices.Contains(ops, m.Op()) {

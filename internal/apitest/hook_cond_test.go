@@ -3,6 +3,7 @@ package apitest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -188,3 +189,22 @@ func TestMutationIntrospection(t *testing.T) {
 	}
 }
 
+// TestHookCombinatorsNeedAnOp: On and Reject with no op panic when the hook
+// is built, as a hook that matches no write is a mistake: Reject() would
+// let every write through.
+func TestHookCombinatorsNeedAnOp(t *testing.T) {
+	stamp := func(next velox.Mutator) velox.Mutator { return next }
+	for name, build := range map[string]func(){
+		"On":     func() { velox.On(stamp) },
+		"Reject": func() { velox.Reject() },
+	} {
+		func() {
+			defer func() {
+				if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), "no op") {
+					t.Errorf("%s with no op: recovered %v, want a panic naming no op", name, r)
+				}
+			}()
+			build()
+		}()
+	}
+}

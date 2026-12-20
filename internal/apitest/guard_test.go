@@ -146,6 +146,13 @@ func TestMaxLimit(t *testing.T) {
 	if _, err := db.Query[testmodel.Invoice]().Where(I.ID.EQ(1)).One(ctx); err != nil {
 		t.Errorf("One: %v", err)
 	}
+	// AllowUnbounded waives the Limit, not the maximum of one it sets.
+	if _, err := db.Query[testmodel.Invoice]().AllowUnbounded().Limit(51).All(ctx); !errors.Is(err, velox.ErrLimitTooLarge) {
+		t.Errorf("AllowUnbounded, Limit 51: %v", err)
+	}
+	if _, err := db.Query[testmodel.Invoice]().AllowUnbounded().All(ctx); err != nil {
+		t.Errorf("AllowUnbounded, no Limit: %v, want no maximum to apply", err)
+	}
 	defer func() {
 		if recover() == nil {
 			t.Error("WithMaxLimit(1) did not panic")

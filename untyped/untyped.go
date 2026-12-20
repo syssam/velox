@@ -94,6 +94,7 @@ func ownerOf[E any]() (*engine.EntityInfo, error) {
 //	Assign(col int, v any) (velox.Assignment, error) // a handle's Set, untyped; nil is SetNull
 //	Validate(row any, cols ...int) error // Validate
 //	ValidateSet(set ...velox.Assignment) error // ValidateSet
+//	OrderSig(o velox.OrderTerm) string // the signature of o, an ordering of the rows, as a cursor records it
 type Table = engine.Table
 
 // Rows is a run of rows of one entity, one after another in memory: what
@@ -104,6 +105,7 @@ type Table = engine.Table
 //
 //	Len() int // the number of rows
 //	At(i int) any // row i, a *E into the rows; it panics out of range
+//	OrderValues(i int) []any // row i's values of the orderings that are expressions, as TableQuery.OrderValues read them; nil when it did not
 type Rows = engine.TableRows
 
 // PredOp is the operator of an untyped condition on a column (Table.Pred).
@@ -158,7 +160,11 @@ const (
 //	Columns(cs ...int) TableQuery
 //	Selects(cs ...int) bool
 //	After(row any) TableQuery
+//	AfterValues(row any, vals []any) TableQuery // After, with the values of the orderings that are expressions
 //	Before(row any, vals []any) TableQuery
+//	Order() []velox.OrderTerm // a copy of the orderings
+//	Unordered() TableQuery // the query with no ordering
+//	OrderValues() TableQuery // reads the values of the orderings that are expressions beside each row (Rows.OrderValues)
 //	Join(edge int, target Table) TableQuery
 //	LeftJoin(edge int, target Table) TableQuery
 //	Select(ts ...Term) TableQuery

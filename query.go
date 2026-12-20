@@ -112,7 +112,9 @@ func (q Query[E]) Offset[_ Lazy[E]](n int) Query[E] {
 // AllowUnbounded returns the query allowed to run with no Limit: it reads every
 // row it matches, or every group of a grouped aggregate. It only waives the
 // check that fails a query with no Limit, with ErrUnbounded. A Limit the query
-// sets still applies, and so does WithMaxLimit's maximum.
+// sets still applies, and WithMaxLimit's maximum still refuses one above it;
+// with no Limit, WithMaxLimit refuses nothing, and WithMaxRows bounds the
+// rows read.
 func (q Query[E]) AllowUnbounded[_ Lazy[E]]() Query[E] {
 	q.s.St.Unbounded = true
 	return q
