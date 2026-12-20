@@ -27,6 +27,12 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   `integer` was planned as keeping its values. SQLite kept `1.5` as a REAL,
   which the field's Go integer then failed to read on every row; it is now
   refused as `alter-type`, as on PostgreSQL and MySQL (ADR 0026).
+- Fixed: a batched edge connection in veloxgql read under the context
+  Paginate was given, not the reading one: a resolver's deferred cancel
+  failed the edge, and the reader's deadline did not bound it. It reads as
+  a plain connection does, under the reader's cancellation with
+  Paginate's values (ADR 0172).
+
 - `velox.ParseJSONTextTime(s)` reports whether `Text(...).Time()` reads a
   string, by the same rule, and returns the instant it spells, so that an
   application can refuse a value every condition would read as NULL, such

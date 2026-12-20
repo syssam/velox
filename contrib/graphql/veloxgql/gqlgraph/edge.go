@@ -187,11 +187,13 @@ func edgeConnection(ctx context.Context, c *Connection, e Edge, args any) *Conne
 		c.query = c.query.Where(owner.Of(e.rel, c.query.Table(), e.x))
 		return c
 	}
-	// The batch reads under the context of the edge's field, whose row scope
-	// keys it.
+	// The batch is found by the context of the edge's field, whose row scope
+	// keys it. It reads under the reading context the connection gives
+	// (Connection.readIn): the reader's cancellation, with this context's
+	// values first, which hold that row scope.
 	n := c.n
 	c.edge = &edgeMode{
-		rows: func(q untyped.TableQuery) (untyped.Rows, error) {
+		rows: func(ctx context.Context, q untyped.TableQuery) (untyped.Rows, error) {
 			// The page size and the cursor are the batch's arguments: the
 			// same in the connection of every caller of the batch.
 			parts, err := loadBatch(ctx, b, q.Limit(0).MaxRows(0), owner, e.rel, n+1, ptrs, func(r untyped.Rows) int { return min(r.Len(), n) })
@@ -200,7 +202,7 @@ func edgeConnection(ctx context.Context, c *Connection, e Edge, args any) *Conne
 			}
 			return parts[i], nil
 		},
-		count: func(q untyped.TableQuery) (int, error) {
+		count: func(ctx context.Context, q untyped.TableQuery) (int, error) {
 			counts, err := b.Counts(ctx, func() ([]int64, error) { return q.Limit(0).CountEach(ctx, owner, e.rel, ptrs) })
 			if err != nil {
 				return 0, err
@@ -285,11 +287,12 @@ func edgeList(ctx context.Context, q untyped.TableQuery, e Edge, maxList int) ([
 // edgeMode is a Connection's edge mode: its page and count are its part of a
 // batch.
 type edgeMode struct {
-	// rows returns the connection's rows, q being its query in its order,
-	// after its cursor.
-	rows func(q untyped.TableQuery) (untyped.Rows, error)
-	// count returns the connection's totalCount, q being its query.
-	count func(q untyped.TableQuery) (int, error)
+	// rows returns the connection's rows, read under ctx, q being its
+	// query in its order, after its cursor.
+	rows func(ctx context.Context, q untyped.TableQuery) (untyped.Rows, error)
+	// count returns the connection's totalCount, read under ctx, q being
+	// its query.
+	count func(ctx context.Context, q untyped.TableQuery) (int, error)
 }
 
 // batchKey is what the callers of a batch share, besides its group, its

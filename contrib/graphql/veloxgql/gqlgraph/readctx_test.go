@@ -216,3 +216,46 @@ func TestEdgeConnectionBatchOneContextEach(t *testing.T) {
 		t.Errorf("%d loads and %d counts, want one of each", loads, counts)
 	}
 }
+
+// TestEdgeConnectionBatchReadCancellation is decision 0172 for a batched
+// edge connection, as TestConnectionReadCancellation is for a plain one:
+// Paginate's context, cancelled before the reads (a resolver's defer
+// cancel), fails neither the batch's load nor its count; the reading
+// context's cancellation fails both.
+func TestEdgeConnectionBatchReadCancellation(t *testing.T) {
+	db, _, _ := edgeDB(t)
+	ctx := operation(t, childrenQuery)
+	xs := ownersPage(t, ctx, db, db.Query[owner](), gqlgraph.Args{})
+	edge := func(pctx context.Context) gqlgraph.ConnectionOf[child] {
+		t.Helper()
+		c, err := gqlgraph.NewConnectionOf(pctx, db.Query[child](), "Child", gqlgraph.Args{}, nil, childKey())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return gqlgraph.EdgeConnectionOf(pctx, c, xs[0], owners.Children, "Owner.children", nil)
+	}
+
+	read := field(t, ctx, "owners", "edges", "node", "children")
+	pctx, cancel := context.WithCancel(read)
+	c := edge(pctx)
+	cancel()
+	if p, err := c.Page(read); err != nil || len(p.Rows) == 0 {
+		t.Errorf("Paginate's context cancelled: page %v, %v; want the owner's children", p, err)
+	}
+	if n, err := c.TotalCount(read); err != nil || n == 0 {
+		t.Errorf("Paginate's context cancelled: totalCount %d, %v; want the owner's children", n, err)
+	}
+
+	ctx = operation(t, childrenQuery)
+	xs = ownersPage(t, ctx, db, db.Query[owner](), gqlgraph.Args{})
+	pctx = field(t, ctx, "owners", "edges", "node", "children")
+	stopped, stop := context.WithCancel(pctx)
+	stop()
+	c = edge(pctx)
+	if _, err := c.Page(stopped); !errors.Is(err, context.Canceled) {
+		t.Errorf("the reading context cancelled: page %v, want context.Canceled", err)
+	}
+	if _, err := c.TotalCount(stopped); !errors.Is(err, context.Canceled) {
+		t.Errorf("the reading context cancelled: totalCount %v, want context.Canceled", err)
+	}
+}

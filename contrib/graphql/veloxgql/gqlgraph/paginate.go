@@ -761,7 +761,7 @@ func (c *Connection) TotalCount(ctx context.Context) (int, error) {
 	c.countOnce.Do(func() {
 		c.countErr = errPanicked // the other callers' error, when the count panics
 		if c.edge != nil {
-			c.count, c.countErr = c.edge.count(c.query)
+			c.count, c.countErr = c.edge.count(c.readIn(ctx), c.query)
 			return
 		}
 		n, err := c.query.Count(c.readIn(ctx))
@@ -792,7 +792,7 @@ func (c *Connection) run(ctx context.Context) (*Page, error) {
 	var rows untyped.Rows
 	var err error
 	if c.edge != nil {
-		rows, err = c.edge.rows(q)
+		rows, err = c.edge.rows(ctx, q)
 	} else {
 		// MaxRows: the page is bounded by MaxPage, and the DB's row
 		// cap, which may be below it, must not fail a full page.
