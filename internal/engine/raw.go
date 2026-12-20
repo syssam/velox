@@ -56,9 +56,7 @@ func RawColumns(in *EntityInfo, r Rows) ([]int, error) {
 // rows and the test executor's report them with Columns, pgx's with
 // FieldDescriptions, which names a pgconn type, so it is called by its name.
 func resultColumns(r Rows) ([]string, error) {
-	if c, ok := r.(*countedRows); ok {
-		r = c.Rows
-	}
+	r = driverRows(r)
 	if c, ok := r.(interface{ Columns() ([]string, error) }); ok {
 		return c.Columns()
 	}

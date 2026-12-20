@@ -560,7 +560,7 @@ type columnTyper interface {
 func (s *orderValueScan) keep(r Rows) {
 	if !s.typed {
 		s.typed = true
-		if ct, ok := r.(columnTyper); ok {
+		if ct, ok := driverRows(r).(columnTyper); ok {
 			if cts, err := ct.ColumnTypes(); err == nil && len(cts) >= s.n {
 				for _, c := range cts[len(cts)-s.n:] {
 					s.types = append(s.types, strings.ToUpper(c.DatabaseTypeName()))

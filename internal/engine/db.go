@@ -416,6 +416,16 @@ type countedRows struct {
 	Over   bool
 }
 
+// driverRows is r without the countedRows that exec may wrap it in. What
+// the driver's rows tell beyond Rows, their columns and column types, is
+// asked of them: the wrapper has only Rows's methods.
+func driverRows(r Rows) Rows {
+	if c, ok := r.(*countedRows); ok {
+		return c.Rows
+	}
+	return r
+}
+
 func (c *countedRows) Next() bool {
 	if !c.Rows.Next() {
 		return false

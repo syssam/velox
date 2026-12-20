@@ -276,25 +276,35 @@ func wireTypedTerms(t *testing.T, tg target) {
 		{"text", text.Asc(), text.Desc()},
 	} {
 		for _, by := range []velox.Order[jrec]{c.asc, c.dsc} {
-			q := untyped.FromQuery(tg.db.Query[jrec]().OrderBy(by, JR.ID.Asc())).OrderValues()
-			all, err := q.Limit(100).All(ctx)
-			if err != nil {
-				t.Fatalf("%s: %v", c.name, err)
-			}
-			want := jrecIDs(untyped.RowsOf[jrec](all))
-			for n := 1; n <= 4; n++ {
-				var got []int64
-				page, err := q.Limit(n).All(ctx)
-				for err == nil && page.Len() > 0 && len(got) <= len(want) {
-					got = append(got, jrecIDs(untyped.RowsOf[jrec](page))...)
-					last := page.Len() - 1
-					page, err = q.AfterValues(page.At(last), wireValues(t, page.OrderValues(last))).Limit(n).All(ctx)
+			// A capped read counts its rows through a wrapper, which
+			// must still tell the driver's column types: without them
+			// PostgreSQL's numeric, read as text, is kept as text, and
+			// the next page refuses it for Number.
+			for _, capped := range []bool{false, true} {
+				base := tg.db.Query[jrec]().OrderBy(by, JR.ID.Asc())
+				if capped {
+					base = base.MaxRows(100)
 				}
+				q := untyped.FromQuery(base).OrderValues()
+				all, err := q.Limit(100).All(ctx)
 				if err != nil {
-					t.Fatalf("%s by %d: %v", c.name, n, err)
+					t.Fatalf("%s: %v", c.name, err)
 				}
-				if !slices.Equal(got, want) {
-					t.Errorf("%s by %d:\n got %v\nwant %v", c.name, n, got, want)
+				want := jrecIDs(untyped.RowsOf[jrec](all))
+				for n := 1; n <= 4; n++ {
+					var got []int64
+					page, err := q.Limit(n).All(ctx)
+					for err == nil && page.Len() > 0 && len(got) <= len(want) {
+						got = append(got, jrecIDs(untyped.RowsOf[jrec](page))...)
+						last := page.Len() - 1
+						page, err = q.AfterValues(page.At(last), wireValues(t, page.OrderValues(last))).Limit(n).All(ctx)
+					}
+					if err != nil {
+						t.Fatalf("%s by %d, capped %v: %v", c.name, n, capped, err)
+					}
+					if !slices.Equal(got, want) {
+						t.Errorf("%s by %d, capped %v:\n got %v\nwant %v", c.name, n, capped, got, want)
+					}
 				}
 			}
 		}

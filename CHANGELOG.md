@@ -17,6 +17,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- Fixed: on PostgreSQL through `database/sql`, a capped read (`MaxRows`,
+  `WithMaxRows`) or one under an `Around` hook kept a numeric order value
+  as text, so the next page refused its cursor for a decimal ordering. The
+  row-counting wrapper now lets the order values read the driver's column
+  types.
 - `graphql.OrderUnguarded` is removed: an `OrderField` (or `OrderVia`) on a
   field or edge with an application directive opts it in, as in entgql, and
   is no longer refused (ADR 0185, amended).
