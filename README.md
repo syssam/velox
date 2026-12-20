@@ -236,6 +236,9 @@ them.
   the mutation inputs with their `Create` and `Update`, and `veloxgql`.
 - `github.com/syssam/velox/contrib/veloxotel`: OpenTelemetry tracing and
   metrics.
+- `github.com/syssam/velox/veloxvet`: static checks of code that uses velox,
+  run as `go vet -vettool`: a read with no Limit, a zero a default replaces,
+  an edge setter velox refuses, and a write to a handle variable.
 
 ## Requirements
 

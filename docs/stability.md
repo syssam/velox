@@ -13,7 +13,8 @@ Nothing has been released from this repository yet. The first tag will be
 `v1.0.0` ([0023](decisions/0023-module-path.md)). Until then:
 
 - **Any API can change or disappear**, in the root package, the `schema`
-  packages, `migrate`, `contrib/graphql` and `contrib/veloxotel` alike.
+  packages, `migrate`, `contrib/graphql`, `contrib/veloxotel` and
+  `veloxvet` alike.
 - **Nothing is deprecated first.** An identifier is changed or removed
   outright, without a `// Deprecated:` period
   ([0005](decisions/0005-deprecation.md)). An upgrade may not compile.
@@ -87,8 +88,8 @@ earlier record as revised or superseded.
 
 ## From 1.0
 
-When `v1.0.0` is tagged, the root module, `contrib/graphql` and
-`contrib/veloxotel` are released together, at one version. From then on:
+When `v1.0.0` is tagged, the root module, `contrib/graphql`,
+`contrib/veloxotel` and `veloxvet` are released together, at one version. From then on:
 
 - **Semantic versioning.** velox follows semantic versioning
   ([0004](decisions/0004-versioning.md)): no breaking change to the public
