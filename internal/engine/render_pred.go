@@ -59,9 +59,10 @@ func isNilArg(v any) bool {
 // JSONKindTextTime path is bound as text and cast to timestamptz, as the
 // held text is: the cast rounds both to the microsecond alike, where pgx
 // would cut a bound time.Time instead. A time.Time is first moved within
-// textTimeMin and textTimeMax (textTimeBound) and written to the
-// nanosecond. The SQL depends on the condition alone, never on the value,
-// as the render cache keys the condition.
+// textTimeMin and textTimeMax (textTimeBound), on every dialect; on
+// PostgreSQL it is then written as its text, to the nanosecond. The SQL
+// depends on the condition alone, never on the value, as the render cache
+// keys the condition.
 func (w *writer) cmpArg(col int32, v any) {
 	if w.path == nil || w.path.Kind != JSONKindTextTime {
 		w.argOf(col, v)

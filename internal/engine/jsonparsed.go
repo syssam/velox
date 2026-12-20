@@ -40,17 +40,20 @@ const jsonTimeText = `^(` +
 // jsonTimeLast is the one date jsonTimeText matches that JSONKindTextTime
 // does not read: an offset west of UTC moves its instant past 9999, which
 // MySQL's DATETIME and SQLite's date functions cannot hold.
-const jsonTimeLast = "'9999-12-31'"
+const jsonTimeLast = "'" + jsonTimeLastDate + "'"
+
+// jsonTimeLastDate is jsonTimeLast's date.
+const jsonTimeLastDate = "9999-12-31"
 
 // jsonTimeRE is jsonTimeText compiled, on first use.
 var jsonTimeRE = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(jsonTimeText) })
 
-// ParseTextTime returns the instant that a JSONKindTextTime path reads
-// from s, the text of a JSON string, and whether it reads one: s matches
-// jsonTimeText and its date is not jsonTimeLast's. The instant is in UTC,
-// to the nanosecond as s spells it.
+// ParseTextTime reports whether a JSONKindTextTime path reads s, the text
+// of a JSON string, and returns the instant s spells, in UTC and to the
+// nanosecond: s matches jsonTimeText and its date is not jsonTimeLastDate.
+// PostgreSQL and MySQL read that instant rounded to the microsecond.
 func ParseTextTime(s string) (time.Time, bool) {
-	if !jsonTimeRE().MatchString(s) || s[:10] == jsonTimeLast[1:11] {
+	if !jsonTimeRE().MatchString(s) || s[:10] == jsonTimeLastDate {
 		return time.Time{}, false
 	}
 	t, err := time.Parse(time.RFC3339Nano, s)

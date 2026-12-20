@@ -1124,14 +1124,15 @@ db.Query[veloxgen.Account]().Where(seats.GTE(10), due.LT(time.Now())).
 ```
 
 Anything else is NULL, and never fails the statement: `"abc"`, `"01"`,
-`" 7"`, a boolean or a missing key for `Number`; a date alone, a time with
-no offset, `2026-02-30` or a number for `Time`. A number is JSON's grammar,
+`" 7"`, a boolean or a missing key for `Number`; a date alone, a time with no
+offset, `2026-02-30` or a number for `Time`. A number is JSON's grammar,
 with an exponent of at most two digits. A time has an upper-case `T` and
 `Z`, a fraction of up to nine digits, an offset within ±14:59 and a year
-from 1000 to 9999. PostgreSQL and MySQL compare times to the microsecond.
-`Time().Term()` scans into a `time.Time`. `velox.ParseJSONTextTime(s)`
-reads a string by the same rule, so an application can refuse, when it
-writes a value, a time that every condition and order would read as NULL:
+from 1000 to 9999, 9999-12-31 aside. PostgreSQL and MySQL compare times to
+the microsecond. `Time().Term()` scans into a `time.Time`.
+`velox.ParseJSONTextTime(s)` reads a string by the same rule, so an
+application can refuse, when it writes a value, a time that every condition
+and order would read as NULL:
 
 ```go
 if _, ok := velox.ParseJSONTextTime(v); !ok {

@@ -40,6 +40,25 @@ func parsedTexts() []string {
 	return append(out, "-0", "1e99", "1e100", "1e-99", "1E+05", strings.Repeat("9", 200), strings.Repeat("9", 201), "Infinity", "0x10", `"1"`)
 }
 
+// timeRef reports whether jsonTimeText should match s, by Go's RFC 3339
+// parser and the rule's own limits, written apart from the expression: an
+// upper-case T and Z, no space or line break, a year from 1000, an offset
+// within ±14:59 and a fraction of one to nine digits.
+func timeRef(s string) bool {
+	_, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil || len(s) < 20 || s[10] != 'T' || strings.ContainsAny(s, "tz \n") || s[0] == '0' {
+		return false
+	}
+	zone := "Z"
+	if !strings.HasSuffix(s, "Z") {
+		if zone = s[len(s)-6:]; zone[1:3] > "14" {
+			return false
+		}
+	}
+	frac := s[19 : len(s)-len(zone)]
+	return frac == "" || len(frac) >= 2 && len(frac) <= 10
+}
+
 // TestJSONParsedText: the guards of JSONKindTextNumber and JSONKindTextTime
 // on PostgreSQL and MySQL, a regular expression and a length or the last
 // date, match a text exactly when Go reads it: as JSON's number grammar,
@@ -63,20 +82,6 @@ func TestJSONParsedText(t *testing.T) {
 		_, err := strconv.ParseFloat(s, 64)
 		return err == nil
 	}
-	timeRef := func(s string) bool {
-		_, err := time.Parse(time.RFC3339Nano, s)
-		if err != nil || len(s) < 20 || s[10] != 'T' || strings.ContainsAny(s, "tz \n") || s[0] == '0' {
-			return false
-		}
-		zone := "Z"
-		if !strings.HasSuffix(s, "Z") {
-			if zone = s[len(s)-6:]; zone[1:3] > "14" {
-				return false
-			}
-		}
-		frac := s[19 : len(s)-len(zone)]
-		return frac == "" || len(frac) >= 2 && len(frac) <= 10
-	}
 	nums, times := 0, 0
 	for _, s := range parsedTexts() {
 		if got, want := num.MatchString(s) && len(s) <= 200, numberRef(s); got != want {
@@ -95,18 +100,17 @@ func TestJSONParsedText(t *testing.T) {
 	}
 }
 
-// TestParseTextTime: ParseTextTime reads exactly the texts the SQL reads,
-// those jsonTimeText matches but 9999-12-31, as the instant Go's RFC 3339
-// parser gives, in UTC and to the nanosecond.
+// TestParseTextTime: ParseTextTime reads the texts timeRef, written apart
+// from jsonTimeText, accepts, but those of the date 9999-12-31, as the
+// instant Go's RFC 3339 parser gives, in UTC and to the nanosecond. That
+// every dialect's SQL reads the same texts is TestJSONTextParsedParity's.
 func TestParseTextTime(t *testing.T) {
-	re := regexp.MustCompile(jsonTimeText)
-	extra := []string{"9999-12-31T00:00:00Z", "9999-12-30T23:59:59.999999999-14:59",
+	extra := []string{"9999-12-31T00:00:00Z", "9999-12-30T23:59:59.999999999-14:59", "1000-01-01T00:00:00+14:59",
 		"2026-04-01T00:00:01.1234567Z", "2026-03-01T02:00:00.1234567890Z", "2026-03-01T10:00:00+08:00"}
 	read := 0
 	for _, s := range append(parsedTexts(), extra...) {
 		got, ok := ParseTextTime(s)
-		want := re.MatchString(s) && !strings.HasPrefix(s, "9999-12-31")
-		if ok != want {
+		if want := timeRef(s) && !strings.HasPrefix(s, jsonTimeLastDate); ok != want {
 			t.Errorf("%q: read %v, want %v", s, ok, want)
 			continue
 		}
@@ -122,7 +126,56 @@ func TestParseTextTime(t *testing.T) {
 	if read < 100 {
 		t.Errorf("%d texts read: too few valid texts", read)
 	}
-	if got, ok := ParseTextTime("2026-04-01T05:30:07.7654321+05:30"); !ok || got != time.Date(2026, 4, 1, 0, 0, 7, 765432100, time.UTC) {
-		t.Errorf("an offset's time: %v %v", got, ok)
+	want := time.Date(2026, 4, 1, 0, 0, 7, 765432100, time.UTC)
+	if got, ok := ParseTextTime("2026-04-01T05:30:07.7654321+05:30"); !ok || !got.Equal(want) {
+		t.Errorf("an offset's time: %v %v, want %v", got, ok, want)
+	}
+}
+
+// TestTextTimeArgSQL: on PostgreSQL a JSONKindTextTime comparison casts its
+// argument from text whatever the value's type, so the render cache's SQL
+// for the condition does not depend on the value: a time.Time is written
+// as its text, moved within textTimeMin and textTimeMax, and another value
+// is bound as it is. MySQL and SQLite bind a time.Time, moved alike.
+func TestTextTimeArgSQL(t *testing.T) {
+	doc, _ := containInfos()
+	sel := func(v any) *Statement {
+		n := JSONNode(1, JSONPath{Kind: JSONKindTextTime, Keys: []string{"t"}}, Node{Op: OpEQ, V: v})
+		return &Statement{Op: OpSelect, Entity: doc, Columns: []int{0}, Where: []Predicate{NewPredicate(n)}}
+	}
+	at := time.Date(2026, 4, 1, 0, 0, 1, 123456700, time.UTC)
+	var first string
+	for i, c := range []struct {
+		v, arg any
+	}{
+		{at, "2026-04-01T00:00:01.1234567Z"},
+		{time.Date(-5, 1, 1, 0, 0, 0, 0, time.UTC), "0001-01-02T00:00:00Z"},
+		{time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC), "9999-12-31T23:59:59Z"},
+		{"2026-04-01T00:00:01Z", "2026-04-01T00:00:01Z"},
+	} {
+		text, args, err := RenderStmt(Postgres, sel(c.v))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(text, " = CAST(CAST($5 AS text) AS timestamptz)") {
+			t.Errorf("%v: %s", c.v, text)
+		}
+		if i == 0 {
+			first = text
+		} else if text != first {
+			t.Errorf("%v: the SQL differs from a time's:\n%s\n%s", c.v, text, first)
+		}
+		if got := args[len(args)-1]; got != c.arg {
+			t.Errorf("%v: bound %#v, want %#v", c.v, got, c.arg)
+		}
+	}
+	for _, d := range []Dialect{MySQL, SQLite} {
+		_, args, err := RenderStmt(d, sel(time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := args[len(args)-1]; got != textTimeMax {
+			t.Errorf("%v: bound %v, want %v", d, got, textTimeMax)
+		}
 	}
 }

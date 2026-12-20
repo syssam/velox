@@ -17,8 +17,8 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
-- `velox.ParseJSONTextTime(s)` reports the instant `Text(...).Time()` reads
-  from a string, and whether it reads one, by the same rule, so that an
+- `velox.ParseJSONTextTime(s)` reports whether `Text(...).Time()` reads a
+  string, by the same rule, and returns the instant it spells, so that an
   application can refuse a value every condition would read as NULL, such
   as a fraction of ten digits (ADR 0165, amended).
 - Fixed: a capped read (`MaxRows`, `WithMaxRows`), or one under an

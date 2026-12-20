@@ -126,10 +126,11 @@ that warning an error in a write's Where (0161).
 
 A condition's `time.Time` was bound as it is. pgx cuts a time to the
 microsecond, while PostgreSQL's cast of the held text rounds it, so a held
-`.1234567` (`.123457`) missed the bound `.123456`. On PostgreSQL the time
-is now bound as its RFC 3339 text, to the nanosecond, and cast as the held
-text is: `CAST(CAST(? AS text) AS timestamptz)`. The text is cast first so
-that the driver sends text whatever its mode.
+`.1234567` (`.123457`) missed the bound `.123456`. On PostgreSQL the value
+is now bound as text and cast as the held text is:
+`CAST(CAST(? AS text) AS timestamptz)`, a time written as its RFC 3339 text
+to the nanosecond. The text is cast first so that the driver sends text
+whatever its mode. The SQL is the same whatever the value or its type.
 
 On every dialect the bound time is first moved within 0001-01-02 and
 9999-12-31 23:59:59 UTC. The path holds instants from 0999-12-31 09:01 to
@@ -139,11 +140,16 @@ past 9999 (nor the zero time when it interpolates), and SQLite's text of
 the year 10000 sorts first. The form of the SQL depends on the
 condition, not the value, as the render cache needs.
 
-`velox.ParseJSONTextTime` reads a string by the same rule, from the same
-regular expression, so that an application's check of a value it writes
-cannot drift from what the conditions read. `TestParseTextTime`
-(`internal/engine`) checks it against Go's parser, and
-`TestJSONTextParsedParity` against every dialect.
+`velox.ParseJSONTextTime` reads a string by the same rule, so that an
+application can check a value it writes against what the conditions read.
+It returns the instant to the nanosecond; PostgreSQL and MySQL read it
+rounded to the microsecond. It uses the regular expression and the
+excluded date that PostgreSQL's and MySQL's SQL use. SQLite's SQL reads
+without one, so `TestJSONTextParsedParity` (`internal/integration`) checks
+that every dialect reads the texts `ParseJSONTextTime` reads, as the same
+instant. `TestParseTextTime` (`internal/engine`) checks it against a
+reference written apart from the expression, and `TestTextTimeArgSQL` that
+the SQL does not depend on the value.
 
 `TestJSONTextTimeFineFraction` (`internal/integration`) checks fractions of
 seven to nine digits, exact halves, a carry into the next second, an offset

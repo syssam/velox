@@ -265,7 +265,11 @@ func parsedSamples() []string {
 			add(y + "-" + md + "T23:30:00-01:00")
 		}
 	}
-	for _, s := range []string{"-0", "1e99", "1e100", "1e-99", strings.Repeat("9", 200), strings.Repeat("9", 201), "Infinity", "0x10", "1_000", `"1"`} {
+	for _, s := range []string{"-0", "1e99", "1e100", "1e-99", strings.Repeat("9", 200), strings.Repeat("9", 201), "Infinity", "0x10", "1_000", `"1"`,
+		// Times at the ends of what Time reads: the earliest instant, a
+		// fraction one digit too long, and the excluded last date with an
+		// offset that would keep its instant in 9999.
+		"1000-01-01T00:00:00+14:59", "2026-04-01T00:00:00.1234567890Z", "9999-12-31T00:00:00+14:00"} {
 		add(s)
 	}
 	return out
@@ -351,7 +355,8 @@ func TestJSONTextParsedParity(t *testing.T) {
 			} else if ok {
 				times++
 			}
-			// ParseJSONTextTime reads what the database reads.
+			// ParseJSONTextTime reads the texts the database reads, as
+			// the instant it reads, before rounding.
 			if tm, ok := velox.ParseJSONTextTime(s); ok != (r.T != nil) || ok && !r.T.Equal(tm) && !r.T.Equal(tm.Round(time.Microsecond)) {
 				t.Errorf("ParseJSONTextTime(%q): %v %v, the database read %v", s, tm, ok, r.T)
 			}

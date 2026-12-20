@@ -78,11 +78,12 @@ func (t JSONText[E]) Time[_ Lazy[E]]() JSONTime[E] {
 	return JSONTime[E]{t.col, engine.JSONPath{Kind: engine.JSONKindTextTime, Keys: t.path.Keys}}
 }
 
-// ParseJSONTextTime returns the instant that JSONText.Time reads from s,
-// the text of a JSON string, in UTC and to the nanosecond as s spells it,
-// and whether it reads one: false is where Time is NULL. An application
-// can check a value with it before writing it, so that no stored time
-// drops out of the conditions, orders and sums that read it.
+// ParseJSONTextTime reports whether JSONText.Time reads s, the text of a
+// JSON string, and returns the instant s spells, in UTC and to the
+// nanosecond; false is where Time is NULL. PostgreSQL and MySQL read that
+// instant rounded to the microsecond, SQLite as it is. An application can
+// check a value with it before writing it, so that no stored time drops
+// out of the conditions, orders and sums that read it.
 func ParseJSONTextTime(s string) (time.Time, bool) { return engine.ParseTextTime(s) }
 
 // Term returns the value as a Term: a result column of Select, which
