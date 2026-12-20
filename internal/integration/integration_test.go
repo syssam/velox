@@ -174,6 +174,11 @@ const pgDDL = `CREATE TABLE invoices (created_at timestamptz NOT NULL, updated_a
 // sqlDB for setup, so within a test its INSERT statement stays cached across
 // the second target's DROP and CREATE; that is harmless, because the schema is
 // the same and PostgreSQL re-plans a statement whose table was replaced.
+//
+// The database/sql target runs under an Around hook that does nothing, so
+// every test reads its rows through the wrapper that counts them, as an
+// application with a hook does. What the driver's rows tell beyond Rows,
+// such as their column types, must reach velox through that wrapper.
 func postgresTargets(t testing.TB, dsn string, opts []velox.Option) []target {
 	t.Helper()
 	sqlDB, err := sql.Open("pgx", dsn)
@@ -187,9 +192,12 @@ func postgresTargets(t testing.TB, dsn string, opts []velox.Option) []target {
 	}
 	t.Cleanup(pool.Close)
 	exec := sqlExec(sqlDB, velox.Postgres)
+	pass := velox.WithAround(func(ctx context.Context, _ *velox.Statement, next func(context.Context) error) error {
+		return next(ctx)
+	})
 	return []target{
 		{name: "postgres-pgx", d: velox.Postgres, db: veloxpgx.Open(pool, opts...), exec: exec, ddl: pgDDL, items: pgItems, tickets: pgTickets, raw: sqlDB, direct: sqlDB},
-		{name: "postgres-sql", d: velox.Postgres, db: velox.Open(velox.Postgres, sqlDB, opts...), exec: exec, ddl: pgDDL, items: pgItems, tickets: pgTickets, raw: sqlDB, direct: sqlDB},
+		{name: "postgres-sql", d: velox.Postgres, db: velox.Open(velox.Postgres, sqlDB, append(slices.Clip(opts), pass)...), exec: exec, ddl: pgDDL, items: pgItems, tickets: pgTickets, raw: sqlDB, direct: sqlDB},
 	}
 }
 
