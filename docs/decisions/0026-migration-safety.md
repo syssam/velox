@@ -184,6 +184,8 @@ Beside this, in the same spirit, each found by running it:
 
 - A SQLite type change is destructive by affinity. A rebuild copies through the
   new column's affinity, so `text` to `integer` turned `'007'` into `7`.
+  `real` or `numeric` to `integer` kept `1.5` as a REAL, which the field's
+  Go integer then failed to read on every row (amended 2026-12-20).
 - PostgreSQL leaves narrowing to a string or bit type of limited length to the
   assignment cast. `USING c::varchar(5)` cut the row silently. Other changes keep
   `USING`: where an assignment cast also exists, both read a value alike.

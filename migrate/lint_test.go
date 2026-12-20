@@ -861,10 +861,11 @@ func TestLintSQLiteTypeAffinity(t *testing.T) {
 		{"integer", "bigint", false},         // INTEGER and INTEGER
 		{"real", "double precision", false},  // REAL and REAL
 		{"decimal(10,2)", "boolean", false},  // NUMERIC and NUMERIC
+		{"real", "integer", true},            // 1.5 stays REAL, which an int cannot scan
+		{"numeric", "integer", true},         // so does a decimal 1.5
+		{"decimal(10,2)", "bigint", true},    //
 		{"integer", "numeric", false},        // a number keeps its value
-		{"numeric", "integer", false},        //
-		{"real", "numeric", false},           //
-		{"real", "integer", false},           //
+		{"real", "numeric", false},           // 2.0 becomes 2, which a float scans
 		{"text", "blob", false},              // BLOB converts nothing
 		{"integer", "blob", false},           //
 	} {

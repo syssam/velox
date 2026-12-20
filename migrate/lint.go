@@ -892,14 +892,16 @@ func sqliteAffinity(typ string) string {
 }
 
 // sqliteKeepsValues reports whether a row copied from a column of type from
-// into one of type to keeps its value: the same affinity; BLOB, which
-// converts nothing; or a number going to INTEGER or NUMERIC, which hold a
-// number as it is. TEXT to a number turns '007' into 7, a number to TEXT 7
-// into '7', and INTEGER to REAL rounds above 2^53; BLOB to anything converts
-// what the column stored as text or a number.
+// into one of type to keeps a value the new column's Go field reads: the
+// same affinity; BLOB, which converts nothing; or an INTEGER or REAL going to
+// NUMERIC, which keeps a number (2.0 becomes 2, which a float reads). TEXT to
+// a number turns '007' into 7, a number to TEXT 7 into '7', INTEGER to REAL
+// rounds above 2^53, and REAL or NUMERIC to INTEGER keeps 1.5 as a REAL,
+// which an integer field cannot read; BLOB to anything converts what the
+// column stored as text or a number.
 func sqliteKeepsValues(from, to string) bool {
 	a, b := sqliteAffinity(from), sqliteAffinity(to)
-	return a == b || b == "BLOB" || (a == "INTEGER" || a == "NUMERIC" || a == "REAL") && (b == "INTEGER" || b == "NUMERIC")
+	return a == b || b == "BLOB" || (a == "INTEGER" || a == "REAL") && b == "NUMERIC"
 }
 
 // widening says whether changing a column from type from to type to only

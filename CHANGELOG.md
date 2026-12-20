@@ -23,6 +23,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   database not yet migrated, read wrong rows instead of failing: a Count
   filtered by a dropped column returned 0. It now fails with `no such
   column`. SQLite SQL text and fingerprints change (ADR 0201).
+- Fixed: on SQLite, a migration changing a `real` or `numeric` column to
+  `integer` was planned as keeping its values. SQLite kept `1.5` as a REAL,
+  which the field's Go integer then failed to read on every row; it is now
+  refused as `alter-type`, as on PostgreSQL and MySQL (ADR 0026).
 - `velox.ParseJSONTextTime(s)` reports whether `Text(...).Time()` reads a
   string, by the same rule, and returns the instant it spells, so that an
   application can refuse a value every condition would read as NULL, such
