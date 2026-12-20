@@ -34,7 +34,7 @@ func TestOrderValuesSQL(t *testing.T) {
 			` WHERE ((((NULLIF("org_id" % $3, $4)) IS NULL) AND "id" > $5)) ORDER BY (NULLIF("org_id" % $6, $7)), "id" LIMIT 10`,
 			[]any{int64(3), int64(0), int64(3), int64(0), int64(7), int64(3), int64(0)}},
 		{"sqlite asc nulls first, from NULL", velox.SQLite, calc.Asc().NullsFirst(), nil,
-			` WHERE (((NULLIF("org_id" % ?, ?)) IS NOT NULL) OR (((NULLIF("org_id" % ?, ?)) IS NULL) AND "id" > ?)) ORDER BY (NULLIF("org_id" % ?, ?)) NULLS FIRST, "id" LIMIT 10`,
+			" WHERE (((NULLIF(`org_id` % ?, ?)) IS NOT NULL) OR (((NULLIF(`org_id` % ?, ?)) IS NULL) AND `id` > ?)) ORDER BY (NULLIF(`org_id` % ?, ?)) NULLS FIRST, `id` LIMIT 10",
 			nil},
 		{"mysql desc default, from a value", velox.MySQL, calc.Desc(), "2",
 			" AS `velox_order_0` FROM `invoices` WHERE (((NULLIF(`org_id` % ?, ?)) < ?) OR (((NULLIF(`org_id` % ?, ?)) = ?) AND `id` > ?)) ORDER BY (NULLIF(`org_id` % ?, ?)) IS NULL DESC, (NULLIF(`org_id` % ?, ?)) DESC, `id` LIMIT 10",
@@ -81,7 +81,7 @@ func TestOrderValuesCacheKey(t *testing.T) {
 	plain, _ := sqlOK(t)(q.SQL(ctx))
 	vals, _ := sqlOK(t)(q.OrderValues().SQL(ctx))
 	again, _ := sqlOK(t)(q.SQL(ctx))
-	if plain != again || strings.Contains(plain, "velox_order_0") || !strings.Contains(vals, `AS "velox_order_0"`) {
+	if plain != again || strings.Contains(plain, "velox_order_0") || !strings.Contains(vals, "AS `velox_order_0`") {
 		t.Errorf("plain %s\nvalues %s\nagain %s", plain, vals, again)
 	}
 }

@@ -77,7 +77,7 @@ func TestFieldInSelectTextColumn(t *testing.T) {
 	want := map[velox.Dialect]string{
 		velox.Postgres: `SELECT "id", "org_id", "title", "note", "rank", "status", "at", "score", "peer_id", "visible" FROM "nm_docs" WHERE EXISTS (SELECT 1 FROM "nm_orgs" AS "vx1" WHERE "vx1"."id" = CASE WHEN "nm_docs"."title" COLLATE "C" ~ '` + nmInt64Text + `' THEN CAST("nm_docs"."title" AS BIGINT) END) LIMIT 1`,
 		velox.MySQL:    "SELECT `id`, `org_id`, `title`, `note`, `rank`, `status`, `at`, `score`, `peer_id`, `visible` FROM `nm_docs` WHERE EXISTS (SELECT 1 FROM `nm_orgs` AS `vx1` WHERE `vx1`.`id` = CASE WHEN `nm_docs`.`title` REGEXP '" + nmInt64Text + "' AND `nm_docs`.`title` NOT REGEXP '[^-0-9]' THEN CAST(`nm_docs`.`title` AS SIGNED) END) LIMIT 1",
-		velox.SQLite:   `SELECT "id", "org_id", "title", "note", "rank", "status", "at", "score", "peer_id", "visible" FROM "nm_docs" WHERE EXISTS (SELECT 1 FROM "nm_orgs" AS "vx1" WHERE "vx1"."id" = CASE WHEN CAST(CAST("nm_docs"."title" AS INTEGER) AS TEXT) = "nm_docs"."title" THEN CAST("nm_docs"."title" AS INTEGER) END) LIMIT 1`,
+		velox.SQLite:   "SELECT `id`, `org_id`, `title`, `note`, `rank`, `status`, `at`, `score`, `peer_id`, `visible` FROM `nm_docs` WHERE EXISTS (SELECT 1 FROM `nm_orgs` AS `vx1` WHERE `vx1`.`id` = CASE WHEN CAST(CAST(`nm_docs`.`title` AS INTEGER) AS TEXT) = `nm_docs`.`title` THEN CAST(`nm_docs`.`title` AS INTEGER) END) LIMIT 1",
 	}
 	for _, p := range []velox.Predicate{
 		velox.FieldInSelect("title", "Org", "id"),

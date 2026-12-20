@@ -130,7 +130,7 @@ func TestDeleteSetsDeletedAt(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("Delete: %d, %v; want 1", n, err)
 	}
-	if want := `UPDATE "s_docs" SET "deleted_at" = ? WHERE "id" = ? AND "deleted_at" IS NULL AND "org_id" = ?`; log.last() != want {
+	if want := "UPDATE `s_docs` SET `deleted_at` = ? WHERE `id` = ? AND `deleted_at` IS NULL AND `org_id` = ?"; log.last() != want {
 		t.Errorf("SQL\n got %s\nwant %s", log.last(), want)
 	}
 	wantIDs(t, "deleted", deleted(t, raw), 1)
@@ -145,7 +145,7 @@ func TestDeleteAll(t *testing.T) {
 	if err != nil || n != 3 {
 		t.Fatalf("Delete all: %d, %v; want org 1's 3", n, err)
 	}
-	if want := `UPDATE "s_docs" SET "deleted_at" = ? WHERE "deleted_at" IS NULL AND "org_id" = ?`; log.last() != want {
+	if want := "UPDATE `s_docs` SET `deleted_at` = ? WHERE `deleted_at` IS NULL AND `org_id` = ?"; log.last() != want {
 		t.Errorf("SQL\n got %s\nwant %s", log.last(), want)
 	}
 	wantIDs(t, "deleted", deleted(t, raw), 1, 2, 3)
@@ -248,7 +248,7 @@ func TestSkipShowsDeletedAndHardDeletes(t *testing.T) {
 	if n, err := db.Delete[fixture.SDoc]().Where(D.ID.In(1, 2)).Exec(skip); err != nil || n != 2 {
 		t.Errorf("Delete under Skip: %d, %v; want 2, the deleted row too", n, err)
 	}
-	if want := `DELETE FROM "s_docs" WHERE "id" IN (?, ?) AND "org_id" = ?`; log.last() != want {
+	if want := "DELETE FROM `s_docs` WHERE `id` IN (?, ?) AND `org_id` = ?"; log.last() != want {
 		t.Errorf("SQL\n got %s\nwant %s", log.last(), want)
 	}
 	if total(t, raw) != 2 {
@@ -305,7 +305,7 @@ func TestSoftDeleteDryRunIsErrDryRun(t *testing.T) {
 		t.Errorf("SQL of a soft delete: %v; want ErrDryRun", err)
 	}
 	q, _, err := db.Delete[fixture.SDoc]().Where(D.ID.EQ(1)).SQL(softdelete.Skip(org(1)))
-	if err != nil || !strings.HasPrefix(q, `DELETE FROM "s_docs"`) {
+	if err != nil || !strings.HasPrefix(q, "DELETE FROM `s_docs`") {
 		t.Errorf("SQL of a hard delete: %s, %v", q, err)
 	}
 	wantIDs(t, "deleted", deleted(t, raw))

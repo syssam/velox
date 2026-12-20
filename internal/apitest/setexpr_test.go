@@ -24,7 +24,7 @@ func TestSetExprSQL(t *testing.T) {
 	}{
 		{velox.Postgres, `UPDATE "invoices" SET "total" = ("total" * $1), "note" = (LOWER("number") || $2), "paid" = $3, "updated_at" = $4 WHERE "id" = $5`},
 		{velox.MySQL, "UPDATE `invoices` SET `total` = (`total` * ?), `note` = (LOWER(`number`) || ?), `paid` = ?, `updated_at` = ? WHERE `id` = ?"},
-		{velox.SQLite, `UPDATE "invoices" SET "total" = ("total" * ?), "note" = (LOWER("number") || ?), "paid" = ?, "updated_at" = ? WHERE "id" = ?`},
+		{velox.SQLite, "UPDATE `invoices` SET `total` = (`total` * ?), `note` = (LOWER(`number`) || ?), `paid` = ?, `updated_at` = ? WHERE `id` = ?"},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
 		got, args, err := db.Update[inv]().Where(I.ID.EQ(7)).Set(

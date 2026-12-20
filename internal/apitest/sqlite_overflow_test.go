@@ -62,7 +62,7 @@ func TestSQLiteArithmeticOverflowFails(t *testing.T) {
 // float cannot overflow to a REAL, and the other dialects raise by themselves.
 func TestSQLiteArithmeticRendering(t *testing.T) {
 	e := &fakeconn.Exec{Affected: 1}
-	const guarded = `UPDATE "items" SET "qty" = CASE WHEN typeof("qty" + ?) = 'real' THEN abs(-9223372036854775808) ELSE "qty" + ? END WHERE "id" = ?`
+	const guarded = "UPDATE `items` SET `qty` = CASE WHEN typeof(`qty` + ?) = 'real' THEN abs(-9223372036854775808) ELSE `qty` + ? END WHERE `id` = ?"
 	if _, err := openFake(velox.SQLite, e).Update[testmodel.Item]().Set(Its.Qty.Add(2)).Where(Its.ID.EQ(1)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestSQLiteArithmeticRendering(t *testing.T) {
 	if _, err := openFake(velox.SQLite, e).Update[testmodel.Invoice]().Set(I.Total.Add(2)).Where(I.ID.EQ(1)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(e.SQL, `"total" = "total" + ?`) {
+	if !strings.Contains(e.SQL, "`total` = `total` + ?") {
 		t.Errorf("a float: %s", e.SQL)
 	}
 }

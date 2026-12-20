@@ -144,7 +144,7 @@ func TestAssignInTheSameUpdate(t *testing.T) {
 	if len(log.sql)-sent != 1 {
 		t.Errorf("%d statements, want one UPDATE: %q", len(log.sql)-sent, log.sql[sent:])
 	}
-	if want := `UPDATE "a_docs" SET "deleted_at" = ?, "deleted_by" = ? WHERE "id" = ? AND "deleted_at" IS NULL`; log.last() != want {
+	if want := "UPDATE `a_docs` SET `deleted_at` = ?, `deleted_by` = ? WHERE `id` = ? AND `deleted_at` IS NULL"; log.last() != want {
 		t.Errorf("SQL\n got %s\nwant %s", log.last(), want)
 	}
 	if u, del := by(t, raw, "a_docs", 1); !del || !u.Valid || u.Int64 != 7 {
@@ -208,7 +208,7 @@ func TestUnfiltered(t *testing.T) {
 	if n, err := db.Delete[udoc]().Where(uID.EQ(1)).Exec(asUser(7)); err != nil || n != 1 {
 		t.Fatalf("Delete: %d, %v", n, err)
 	}
-	if want := `UPDATE "u_docs" SET "deleted_at" = ?, "deleted_by" = ? WHERE "id" = ? AND "deleted_at" IS NULL`; log.last() != want {
+	if want := "UPDATE `u_docs` SET `deleted_at` = ?, `deleted_by` = ? WHERE `id` = ? AND `deleted_at` IS NULL"; log.last() != want {
 		t.Errorf("SQL\n got %s\nwant %s", log.last(), want)
 	}
 	ctx := context.Background()

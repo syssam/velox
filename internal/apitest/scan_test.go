@@ -50,7 +50,7 @@ func TestScanStruct(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
-	if !strings.Contains(e.SQL, `COUNT(*) AS "n"`) {
+	if !strings.Contains(e.SQL, "COUNT(*) AS `n`") {
 		t.Errorf("SQL: %s", e.SQL)
 	}
 }

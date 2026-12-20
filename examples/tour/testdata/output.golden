@@ -18,10 +18,10 @@ Has: 1 invoice with lines, INV-001
 
 == 3. SQL(ctx)
 as accountant:
-  SELECT "id", "number" FROM "invoices" WHERE "customer" = ? AND "deleted_at" IS NULL AND "org_id" = ? LIMIT 10
+  SELECT `id`, `number` FROM `invoices` WHERE `customer` = ? AND `deleted_at` IS NULL AND `org_id` = ? LIMIT 10
   [Initech 1]
 as viewer:
-  SELECT "id", "number" FROM "invoices" WHERE "customer" = ? AND "deleted_at" IS NULL AND "org_id" = ? AND "status" <> ? LIMIT 10
+  SELECT `id`, `number` FROM `invoices` WHERE `customer` = ? AND `deleted_at` IS NULL AND `org_id` = ? AND `status` <> ? LIMIT 10
   [Initech 1 draft]
 
 == 4. Writing
@@ -47,7 +47,7 @@ INV-003 is taken (unique constraint on invoices.org_id, invoices.number); using 
 committed: org 1 has 4 invoices
 
 == 8. WithoutPolicy
-SELECT "id", "created_at", "updated_at", "org_id", "deleted_at", "number", "customer", "status", "total_cents" FROM "invoices" WHERE "status" <> ? AND "deleted_at" IS NULL
+SELECT `id`, `created_at`, `updated_at`, `org_id`, `deleted_at`, `number`, `customer`, `status`, `total_cents` FROM `invoices` WHERE `status` <> ? AND `deleted_at` IS NULL
 paid in all: 1950.00
 org 1: 2750.00
 org 2: 990.00

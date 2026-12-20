@@ -32,9 +32,9 @@ func TestJSONArrayAtPathSQL(t *testing.T) {
 				"CASE WHEN JSON_TYPE(JSON_EXTRACT(`attrs`, ?)) = 'ARRAY' THEN JSON_LENGTH(`attrs`, ?) = 0 WHEN `attrs` IS NULL THEN NULL ELSE 1 = 0 END) LIMIT 1",
 			[]any{`$."receipt"."ids"`, `"r1"`, `$."receipt"."ids"`, `$."tags"`, `$."tags"`}},
 		{velox.SQLite,
-			`SELECT "id" FROM "j_docs" WHERE (CASE WHEN json_type("attrs", ?) = 'array' THEN EXISTS (SELECT 1 FROM json_each("attrs", ?) AS je WHERE je.type = 'text' AND je.value = ?) ` +
-				`WHEN "attrs" IS NULL THEN NULL ELSE 1 = 0 END AND ` +
-				`CASE WHEN json_type("attrs", ?) = 'array' THEN json_array_length("attrs", ?) = 0 WHEN "attrs" IS NULL THEN NULL ELSE 1 = 0 END) LIMIT 1`,
+			"SELECT `id` FROM `j_docs` WHERE (CASE WHEN json_type(`attrs`, ?) = 'array' THEN EXISTS (SELECT 1 FROM json_each(`attrs`, ?) AS je WHERE je.type = 'text' AND je.value = ?) " +
+				"WHEN `attrs` IS NULL THEN NULL ELSE 1 = 0 END AND " +
+				"CASE WHEN json_type(`attrs`, ?) = 'array' THEN json_array_length(`attrs`, ?) = 0 WHEN `attrs` IS NULL THEN NULL ELSE 1 = 0 END) LIMIT 1",
 			[]any{`$."receipt"."ids"`, `$."receipt"."ids"`, "r1", `$."tags"`, `$."tags"`}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})

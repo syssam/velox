@@ -22,8 +22,8 @@ func TestJoinOrderByANullableColumn(t *testing.T) {
 	}{
 		{velox.Postgres, false, I.PaidAt.Asc(), ` ORDER BY "vxj1"."paid_at", "items"."id" LIMIT `},
 		{velox.MySQL, false, I.PaidAt.Asc(), " ORDER BY `vxj1`.`paid_at` IS NULL, `vxj1`.`paid_at`, `items`.`id` LIMIT "},
-		{velox.SQLite, false, I.PaidAt.Desc(), ` ORDER BY "vxj1"."paid_at" IS NULL DESC, "vxj1"."paid_at" DESC, "items"."id" LIMIT `},
-		{velox.SQLite, true, I.Number.Asc(), ` ORDER BY "vxj1"."number" IS NULL, "vxj1"."number", "items"."id" LIMIT `},
+		{velox.SQLite, false, I.PaidAt.Desc(), " ORDER BY `vxj1`.`paid_at` IS NULL DESC, `vxj1`.`paid_at` DESC, `items`.`id` LIMIT "},
+		{velox.SQLite, true, I.Number.Asc(), " ORDER BY `vxj1`.`number` IS NULL, `vxj1`.`number`, `items`.`id` LIMIT "},
 		{velox.Postgres, true, I.Number.Asc(), ` ORDER BY "vxj1"."number", "items"."id" LIMIT `},
 		{velox.MySQL, false, I.Number.Asc(), " ORDER BY `vxj1`.`number`, `items`.`id` LIMIT "},
 	} {

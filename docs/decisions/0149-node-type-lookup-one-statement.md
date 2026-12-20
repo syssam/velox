@@ -44,8 +44,9 @@ nothing.
   at most 30000 parameters, under SQLite's 32766, and holds at most 500
   `SELECT`s on SQLite (`SQLITE_MAX_COMPOUND_SELECT`'s default); past
   either, the lookup is more than one statement.
-- Quoting and placeholders are velox's, written in gqlgraph: double quotes,
-  backquotes on MySQL; `$n` on PostgreSQL, `?` elsewhere. Only literal
+- Quoting and placeholders are velox's, written in gqlgraph: double quotes
+  on PostgreSQL, backquotes elsewhere ([0201](0201-sqlite-backquoted-names.md));
+  `$n` on PostgreSQL, `?` elsewhere. Only literal
   integers, quoted identifiers and placeholders appear, so the SQL is the
   same on the three dialects.
 

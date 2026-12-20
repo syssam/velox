@@ -171,7 +171,7 @@ func ExampleJSONCol_Text() {
 	fmt.Println(text)
 	fmt.Println(args, err)
 	// Output:
-	// SELECT "id" FROM "j_docs" WHERE CASE WHEN json_type("attrs", ?) = 'text' THEN json_extract("attrs", ?) END = ? LIMIT 10
+	// SELECT `id` FROM `j_docs` WHERE CASE WHEN json_type(`attrs`, ?) = 'text' THEN json_extract(`attrs`, ?) END = ? LIMIT 10
 	// [$."plan"."tier" $."plan"."tier" pro] <nil>
 }
 

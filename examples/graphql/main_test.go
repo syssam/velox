@@ -195,21 +195,21 @@ func canon(t *testing.T, s string) string {
 // returned row, and a page whose selection holds a field velox-graphql did
 // not write, read every column (selUsers, selPosts and selTags).
 const (
-	selUsers = `SELECT "id", "name", "email", "role", "joined_at", "password_hash" FROM "users"`
-	selPosts = `SELECT "id", "org_id", "author_id", "title", "status", "views", "published_at", "keywords" FROM "posts"`
-	selTags  = `SELECT "id", "name", "rank" FROM "tags"`
+	selUsers = "SELECT `id`, `name`, `email`, `role`, `joined_at`, `password_hash` FROM `users`"
+	selPosts = "SELECT `id`, `org_id`, `author_id`, `title`, `status`, `views`, `published_at`, `keywords` FROM `posts`"
+	selTags  = "SELECT `id`, `name`, `rank` FROM `tags`"
 	// viewerCheck is the resolvers' check that the viewer is a user, and
 	// authorCheck their read of a post's author (graph.Author, graph.OwnPost).
-	viewerCheck = `SELECT 1 FROM "users" WHERE "id" = ? LIMIT 1`
-	authorCheck = `SELECT "author_id", "id" FROM "posts" WHERE "id" = ? AND "org_id" = ? LIMIT 2`
-	tags        = `SELECT "id", "name" FROM "tags"`
+	viewerCheck = "SELECT 1 FROM `users` WHERE `id` = ? LIMIT 1"
+	authorCheck = "SELECT `author_id`, `id` FROM `posts` WHERE `id` = ? AND `org_id` = ? LIMIT 2"
+	tags        = "SELECT `id`, `name` FROM `tags`"
 )
 
 // postsOf is the windowed load of the columns cols of the posts of users,
 // ordered by order (its SQL), at most n of each; in is the users'
 // placeholders. Its arguments are the users' keys, the org and n.
 func postsOf(cols, in, order string) string {
-	return `SELECT ` + cols + ` FROM (SELECT ` + cols + `, ROW_NUMBER() OVER (PARTITION BY "author_id" ORDER BY ` + order + `) AS "vx_rn" FROM "posts" WHERE "author_id" IN (` + in + `) AND "org_id" = ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`
+	return `SELECT ` + cols + ` FROM (SELECT ` + cols + ", ROW_NUMBER() OVER (PARTITION BY `author_id` ORDER BY " + order + ") AS `vx_rn` FROM `posts` WHERE `author_id` IN (" + in + ") AND `org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`"
 }
 
 // tagsOf is the windowed load of the name of the tags of posts, through the
@@ -217,7 +217,7 @@ func postsOf(cols, in, order string) string {
 // are the posts' keys, the org, which keeps a target with no org from
 // showing another's links, and the most of each, MaxPage + 1.
 func tagsOf(in string) string {
-	return `SELECT "id", "name", "vx_owner" FROM (SELECT "tags"."id", "tags"."name", "vx_j"."post_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."post_id" ORDER BY "tags"."id") AS "vx_rn" FROM "tags" JOIN "post_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."post_id" IN (` + in + `)) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`
+	return "SELECT `id`, `name`, `vx_owner` FROM (SELECT `tags`.`id`, `tags`.`name`, `vx_j`.`post_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`post_id` ORDER BY `tags`.`id`) AS `vx_rn` FROM `tags` JOIN `post_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`post_id` IN (" + in + ")) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`"
 }
 
 // TestByID looks up rows by their IDs, which are their keys, through a where
@@ -238,10 +238,10 @@ func TestByID(t *testing.T) {
 			"hidden": {"totalCount": 0}
 		}}`,
 		stmts: []string{
-			`SELECT "id", "name" FROM "users" WHERE "id" IN (?, ?, ?, ?) ORDER BY "id" LIMIT 101 [1 9 3 3]`,
-			`SELECT "id", "author_id", "title" FROM "posts" WHERE "id" = ? AND "org_id" = ? ORDER BY "id" LIMIT 101 [1 1]`,
-			`SELECT "id", "name" FROM "users" WHERE "id" IN (?) ORDER BY "id" [1]`, // the author
-			`SELECT COUNT(*) FROM "posts" WHERE "id" = ? AND "org_id" = ? [5 1]`,
+			"SELECT `id`, `name` FROM `users` WHERE `id` IN (?, ?, ?, ?) ORDER BY `id` LIMIT 101 [1 9 3 3]",
+			"SELECT `id`, `author_id`, `title` FROM `posts` WHERE `id` = ? AND `org_id` = ? ORDER BY `id` LIMIT 101 [1 1]",
+			"SELECT `id`, `name` FROM `users` WHERE `id` IN (?) ORDER BY `id` [1]", // the author
+			"SELECT COUNT(*) FROM `posts` WHERE `id` = ? AND `org_id` = ? [5 1]",
 		},
 	})
 }
@@ -288,7 +288,7 @@ func TestPaging(t *testing.T) {
 			"edges": [{"cursor": %[1]q, "node": {"id": %[3]q, "name": "Ada"}}, {"cursor": %[2]q, "node": {"id": %[4]q, "name": "Brian"}}],
 			"pageInfo": {"hasNextPage": true, "hasPreviousPage": false, "startCursor": %[1]q, "endCursor": %[2]q}
 		}}}`, userCursor(1), userCursor(2), user1, user2),
-		stmts: []string{`SELECT "id", "name" FROM "users" ORDER BY "id" LIMIT 3 []`},
+		stmts: []string{"SELECT `id`, `name` FROM `users` ORDER BY `id` LIMIT 3 []"},
 	})
 	s.do(t, request{
 		query: q,
@@ -297,7 +297,7 @@ func TestPaging(t *testing.T) {
 			"edges": [{"cursor": %[1]q, "node": {"id": %[2]q, "name": "Chen"}}],
 			"pageInfo": {"hasNextPage": false, "hasPreviousPage": true, "startCursor": %[1]q, "endCursor": %[1]q}
 		}}}`, userCursor(3), user3),
-		stmts: []string{`SELECT "id", "name" FROM "users" WHERE ("id" > ?) ORDER BY "id" LIMIT 3 [2]`},
+		stmts: []string{"SELECT `id`, `name` FROM `users` WHERE (`id` > ?) ORDER BY `id` LIMIT 3 [2]"},
 	})
 	// Backward: last reverses the order and the rows read.
 	s.do(t, request{
@@ -307,7 +307,7 @@ func TestPaging(t *testing.T) {
 			"edges": [{"cursor": %[1]q, "node": {"id": %[2]q, "name": "Chen"}}],
 			"pageInfo": {"hasNextPage": false, "hasPreviousPage": true, "startCursor": %[1]q, "endCursor": %[1]q}
 		}}}`, userCursor(3), user3),
-		stmts: []string{`SELECT "id", "name" FROM "users" ORDER BY "id" DESC LIMIT 2 []`},
+		stmts: []string{"SELECT `id`, `name` FROM `users` ORDER BY `id` DESC LIMIT 2 []"},
 	})
 	s.do(t, request{
 		query: q,
@@ -316,7 +316,7 @@ func TestPaging(t *testing.T) {
 			"edges": [{"cursor": %[1]q, "node": {"id": %[3]q, "name": "Ada"}}, {"cursor": %[2]q, "node": {"id": %[4]q, "name": "Brian"}}],
 			"pageInfo": {"hasNextPage": true, "hasPreviousPage": false, "startCursor": %[1]q, "endCursor": %[2]q}
 		}}}`, userCursor(1), userCursor(2), user1, user2),
-		stmts: []string{`SELECT "id", "name" FROM "users" WHERE ("id" < ?) ORDER BY "id" DESC LIMIT 3 [3]`},
+		stmts: []string{"SELECT `id`, `name` FROM `users` WHERE (`id` < ?) ORDER BY `id` DESC LIMIT 3 [3]"},
 	})
 }
 
@@ -333,7 +333,7 @@ func TestOrderAndWhere(t *testing.T) {
 		) { edges { node { title views } } } }`,
 		want: `{"data": {"posts": {"edges": [{"node": {"title": "Alpha", "views": 10}}, {"node": {"title": "Gamma", "views": 10}}]}}}`,
 		stmts: []string{
-			`SELECT "id", "author_id", "views", "title" FROM "posts" WHERE ("title" <> ? AND "status" = ? AND "published_at" >= ?) AND "org_id" = ? ORDER BY "views" DESC, "title", "id" LIMIT 101 [Delta published 2026-04-01 00:00:00 +0000 UTC 1]`,
+			"SELECT `id`, `author_id`, `views`, `title` FROM `posts` WHERE (`title` <> ? AND `status` = ? AND `published_at` >= ?) AND `org_id` = ? ORDER BY `views` DESC, `title`, `id` LIMIT 101 [Delta published 2026-04-01 00:00:00 +0000 UTC 1]",
 		},
 	})
 	s.do(t, request{
@@ -344,7 +344,7 @@ func TestOrderAndWhere(t *testing.T) {
 		) { edges { node { name } } } }`,
 		want: `{"data": {"users": {"edges": [{"node": {"name": "Brian"}}, {"node": {"name": "Ada"}}]}}}`,
 		stmts: []string{
-			`SELECT "id", "name" FROM "users" WHERE (EXISTS (SELECT 1 FROM "posts" AS "vx1" WHERE "vx1"."author_id" = "users"."id" AND "title" LIKE ? ESCAPE '!' AND "org_id" = ?) OR "role" = ?) ORDER BY "name" DESC, "id" DESC LIMIT 101 [G% 1 admin]`,
+			"SELECT `id`, `name` FROM `users` WHERE (EXISTS (SELECT 1 FROM `posts` AS `vx1` WHERE `vx1`.`author_id` = `users`.`id` AND `title` LIKE ? ESCAPE '!' AND `org_id` = ?) OR `role` = ?) ORDER BY `name` DESC, `id` DESC LIMIT 101 [G% 1 admin]",
 		},
 	})
 }
@@ -371,7 +371,7 @@ func TestOrderByCount(t *testing.T) {
 			totalCount edges { node { name } } pageInfo { hasNextPage endCursor }
 		}
 	}`
-	const count = `(SELECT COUNT(*) FROM "posts" AS "vx1" WHERE "vx1"."author_id" = %s AND "org_id" = ?)`
+	const count = "(SELECT COUNT(*) FROM `posts` AS `vx1` WHERE `vx1`.`author_id` = %s AND `org_id` = ?)"
 	desc, asc := veloxgql.OrderDirectionDesc, veloxgql.OrderDirectionAsc
 	s.do(t, request{
 		org:   "1",
@@ -380,8 +380,8 @@ func TestOrderByCount(t *testing.T) {
 		want: fmt.Sprintf(`{"data": {"users": {"totalCount": 3, "edges": [{"node": {"name": "Ada"}}, {"node": {"name": "Chen"}}],
 			"pageInfo": {"hasNextPage": true, "endCursor": %q}}}}`, countCursor(3, desc)),
 		stmts: []string{
-			`SELECT COUNT(*) FROM "users" []`,
-			`SELECT "id", "name" FROM "users" ORDER BY ` + fmt.Sprintf(count, `"users"."id"`) + ` DESC, "id" DESC LIMIT 3 [1]`,
+			"SELECT COUNT(*) FROM `users` []",
+			"SELECT `id`, `name` FROM `users` ORDER BY " + fmt.Sprintf(count, "`users`.`id`") + " DESC, `id` DESC LIMIT 3 [1]",
 		},
 	})
 	s.do(t, request{
@@ -390,9 +390,9 @@ func TestOrderByCount(t *testing.T) {
 		vars:  map[string]any{"dir": "DESC", "after": countCursor(3, desc)},
 		want:  `{"data": {"users": {"totalCount": 3, "edges": [{"node": {"name": "Brian"}}], "pageInfo": {"hasNextPage": false, "endCursor": ` + fmt.Sprintf("%q", countCursor(2, desc)) + `}}}}`,
 		stmts: []string{
-			`SELECT COUNT(*) FROM "users" []`,
-			`SELECT "id", "name" FROM "users" WHERE ((` + fmt.Sprintf(count, `"users"."id"`) + ` < ` + fmt.Sprintf(count, `?`) + `) OR ((` +
-				fmt.Sprintf(count, `"users"."id"`) + ` = ` + fmt.Sprintf(count, `?`) + `) AND "id" < ?)) ORDER BY ` + fmt.Sprintf(count, `"users"."id"`) + ` DESC, "id" DESC LIMIT 3 [1 3 1 1 3 1 3 1]`,
+			"SELECT COUNT(*) FROM `users` []",
+			"SELECT `id`, `name` FROM `users` WHERE ((" + fmt.Sprintf(count, "`users`.`id`") + ` < ` + fmt.Sprintf(count, `?`) + `) OR ((` +
+				fmt.Sprintf(count, "`users`.`id`") + ` = ` + fmt.Sprintf(count, `?`) + ") AND `id` < ?)) ORDER BY " + fmt.Sprintf(count, "`users`.`id`") + " DESC, `id` DESC LIMIT 3 [1 3 1 1 3 1 3 1]",
 		},
 	})
 	// Globex: Brian and Chen have none, Ada one; ascending, the tie of 0 by
@@ -404,8 +404,8 @@ func TestOrderByCount(t *testing.T) {
 		want: fmt.Sprintf(`{"data": {"users": {"totalCount": 3, "edges": [{"node": {"name": "Brian"}}, {"node": {"name": "Chen"}}],
 			"pageInfo": {"hasNextPage": true, "endCursor": %q}}}}`, countCursor(3, asc)),
 		stmts: []string{
-			`SELECT COUNT(*) FROM "users" []`,
-			`SELECT "id", "name" FROM "users" ORDER BY ` + fmt.Sprintf(count, `"users"."id"`) + `, "id" LIMIT 3 [2]`,
+			"SELECT COUNT(*) FROM `users` []",
+			"SELECT `id`, `name` FROM `users` ORDER BY " + fmt.Sprintf(count, "`users`.`id`") + ", `id` LIMIT 3 [2]",
 		},
 	})
 }
@@ -424,9 +424,9 @@ const nestedQuery = `query($n: Int) { users(first: $n, orderBy: {field: NAME}) {
 // the keys of the users and the posts read.
 func nestedStmts(n int, userKeys, postKeys string) []string {
 	return []string{
-		fmt.Sprintf(`SELECT "id", "name" FROM "users" ORDER BY "name", "id" LIMIT %d []`, n+1),
-		fmt.Sprintf(`%s [%s 1 2]`, postsOf(`"id", "author_id", "title"`, marks(pad(userKeys)), `"title", "id"`), pad(userKeys)),
-		fmt.Sprintf(`SELECT "author_id", COUNT(*) FROM "posts" WHERE "author_id" IN (%s) AND "org_id" = ? GROUP BY "author_id" [%s 1]`, marks(pad(userKeys)), pad(userKeys)),
+		fmt.Sprintf("SELECT `id`, `name` FROM `users` ORDER BY `name`, `id` LIMIT %d []", n+1),
+		fmt.Sprintf(`%s [%s 1 2]`, postsOf("`id`, `author_id`, `title`", marks(pad(userKeys)), "`title`, `id`"), pad(userKeys)),
+		fmt.Sprintf("SELECT `author_id`, COUNT(*) FROM `posts` WHERE `author_id` IN (%s) AND `org_id` = ? GROUP BY `author_id` [%s 1]", marks(pad(userKeys)), pad(userKeys)),
 		fmt.Sprintf(`%s [%s 101]`, tagsOf(marks(pad(postKeys))), pad(postKeys)),
 	}
 }
@@ -509,7 +509,7 @@ func TestColumnsCollected(t *testing.T) {
 	s.do(t, request{
 		query: `{ users { edges { node { name } } } }`,
 		want:  `{"data": {"users": {"edges": [{"node": {"name": "Ada"}}, {"node": {"name": "Brian"}}, {"node": {"name": "Chen"}}]}}}`,
-		stmts: []string{`SELECT "id", "name" FROM "users" ORDER BY "id" LIMIT 101 []`},
+		stmts: []string{"SELECT `id`, `name` FROM `users` ORDER BY `id` LIMIT 101 []"},
 	})
 }
 
@@ -526,10 +526,10 @@ func TestAliasesBatch(t *testing.T) {
 			{"node": {"name": "Chen", "a": {"edges": [{"node": {"title": "Delta"}}]}, "b": {"edges": []}}}
 		]}}}`,
 		stmts: []string{
-			`SELECT "id", "name" FROM "users" ORDER BY "id" LIMIT 101 []`,
+			"SELECT `id`, `name` FROM `users` ORDER BY `id` LIMIT 101 []",
 			// a, its first post each; b, the posts titled Beta.
-			postsOf(`"id", "author_id", "title"`, "?, ?, ?, ?", `"id"`) + ` [1 2 3 3 1 2]`,
-			`SELECT "id", "author_id", "title" FROM (SELECT "id", "author_id", "title", ROW_NUMBER() OVER (PARTITION BY "author_id" ORDER BY "id") AS "vx_rn" FROM "posts" WHERE "author_id" IN (?, ?, ?, ?) AND "title" = ? AND "org_id" = ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn" [1 2 3 3 Beta 1 101]`,
+			postsOf("`id`, `author_id`, `title`", "?, ?, ?, ?", "`id`") + ` [1 2 3 3 1 2]`,
+			"SELECT `id`, `author_id`, `title` FROM (SELECT `id`, `author_id`, `title`, ROW_NUMBER() OVER (PARTITION BY `author_id` ORDER BY `id`) AS `vx_rn` FROM `posts` WHERE `author_id` IN (?, ?, ?, ?) AND `title` = ? AND `org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn` [1 2 3 3 Beta 1 101]",
 		},
 	})
 }
@@ -542,7 +542,7 @@ func TestAppFieldReadsAllColumns(t *testing.T) {
 	s.do(t, request{
 		query: `{ users(first: 1) { edges { node { initials } } } }`,
 		want:  `{"data": {"users": {"edges": [{"node": {"initials": "A"}}]}}}`,
-		stmts: []string{selUsers + ` ORDER BY "id" LIMIT 2 []`},
+		stmts: []string{selUsers + " ORDER BY `id` LIMIT 2 []"},
 	})
 }
 
@@ -566,15 +566,15 @@ func TestBatchInMutation(t *testing.T) {
 		]}}}}}`,
 		stmts: []string{
 			viewerCheck + ` [1]`,
-			`INSERT INTO "posts" ("org_id", "author_id", "title", "status", "views", "keywords") VALUES (?, ?, ?, ?, ?, ?) RETURNING "id" [1 1 Zeta draft 0 []]`,
-			`SELECT "id" FROM "tags" WHERE "id" IN (?) LIMIT 1 [1]`,
-			`INSERT INTO "post_tags" ("post_id", "tag_id") VALUES (?, ?) ON CONFLICT ("post_id", "tag_id") DO NOTHING [6 1]`,
+			"INSERT INTO `posts` (`org_id`, `author_id`, `title`, `status`, `views`, `keywords`) VALUES (?, ?, ?, ?, ?, ?) RETURNING `id` [1 1 Zeta draft 0 []]",
+			"SELECT `id` FROM `tags` WHERE `id` IN (?) LIMIT 1 [1]",
+			"INSERT INTO `post_tags` (`post_id`, `tag_id`) VALUES (?, ?) ON CONFLICT (`post_id`, `tag_id`) DO NOTHING [6 1]",
 			// The author, the returned row's edge, alone; then its posts and
 			// their tags, a batch each.
-			`SELECT "id" FROM "users" WHERE "id" IN (?) LIMIT 1 [1]`,
-			postsOf(`"id", "author_id", "title"`, "?", `"id"`) + ` [1 1 101]`,
-			`SELECT "author_id", COUNT(*) FROM "posts" WHERE "author_id" IN (?) AND "org_id" = ? GROUP BY "author_id" [1 1]`,
-			`SELECT "vx_j"."post_id", COUNT(*) FROM "tags" JOIN "post_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."post_id" IN (?, ?, ?, ?) GROUP BY "vx_j"."post_id" [1 2 6 6]`,
+			"SELECT `id` FROM `users` WHERE `id` IN (?) LIMIT 1 [1]",
+			postsOf("`id`, `author_id`, `title`", "?", "`id`") + ` [1 1 101]`,
+			"SELECT `author_id`, COUNT(*) FROM `posts` WHERE `author_id` IN (?) AND `org_id` = ? GROUP BY `author_id` [1 1]",
+			"SELECT `vx_j`.`post_id`, COUNT(*) FROM `tags` JOIN `post_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`post_id` IN (?, ?, ?, ?) GROUP BY `vx_j`.`post_id` [1 2 6 6]",
 		},
 	})
 }
@@ -586,7 +586,7 @@ func TestTotalCountOnly(t *testing.T) {
 		org:   "1",
 		query: `{ posts { totalCount } }`,
 		want:  `{"data": {"posts": {"totalCount": 4}}}`,
-		stmts: []string{`SELECT COUNT(*) FROM "posts" WHERE "org_id" = ? [1]`},
+		stmts: []string{"SELECT COUNT(*) FROM `posts` WHERE `org_id` = ? [1]"},
 	})
 }
 
@@ -605,15 +605,15 @@ func TestOrgIsolation(t *testing.T) {
 	}`
 	stmts := func(org int64) []string {
 		return []string{
-			fmt.Sprintf(`SELECT "id", "author_id" FROM "posts" WHERE "id" = ? AND "org_id" = ? ORDER BY "id" LIMIT 101 [5 %d]`, org),
-			fmt.Sprintf(`SELECT "id", "author_id", "title" FROM "posts" WHERE "org_id" = ? ORDER BY "id" LIMIT 101 [%d]`, org),
-			fmt.Sprintf(`SELECT COUNT(*) FROM "users" WHERE EXISTS (SELECT 1 FROM "posts" AS "vx1" WHERE "vx1"."author_id" = "users"."id" AND "title" = ? AND "org_id" = ?) [Globex plans %d]`, org),
-			`SELECT "id" FROM "users" WHERE "name" = ? ORDER BY "id" LIMIT 101 [Ada]`,
-			fmt.Sprintf(postsOf(`"id", "author_id", "title"`, "?", `"id"`)+` [1 %d 101]`, org),
-			`SELECT "id" FROM "tags" WHERE "name" = ? ORDER BY "id" LIMIT 101 [go]`,
+			fmt.Sprintf("SELECT `id`, `author_id` FROM `posts` WHERE `id` = ? AND `org_id` = ? ORDER BY `id` LIMIT 101 [5 %d]", org),
+			fmt.Sprintf("SELECT `id`, `author_id`, `title` FROM `posts` WHERE `org_id` = ? ORDER BY `id` LIMIT 101 [%d]", org),
+			fmt.Sprintf("SELECT COUNT(*) FROM `users` WHERE EXISTS (SELECT 1 FROM `posts` AS `vx1` WHERE `vx1`.`author_id` = `users`.`id` AND `title` = ? AND `org_id` = ?) [Globex plans %d]", org),
+			"SELECT `id` FROM `users` WHERE `name` = ? ORDER BY `id` LIMIT 101 [Ada]",
+			fmt.Sprintf(postsOf("`id`, `author_id`, `title`", "?", "`id`")+` [1 %d 101]`, org),
+			"SELECT `id` FROM `tags` WHERE `name` = ? ORDER BY `id` LIMIT 101 [go]",
 			// The label's posts, through the join table: the org's
 			// condition is inside the window.
-			fmt.Sprintf(`SELECT "id", "author_id", "title", "vx_owner" FROM (SELECT "posts"."id", "posts"."author_id", "posts"."title", "vx_j"."tag_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."tag_id" ORDER BY "posts"."id") AS "vx_rn" FROM "posts" JOIN "post_tags" AS "vx_j" ON "vx_j"."post_id" = "posts"."id" WHERE "vx_j"."tag_id" IN (?) AND "posts"."org_id" = ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn" [1 %d 101]`, org),
+			fmt.Sprintf("SELECT `id`, `author_id`, `title`, `vx_owner` FROM (SELECT `posts`.`id`, `posts`.`author_id`, `posts`.`title`, `vx_j`.`tag_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`tag_id` ORDER BY `posts`.`id`) AS `vx_rn` FROM `posts` JOIN `post_tags` AS `vx_j` ON `vx_j`.`post_id` = `posts`.`id` WHERE `vx_j`.`tag_id` IN (?) AND `posts`.`org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn` [1 %d 101]", org),
 		}
 	}
 	s.do(t, request{
@@ -652,7 +652,7 @@ func TestOrgIsolation(t *testing.T) {
 	} {
 		var stmts []string
 		if strings.HasPrefix(c.query, "{ labels") {
-			stmts = []string{`SELECT "id" FROM "tags" WHERE "name" = ? ORDER BY "id" LIMIT 101 [go]`}
+			stmts = []string{"SELECT `id` FROM `tags` WHERE `name` = ? ORDER BY `id` LIMIT 101 [go]"}
 		}
 		if body := s.do(t, request{query: c.query, want: c.want, stmts: stmts}); strings.Contains(body, "velox:") {
 			t.Errorf("%s: the client sees velox's text: %s", c.query, body)
@@ -735,9 +735,9 @@ func TestRequestCost(t *testing.T) {
 			{"node": {"posts": {"edges": [{"node": {"tags": {"totalCount": 1}}}]}}},
 			{"node": {"posts": {"edges": [{"node": {"tags": {"totalCount": 0}}}]}}}]}}}`,
 		stmts: []string{
-			`SELECT "id" FROM "users" ORDER BY "id" LIMIT 6 []`,
-			postsOf(`"id", "author_id"`, "?, ?, ?, ?", `"id"`) + ` [1 2 3 3 1 6]`,
-			`SELECT "vx_j"."post_id", COUNT(*) FROM "tags" JOIN "post_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."post_id" IN (?, ?, ?, ?) GROUP BY "vx_j"."post_id" [1 2 3 4]`,
+			"SELECT `id` FROM `users` ORDER BY `id` LIMIT 6 []",
+			postsOf("`id`, `author_id`", "?, ?, ?, ?", "`id`") + ` [1 2 3 3 1 6]`,
+			"SELECT `vx_j`.`post_id`, COUNT(*) FROM `tags` JOIN `post_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`post_id` IN (?, ?, ?, ?) GROUP BY `vx_j`.`post_id` [1 2 3 4]",
 		},
 	})
 	post := func(query string) string {
@@ -828,8 +828,8 @@ func TestPublishedPosts(t *testing.T) {
 		query: `{ publishedPosts { totalCount edges { node { title } } } }`,
 		want:  `{"data": {"publishedPosts": {"totalCount": 3, "edges": [{"node": {"title": "Alpha"}}, {"node": {"title": "Gamma"}}, {"node": {"title": "Delta"}}]}}}`,
 		stmts: []string{
-			`SELECT "id", "author_id", "title" FROM "posts" WHERE "status" = ? AND "org_id" = ? ORDER BY "id" LIMIT 101 [published 1]`,
-			`SELECT COUNT(*) FROM "posts" WHERE "status" = ? AND "org_id" = ? [published 1]`,
+			"SELECT `id`, `author_id`, `title` FROM `posts` WHERE `status` = ? AND `org_id` = ? ORDER BY `id` LIMIT 101 [published 1]",
+			"SELECT COUNT(*) FROM `posts` WHERE `status` = ? AND `org_id` = ? [published 1]",
 		},
 	})
 }
@@ -859,7 +859,7 @@ func TestFieldDirective(t *testing.T) {
 				{` + forbidden + `, "path": ["users", "edges", 1, "node", "email"]},
 				{` + forbidden + `, "path": ["users", "edges", 2, "node", "email"]}
 			], "data": {"users": {"edges": [{"node": null}, {"node": null}, {"node": null}]}}}`,
-			stmts: []string{`SELECT "id", "email" FROM "users" ORDER BY "id" LIMIT 101 []`},
+			stmts: []string{"SELECT `id`, `email` FROM `users` ORDER BY `id` LIMIT 101 []"},
 		})
 	}
 	s.do(t, request{
@@ -868,7 +868,7 @@ func TestFieldDirective(t *testing.T) {
 		want: `{"data": {"users": {"edges": [
 			{"node": {"email": "ada@example.com"}}, {"node": {"email": "brian@example.com"}}, {"node": {"email": "chen@example.com"}}
 		]}}}`,
-		stmts: []string{`SELECT "id", "email" FROM "users" ORDER BY "id" LIMIT 101 []`},
+		stmts: []string{"SELECT `id`, `email` FROM `users` ORDER BY `id` LIMIT 101 []"},
 	})
 }
 
@@ -895,7 +895,7 @@ func TestIntegerRange(t *testing.T) {
 	s.do(t, request{
 		query: `{ labels(where: {rankGT: 1}) { totalCount } }`,
 		want:  `{"data": {"labels": {"totalCount": 2}}}`,
-		stmts: []string{`SELECT COUNT(*) FROM "tags" WHERE "rank" > ? [1]`},
+		stmts: []string{"SELECT COUNT(*) FROM `tags` WHERE `rank` > ? [1]"},
 	})
 	if logged.Len() != 0 {
 		t.Errorf("logged:\n%s", logged)
@@ -930,13 +930,13 @@ func TestCreatePost(t *testing.T) {
 		want: `{"data": {"createPost": {"title": "Epsilon", "status": "DRAFT", "author": {"name": "Brian"}, "tags": {"totalCount": 2}}}}`,
 		stmts: []string{
 			viewerCheck + ` [2]`,
-			`INSERT INTO "posts" ("org_id", "author_id", "title", "status", "views", "keywords") VALUES (?, ?, ?, ?, ?, ?) RETURNING "id" [1 2 Epsilon draft 0 []]`,
-			`SELECT "id" FROM "tags" WHERE "id" IN (?, ?) LIMIT 2 [1 2]`,
-			`INSERT INTO "post_tags" ("post_id", "tag_id") VALUES (?, ?), (?, ?) ON CONFLICT ("post_id", "tag_id") DO NOTHING [6 1 6 2]`,
+			"INSERT INTO `posts` (`org_id`, `author_id`, `title`, `status`, `views`, `keywords`) VALUES (?, ?, ?, ?, ?, ?) RETURNING `id` [1 2 Epsilon draft 0 []]",
+			"SELECT `id` FROM `tags` WHERE `id` IN (?, ?) LIMIT 2 [1 2]",
+			"INSERT INTO `post_tags` (`post_id`, `tag_id`) VALUES (?, ?), (?, ?) ON CONFLICT (`post_id`, `tag_id`) DO NOTHING [6 1 6 2]",
 			// The selection, of the returned row alone: the author, and the
 			// tags' count, through the join table.
-			`SELECT "id", "name" FROM "users" WHERE "id" IN (?) LIMIT 1 [2]`,
-			`SELECT COUNT(*) FROM "tags" WHERE EXISTS (SELECT 1 FROM "post_tags" AS "vx1" WHERE "vx1"."tag_id" = "tags"."id" AND "post_id" IN (?)) [6]`,
+			"SELECT `id`, `name` FROM `users` WHERE `id` IN (?) LIMIT 1 [2]",
+			"SELECT COUNT(*) FROM `tags` WHERE EXISTS (SELECT 1 FROM `post_tags` AS `vx1` WHERE `vx1`.`tag_id` = `tags`.`id` AND `post_id` IN (?)) [6]",
 		},
 	})
 	// Without a viewer, the resolver refuses before the insert; and the input has
@@ -980,14 +980,14 @@ func TestUpdatePost(t *testing.T) {
 		stmts: []string{
 			authorCheck + ` [1 1]`,
 			// The keys of the rows the update writes the edges of.
-			`SELECT "id" FROM "posts" WHERE "id" = ? AND "org_id" = ? LIMIT 2 [1 1]`,
-			`UPDATE "posts" SET "published_at" = ? WHERE "id" = ? AND "org_id" = ? [<nil> 1 1]`,
+			"SELECT `id` FROM `posts` WHERE `id` = ? AND `org_id` = ? LIMIT 2 [1 1]",
+			"UPDATE `posts` SET `published_at` = ? WHERE `id` = ? AND `org_id` = ? [<nil> 1 1]",
 			// The tags to remove the caller may read, then their join rows.
-			`SELECT "id" FROM "tags" WHERE "id" IN (?) LIMIT 1 [1]`,
-			`DELETE FROM "post_tags" WHERE "post_id" = ? AND "tag_id" IN (?) [1 1]`,
+			"SELECT `id` FROM `tags` WHERE `id` IN (?) LIMIT 1 [1]",
+			"DELETE FROM `post_tags` WHERE `post_id` = ? AND `tag_id` IN (?) [1 1]",
 			// The row read back, as written, and the selection's tags.
-			selPosts + ` WHERE "id" = ? LIMIT 2 [1]`,
-			tags + ` WHERE EXISTS (SELECT 1 FROM "post_tags" AS "vx1" WHERE "vx1"."tag_id" = "tags"."id" AND "post_id" IN (?)) ORDER BY "id" LIMIT 101 [1]`,
+			selPosts + " WHERE `id` = ? LIMIT 2 [1]",
+			tags + " WHERE EXISTS (SELECT 1 FROM `post_tags` AS `vx1` WHERE `vx1`.`tag_id` = `tags`.`id` AND `post_id` IN (?)) ORDER BY `id` LIMIT 101 [1]",
 		},
 	})
 	s.do(t, request{
@@ -1060,8 +1060,8 @@ func TestOnlyAuthorWrites(t *testing.T) {
 		query: `{ posts(where: {id: ` + post1 + `}) { edges { node { title author { name } } } } }`,
 		want:  `{"data": {"posts": {"edges": [{"node": {"title": "Alpha", "author": {"name": "Ada"}}}]}}}`,
 		stmts: []string{
-			`SELECT "id", "author_id", "title" FROM "posts" WHERE "id" = ? AND "org_id" = ? ORDER BY "id" LIMIT 101 [1 1]`,
-			`SELECT "id", "name" FROM "users" WHERE "id" IN (?) ORDER BY "id" [1]`,
+			"SELECT `id`, `author_id`, `title` FROM `posts` WHERE `id` = ? AND `org_id` = ? ORDER BY `id` LIMIT 101 [1 1]",
+			"SELECT `id`, `name` FROM `users` WHERE `id` IN (?) ORDER BY `id` [1]",
 		},
 	})
 }
@@ -1077,10 +1077,10 @@ func TestUnlinkOtherOrg(t *testing.T) {
 		query: `mutation { updateLabel(id: "` + label1 + `", input: {removePostIDs: ["` + post5 + `"]}) { name } }`,
 		want:  `{"data": {"updateLabel": {"name": "go"}}}`,
 		stmts: []string{
-			`SELECT "id" FROM "tags" WHERE "id" = ? LIMIT 2 [1]`,
+			"SELECT `id` FROM `tags` WHERE `id` = ? LIMIT 2 [1]",
 			// Post 5 is not acme's: no join row is deleted.
-			`SELECT "id" FROM "posts" WHERE "id" IN (?) AND "org_id" = ? LIMIT 1 [5 1]`,
-			selTags + ` WHERE "id" = ? LIMIT 2 [1]`,
+			"SELECT `id` FROM `posts` WHERE `id` IN (?) AND `org_id` = ? LIMIT 1 [5 1]",
+			selTags + " WHERE `id` = ? LIMIT 2 [1]",
 		},
 	})
 	s.do(t, request{
@@ -1088,14 +1088,14 @@ func TestUnlinkOtherOrg(t *testing.T) {
 		query: `mutation { updateLabel(id: "` + label1 + `", input: {clearPosts: true}) { name } }`,
 		want:  `{"data": {"updateLabel": {"name": "go"}}}`,
 		stmts: []string{
-			`SELECT "id" FROM "tags" WHERE "id" = ? LIMIT 2 [1]`,
+			"SELECT `id` FROM `tags` WHERE `id` = ? LIMIT 2 [1]",
 			// The label's join rows a page at a time, the posts of them
 			// acme may read (the join table has no scope of its own, so
 			// post 5's row is among them), and only their join rows.
-			`SELECT "post_id", "tag_id" FROM "post_tags" WHERE "tag_id" = ? ORDER BY "tag_id", "post_id" LIMIT 500 [1]`,
-			`SELECT "id" FROM "posts" WHERE "id" IN (?, ?) AND "org_id" = ? LIMIT 2 [1 5 1]`,
-			`DELETE FROM "post_tags" WHERE "tag_id" = ? AND "post_id" IN (?) [1 1]`,
-			selTags + ` WHERE "id" = ? LIMIT 2 [1]`,
+			"SELECT `post_id`, `tag_id` FROM `post_tags` WHERE `tag_id` = ? ORDER BY `tag_id`, `post_id` LIMIT 500 [1]",
+			"SELECT `id` FROM `posts` WHERE `id` IN (?, ?) AND `org_id` = ? LIMIT 2 [1 5 1]",
+			"DELETE FROM `post_tags` WHERE `tag_id` = ? AND `post_id` IN (?) [1 1]",
+			selTags + " WHERE `id` = ? LIMIT 2 [1]",
 		},
 	})
 	s.do(t, request{
@@ -1103,7 +1103,7 @@ func TestUnlinkOtherOrg(t *testing.T) {
 		query: `{ posts(where: {id: ` + post5 + `}) { edges { node { tags { edges { node { name } } } } } } }`,
 		want:  `{"data": {"posts": {"edges": [{"node": {"tags": {"edges": [{"node": {"name": "go"}}]}}}]}}}`,
 		stmts: []string{
-			`SELECT "id", "author_id" FROM "posts" WHERE "id" = ? AND "org_id" = ? ORDER BY "id" LIMIT 101 [5 2]`,
+			"SELECT `id`, `author_id` FROM `posts` WHERE `id` = ? AND `org_id` = ? ORDER BY `id` LIMIT 101 [5 2]",
 			tagsOf("?") + ` [5 101]`,
 		},
 	})
@@ -1112,7 +1112,7 @@ func TestUnlinkOtherOrg(t *testing.T) {
 		query: `{ posts(where: {id: ` + post1 + `}) { edges { node { tags { edges { node { name } } } } } } }`,
 		want:  `{"data": {"posts": {"edges": [{"node": {"tags": {"edges": [{"node": {"name": "graphql"}}]}}}]}}}`,
 		stmts: []string{
-			`SELECT "id", "author_id" FROM "posts" WHERE "id" = ? AND "org_id" = ? ORDER BY "id" LIMIT 101 [1 1]`,
+			"SELECT `id`, `author_id` FROM `posts` WHERE `id` = ? AND `org_id` = ? ORDER BY `id` LIMIT 101 [1 1]",
 			tagsOf("?") + ` [1 101]`,
 		},
 	})
@@ -1130,16 +1130,16 @@ func TestLinkOtherOrg(t *testing.T) {
 		want: `{"errors": [{"message": "edge posts: no node has this ID", "path": ["createLabel"], "extensions": {"code": "NOT_FOUND"}}],
 			"data": null}`,
 		stmts: []string{
-			`INSERT INTO "tags" ("name", "rank") VALUES (?, ?) RETURNING "id" [rust 4]`,
+			"INSERT INTO `tags` (`name`, `rank`) VALUES (?, ?) RETURNING `id` [rust 4]",
 			// Post 5 is not acme's: no join row is inserted.
-			`SELECT "id" FROM "posts" WHERE "id" IN (?) AND "org_id" = ? LIMIT 1 [5 1]`,
+			"SELECT `id` FROM `posts` WHERE `id` IN (?) AND `org_id` = ? LIMIT 1 [5 1]",
 		},
 	})
 	s.do(t, request{
 		org:   "1",
 		query: `{ labels(first: 10, where: {name: "rust"}) { totalCount } }`,
 		want:  `{"data": {"labels": {"totalCount": 0}}}`,
-		stmts: []string{`SELECT COUNT(*) FROM "tags" WHERE "name" = ? [rust]`},
+		stmts: []string{"SELECT COUNT(*) FROM `tags` WHERE `name` = ? [rust]"},
 	})
 }
 
@@ -1162,7 +1162,7 @@ func TestDeleteOtherOrg(t *testing.T) {
 		query: `{ posts(where: {id: ` + post5 + `}) { edges { node { title tags { edges { node { name } } } } } } }`,
 		want:  `{"data": {"posts": {"edges": [{"node": {"title": "Globex plans", "tags": {"edges": [{"node": {"name": "go"}}]}}}]}}}`,
 		stmts: []string{
-			`SELECT "id", "author_id", "title" FROM "posts" WHERE "id" = ? AND "org_id" = ? ORDER BY "id" LIMIT 101 [5 2]`,
+			"SELECT `id`, `author_id`, `title` FROM `posts` WHERE `id` = ? AND `org_id` = ? ORDER BY `id` LIMIT 101 [5 2]",
 			tagsOf("?") + ` [5 101]`,
 		},
 	})
@@ -1191,7 +1191,7 @@ func TestDeletePost(t *testing.T) {
 		want:  `{"data": {"deletePost": "` + post1 + `"}}`,
 		stmts: []string{
 			authorCheck + ` [1 1]`,
-			`DELETE FROM "posts" WHERE "id" = ? AND "org_id" = ? [1 1]`,
+			"DELETE FROM `posts` WHERE `id` = ? AND `org_id` = ? [1 1]",
 		},
 	})
 	if n := links(); n != 0 {
@@ -1201,7 +1201,7 @@ func TestDeletePost(t *testing.T) {
 		org:   "1",
 		query: `{ posts(where: {id: ` + post1 + `}) { totalCount } }`,
 		want:  `{"data": {"posts": {"totalCount": 0}}}`,
-		stmts: []string{`SELECT COUNT(*) FROM "posts" WHERE "id" = ? AND "org_id" = ? [1 1]`},
+		stmts: []string{"SELECT COUNT(*) FROM `posts` WHERE `id` = ? AND `org_id` = ? [1 1]"},
 	})
 }
 
@@ -1217,14 +1217,14 @@ func TestMutationTransaction(t *testing.T) {
 		want: `{"errors": [{"message": "unique constraint violated", "path": ["b"], "extensions": {"code": "BAD_USER_INPUT"}}],
 			"data": null}`,
 		stmts: []string{
-			`INSERT INTO "tags" ("name", "rank") VALUES (?, ?) RETURNING "id" [rust 4]`,
-			`INSERT INTO "tags" ("name", "rank") VALUES (?, ?) RETURNING "id" [go 5]`,
+			"INSERT INTO `tags` (`name`, `rank`) VALUES (?, ?) RETURNING `id` [rust 4]",
+			"INSERT INTO `tags` (`name`, `rank`) VALUES (?, ?) RETURNING `id` [go 5]",
 		},
 	})
 	s.do(t, request{
 		query: `{ labels(where: {name: "rust"}) { totalCount } }`,
 		want:  `{"data": {"labels": {"totalCount": 0}}}`,
-		stmts: []string{`SELECT COUNT(*) FROM "tags" WHERE "name" = ? [rust]`},
+		stmts: []string{"SELECT COUNT(*) FROM `tags` WHERE `name` = ? [rust]"},
 	})
 }
 
@@ -1244,7 +1244,7 @@ func TestCreateUserDirective(t *testing.T) {
 		role:  "admin",
 		query: create,
 		want:  `{"data": {"createUser": {"name": "Dana", "role": "MEMBER"}}}`,
-		stmts: []string{`INSERT INTO "users" ("name", "email", "role", "joined_at", "password_hash") VALUES (?, ?, ?, ?, ?) RETURNING "id" [Dana dana@example.com member 2026-07-01 09:00:00 +0000 UTC <hash>]`},
+		stmts: []string{"INSERT INTO `users` (`name`, `email`, `role`, `joined_at`, `password_hash`) VALUES (?, ?, ?, ?, ?) RETURNING `id` [Dana dana@example.com member 2026-07-01 09:00:00 +0000 UTC <hash>]"},
 	})
 	s.do(t, request{
 		role:  "admin",

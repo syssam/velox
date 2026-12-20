@@ -21,6 +21,9 @@ import (
 // allColsMy is allCols quoted for MySQL.
 var allColsMy = strings.ReplaceAll(allCols, `"`, "`")
 
+// allColsSQ is allCols quoted for SQLite, which quotes names as MySQL does.
+var allColsSQ = allColsMy
+
 // recNewRow is invoiceRow(id) after Total.Add(1) at t1.
 func recNewRow(id int64, at time.Time) []any {
 	r := invoiceRow(id)
@@ -52,8 +55,8 @@ func TestRecordUpdateSQL(t *testing.T) {
 		"COMMIT",
 	}}, {velox.SQLite, []string{
 		"BEGIN",
-		`SELECT ` + allCols + ` FROM "invoices" WHERE "total" < ? AND "org_id" = ? ORDER BY "id"`,
-		`UPDATE "invoices" SET "total" = "total" + ?, "updated_at" = ? WHERE "total" < ? AND "org_id" = ? AND "id" IN (?, ?) RETURNING ` + allCols,
+		`SELECT ` + allColsSQ + " FROM `invoices` WHERE `total` < ? AND `org_id` = ? ORDER BY `id`",
+		"UPDATE `invoices` SET `total` = `total` + ?, `updated_at` = ? WHERE `total` < ? AND `org_id` = ? AND `id` IN (?, ?) RETURNING " + allColsSQ,
 		"COMMIT",
 	}}, {velox.MySQL, []string{
 		"BEGIN",
@@ -116,8 +119,8 @@ func TestRecordDeleteSQL(t *testing.T) {
 		"COMMIT",
 	}}, {velox.SQLite, []string{
 		"BEGIN",
-		`SELECT ` + allCols + ` FROM "invoices" WHERE "org_id" = ? ORDER BY "id"`,
-		`DELETE FROM "invoices" WHERE "org_id" = ? AND "id" IN (?, ?) RETURNING "id"`,
+		`SELECT ` + allColsSQ + " FROM `invoices` WHERE `org_id` = ? ORDER BY `id`",
+		"DELETE FROM `invoices` WHERE `org_id` = ? AND `id` IN (?, ?) RETURNING `id`",
 		"COMMIT",
 	}}, {velox.MySQL, []string{
 		"BEGIN",
@@ -191,9 +194,9 @@ func TestRecordUpdateOne(t *testing.T) {
 		"COMMIT",
 	}}, {velox.SQLite, []string{
 		"BEGIN",
-		`SELECT ` + allCols + ` FROM "invoices" WHERE "id" = ? ORDER BY "id"`,
-		`UPDATE "invoices" SET "total" = ?, "updated_at" = ? WHERE "id" = ? AND "id" IN (?) RETURNING ` + allCols,
-		`SELECT ` + allCols + ` FROM "invoices" WHERE "id" = ? LIMIT 2`,
+		`SELECT ` + allColsSQ + " FROM `invoices` WHERE `id` = ? ORDER BY `id`",
+		"UPDATE `invoices` SET `total` = ?, `updated_at` = ? WHERE `id` = ? AND `id` IN (?) RETURNING " + allColsSQ,
+		`SELECT ` + allColsSQ + " FROM `invoices` WHERE `id` = ? LIMIT 2",
 		"COMMIT",
 	}}, {velox.MySQL, []string{
 		"BEGIN",

@@ -20,22 +20,22 @@ func TestNullsOrderSQL(t *testing.T) {
 		pg, mysql, sqlit string
 	}{
 		{I.PaidAt.Asc().NullsFirst(),
-			`"paid_at" NULLS FIRST`, "`paid_at` IS NULL DESC, `paid_at`", `"paid_at" NULLS FIRST`},
+			`"paid_at" NULLS FIRST`, "`paid_at` IS NULL DESC, `paid_at`", "`paid_at` NULLS FIRST"},
 		{I.PaidAt.Asc().NullsLast(),
-			`"paid_at" NULLS LAST`, "`paid_at` IS NULL, `paid_at`", `"paid_at" NULLS LAST`},
+			`"paid_at" NULLS LAST`, "`paid_at` IS NULL, `paid_at`", "`paid_at` NULLS LAST"},
 		{I.PaidAt.Desc().NullsFirst(),
-			`"paid_at" DESC NULLS FIRST`, "`paid_at` IS NULL DESC, `paid_at` DESC", `"paid_at" DESC NULLS FIRST`},
+			`"paid_at" DESC NULLS FIRST`, "`paid_at` IS NULL DESC, `paid_at` DESC", "`paid_at` DESC NULLS FIRST"},
 		{I.PaidAt.Desc().NullsLast(),
-			`"paid_at" DESC NULLS LAST`, "`paid_at` IS NULL, `paid_at` DESC", `"paid_at" DESC NULLS LAST`},
+			`"paid_at" DESC NULLS LAST`, "`paid_at` IS NULL, `paid_at` DESC", "`paid_at` DESC NULLS LAST"},
 		// The later call wins.
 		{I.PaidAt.Desc().NullsFirst().NullsLast(),
-			`"paid_at" DESC NULLS LAST`, "`paid_at` IS NULL, `paid_at` DESC", `"paid_at" DESC NULLS LAST`},
+			`"paid_at" DESC NULLS LAST`, "`paid_at` IS NULL, `paid_at` DESC", "`paid_at` DESC NULLS LAST"},
 		// A column that cannot be NULL is ordered as without it.
-		{I.Total.Desc().NullsLast(), `"total" DESC`, "`total` DESC", `"total" DESC`},
+		{I.Total.Desc().NullsLast(), `"total" DESC`, "`total` DESC", "`total` DESC"},
 	} {
 		for d, want := range map[velox.Dialect]string{velox.Postgres: c.pg, velox.MySQL: c.mysql, velox.SQLite: c.sqlit} {
 			key := "`id`"
-			if d != velox.MySQL {
+			if d == velox.Postgres {
 				key = `"id"`
 			}
 			text, _ := sqlOK(t)(openFake(d, &fakeconn.Exec{}).Query[testmodel.Invoice]().OrderBy(c.o, I.ID.Asc()).Limit(10).SQL(ctx))
@@ -52,7 +52,7 @@ func TestNullsOrderUnsetIsUnchanged(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: ` ORDER BY "paid_at" DESC, "id"`,
 		velox.MySQL:    " ORDER BY `paid_at` IS NULL DESC, `paid_at` DESC, `id`",
-		velox.SQLite:   ` ORDER BY "paid_at" IS NULL DESC, "paid_at" DESC, "id"`,
+		velox.SQLite:   " ORDER BY `paid_at` IS NULL DESC, `paid_at` DESC, `id`",
 	} {
 		text, _ := sqlOK(t)(openFake(d, &fakeconn.Exec{}).Query[testmodel.Invoice]().OrderBy(I.PaidAt.Desc(), I.ID.Asc()).Limit(10).SQL(ctx))
 		if !strings.HasSuffix(text, want+" LIMIT 10") {
@@ -68,7 +68,7 @@ func TestNullsOrderJoined(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: ` ORDER BY "vxj1"."paid_at" NULLS FIRST, "vxj1"."total" DESC NULLS LAST`,
 		velox.MySQL:    " ORDER BY `vxj1`.`paid_at` IS NULL DESC, `vxj1`.`paid_at`, `vxj1`.`total` IS NULL, `vxj1`.`total` DESC",
-		velox.SQLite:   ` ORDER BY "vxj1"."paid_at" NULLS FIRST, "vxj1"."total" DESC NULLS LAST`,
+		velox.SQLite:   " ORDER BY `vxj1`.`paid_at` NULLS FIRST, `vxj1`.`total` DESC NULLS LAST",
 	} {
 		q := openFake(d, &fakeconn.Exec{}).Query[testmodel.Item]().LeftJoin(It.Invoice).
 			OrderBy(It.Invoice.By(I.PaidAt.Asc().NullsFirst()), It.Invoice.By(I.Total.Desc().NullsLast()))
@@ -89,7 +89,7 @@ func TestNullsOrderExprArgs(t *testing.T) {
 		args []any
 	}{
 		{velox.Postgres, ` ORDER BY (NULLIF("org_id" % $1, $2)) DESC NULLS LAST LIMIT 10`, []any{int64(3), int64(0)}},
-		{velox.SQLite, ` ORDER BY (NULLIF("org_id" % ?, ?)) DESC NULLS LAST LIMIT 10`, []any{int64(3), int64(0)}},
+		{velox.SQLite, " ORDER BY (NULLIF(`org_id` % ?, ?)) DESC NULLS LAST LIMIT 10", []any{int64(3), int64(0)}},
 		{velox.MySQL, " ORDER BY (NULLIF(`org_id` % ?, ?)) IS NULL, (NULLIF(`org_id` % ?, ?)) DESC LIMIT 10", []any{int64(3), int64(0), int64(3), int64(0)}},
 	} {
 		text, args := sqlOK(t)(openFake(c.d, &fakeconn.Exec{}).Query[testmodel.Invoice]().OrderBy(calc.Desc().NullsLast()).Limit(10).SQL(ctx))

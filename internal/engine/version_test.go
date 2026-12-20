@@ -25,8 +25,8 @@ func TestVersionSQL(t *testing.T) {
 			"UPDATE `papers` SET `title` = ?, `version` = `version` + ? WHERE `id` = ? AND `version` = ?",
 			"INSERT INTO `papers` (`id`, `title`, `version`) VALUES (?, ?, ?) AS new ON DUPLICATE KEY UPDATE `title` = new.`title`, `version` = `papers`.`version` + 1"},
 		{velox.SQLite,
-			`UPDATE "papers" SET "title" = ?, "version" = CASE WHEN typeof("version" + ?) = 'real' THEN abs(-9223372036854775808) ELSE "version" + ? END WHERE "id" = ? AND "version" = ?`,
-			`INSERT INTO "papers" ("id", "title", "version") VALUES (?, ?, ?) ON CONFLICT ("id") DO UPDATE SET "title" = EXCLUDED."title", "version" = "papers"."version" + 1`},
+			"UPDATE `papers` SET `title` = ?, `version` = CASE WHEN typeof(`version` + ?) = 'real' THEN abs(-9223372036854775808) ELSE `version` + ? END WHERE `id` = ? AND `version` = ?",
+			"INSERT INTO `papers` (`id`, `title`, `version`) VALUES (?, ?, ?) ON CONFLICT (`id`) DO UPDATE SET `title` = EXCLUDED.`title`, `version` = `papers`.`version` + 1"},
 	} {
 		db := openFake(c.d, &fakeconn.Exec{})
 		p := testmodel.Paper{Title: "t", Version: 3}

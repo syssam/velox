@@ -44,7 +44,7 @@ func TestSelectSQL(t *testing.T) {
 			"SELECT `org_id`, SUM(`total`), COUNT(*) FROM `invoices` WHERE `paid` = 1 GROUP BY `org_id` HAVING (SUM(`total`) > ?) ORDER BY SUM(`total`) IS NULL DESC, SUM(`total`) DESC LIMIT 10",
 			[]any{100}},
 		{velox.SQLite,
-			`SELECT "org_id", SUM("total"), COUNT(*) FROM "invoices" WHERE "paid" = 1 GROUP BY "org_id" HAVING (SUM("total") > ?) ORDER BY SUM("total") IS NULL DESC, SUM("total") DESC LIMIT 10`,
+			"SELECT `org_id`, SUM(`total`), COUNT(*) FROM `invoices` WHERE `paid` = 1 GROUP BY `org_id` HAVING (SUM(`total`) > ?) ORDER BY SUM(`total`) IS NULL DESC, SUM(`total`) DESC LIMIT 10",
 			[]any{100}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
@@ -130,8 +130,8 @@ func TestSelectRepeatedTermPlaceholders(t *testing.T) {
 				`GROUP BY (date_trunc('month', "created_at" AT TIME ZONE $2)) ORDER BY (date_trunc('month', "created_at" AT TIME ZONE $1)) LIMIT 10`,
 			[]any{"UTC", "Asia/Hong_Kong"}},
 		{velox.SQLite, "UTC",
-			`SELECT (date_trunc('month', "created_at" AT TIME ZONE ?)) AS "m", COUNT(*) FROM "invoices" ` +
-				`GROUP BY (date_trunc('month', "created_at" AT TIME ZONE ?)) ORDER BY (date_trunc('month', "created_at" AT TIME ZONE ?)) IS NULL, (date_trunc('month', "created_at" AT TIME ZONE ?)) LIMIT 10`,
+			"SELECT (date_trunc('month', `created_at` AT TIME ZONE ?)) AS `m`, COUNT(*) FROM `invoices` " +
+				"GROUP BY (date_trunc('month', `created_at` AT TIME ZONE ?)) ORDER BY (date_trunc('month', `created_at` AT TIME ZONE ?)) IS NULL, (date_trunc('month', `created_at` AT TIME ZONE ?)) LIMIT 10",
 			[]any{"UTC", "UTC", "UTC", "UTC"}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
@@ -293,8 +293,8 @@ func TestHavingRepeatedTerm(t *testing.T) {
 			"HAVING (MIN((`org_id` * ?)) > ?) AND (SUM((`org_id` * ?)) > ?) LIMIT 10", []any{10, 10, 10, 15, 10, 5}},
 		{velox.MySQL, 100, "SELECT ANY_VALUE((`org_id` * ?)), COUNT(*) FROM `invoices` GROUP BY (`org_id` * ?) " +
 			"HAVING ((`org_id` * ?) > ?) AND (SUM((`org_id` * ?)) > ?) LIMIT 10", []any{10, 10, 100, 15, 100, 5}},
-		{velox.SQLite, 10, `SELECT ("org_id" * ?), COUNT(*) FROM "invoices" GROUP BY ("org_id" * ?) ` +
-			`HAVING (("org_id" * ?) > ?) AND (SUM(("org_id" * ?)) > ?) LIMIT 10`, []any{10, 10, 10, 15, 10, 5}},
+		{velox.SQLite, 10, "SELECT (`org_id` * ?), COUNT(*) FROM `invoices` GROUP BY (`org_id` * ?) " +
+			"HAVING ((`org_id` * ?) > ?) AND (SUM((`org_id` * ?)) > ?) LIMIT 10", []any{10, 10, 10, 15, 10, 5}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
 		// The other value's shape first, on the same DB: the two share the
@@ -416,7 +416,7 @@ func TestOrderByExpression(t *testing.T) {
 	}{
 		{velox.Postgres, `SELECT "id" FROM "invoices" ORDER BY (LOWER("number")), "id" DESC LIMIT 5`},
 		{velox.MySQL, "SELECT `id` FROM `invoices` ORDER BY (LOWER(`number`)) IS NULL, (LOWER(`number`)), `id` DESC LIMIT 5"},
-		{velox.SQLite, `SELECT "id" FROM "invoices" ORDER BY (LOWER("number")) IS NULL, (LOWER("number")), "id" DESC LIMIT 5`},
+		{velox.SQLite, "SELECT `id` FROM `invoices` ORDER BY (LOWER(`number`)) IS NULL, (LOWER(`number`)), `id` DESC LIMIT 5"},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
 		text, _, err := db.Query[inv]().Columns(I.ID).

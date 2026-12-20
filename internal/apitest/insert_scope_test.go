@@ -150,10 +150,11 @@ func TestInsertAllPreparesEveryRow(t *testing.T) {
 func TestUpsertGetsThePolicy(t *testing.T) {
 	for _, c := range []struct {
 		d     velox.Dialect
+		head  string
 		where string
 	}{
-		{velox.Postgres, `($1, $2, $3, $4, $5, $6) ON CONFLICT ("org_id", "title") DO UPDATE SET "done" = EXCLUDED."done" WHERE "tickets"."org_id" = $7 AND "tickets"."owner" = $8 AND "tickets"."owner" = $9 RETURNING "id"`},
-		{velox.SQLite, `(?, ?, ?, ?, ?, ?) ON CONFLICT ("org_id", "title") DO UPDATE SET "done" = EXCLUDED."done" WHERE "tickets"."org_id" = ? AND "tickets"."owner" = ? AND "tickets"."owner" = ? RETURNING "id"`},
+		{velox.Postgres, `INSERT INTO "tickets" (` + ticketInsertCols + `) VALUES `, `($1, $2, $3, $4, $5, $6) ON CONFLICT ("org_id", "title") DO UPDATE SET "done" = EXCLUDED."done" WHERE "tickets"."org_id" = $7 AND "tickets"."owner" = $8 AND "tickets"."owner" = $9 RETURNING "id"`},
+		{velox.SQLite, "INSERT INTO `tickets` (" + tkInsertMy + ") VALUES ", "(?, ?, ?, ?, ?, ?) ON CONFLICT (`org_id`, `title`) DO UPDATE SET `done` = EXCLUDED.`done` WHERE `tickets`.`org_id` = ? AND `tickets`.`owner` = ? AND `tickets`.`owner` = ? RETURNING `id`"},
 	} {
 		// Twice: the second statement's text comes from the render cache.
 		for range 2 {
@@ -163,7 +164,7 @@ func TestUpsertGetsThePolicy(t *testing.T) {
 			if err := db.Insert(&tk).OnConflict(Tk.OrgID, Tk.Title).Update(Tk.Done).Exec(as("ann", 7)); err != nil {
 				t.Fatal(err)
 			}
-			wantSent(t, e, `INSERT INTO "tickets" (`+ticketInsertCols+`) VALUES `+c.where,
+			wantSent(t, e, c.head+c.where,
 				"ann", int64(7), "ann", "t", false, int64(0), int64(7), "ann", "ann")
 		}
 	}

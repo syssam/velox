@@ -238,6 +238,8 @@ func TestScopedSQLGolden(t *testing.T) {
 		pgCols    = `"id", "created_by", "org_id", "owner", "title", "done", "invoice_id", "parent_id"`
 		insCols   = `"id", "created_by", "org_id", "owner", "title", "done", "invoice_id"` // a nil parent_id is left out (ADR 0093)
 		mysqlCols = "`id`, `created_by`, `org_id`, `owner`, `title`, `done`, `invoice_id`, `parent_id`"
+		sqCols    = mysqlCols                                                              // SQLite quotes names as MySQL does
+		sqInsCols = "`id`, `created_by`, `org_id`, `owner`, `title`, `done`, `invoice_id`" // insCols for SQLite
 	)
 	type golden struct {
 		sql  string
@@ -272,15 +274,15 @@ func TestScopedSQLGolden(t *testing.T) {
 			// MySQL refuses this upsert (TestUpsertOnMySQL).
 		},
 		{d: velox.SQLite,
-			selectHas: golden{`SELECT ` + pgCols + ` FROM "tickets" WHERE EXISTS (SELECT 1 FROM "tickets" AS "vx1" WHERE "vx1"."id" = "tickets"."parent_id" AND "org_id" = ? AND "owner" = ?) AND "org_id" = ? AND "owner" = ? LIMIT 10`,
+			selectHas: golden{"SELECT " + sqCols + " FROM `tickets` WHERE EXISTS (SELECT 1 FROM `tickets` AS `vx1` WHERE `vx1`.`id` = `tickets`.`parent_id` AND `org_id` = ? AND `owner` = ?) AND `org_id` = ? AND `owner` = ? LIMIT 10",
 				[]any{int64(7), "ann", int64(7), "ann"}},
-			count: golden{`SELECT COUNT(*) FROM "tickets" WHERE "done" = 0 AND "org_id" = ? AND "owner" = ?`,
+			count: golden{"SELECT COUNT(*) FROM `tickets` WHERE `done` = 0 AND `org_id` = ? AND `owner` = ?",
 				[]any{int64(7), "ann"}},
-			update: golden{`UPDATE "tickets" SET "title" = ? WHERE "id" = ? AND "org_id" = ? AND "owner" = ? AND "owner" = ?`,
+			update: golden{"UPDATE `tickets` SET `title` = ? WHERE `id` = ? AND `org_id` = ? AND `owner` = ? AND `owner` = ?",
 				[]any{"new", int64(1), int64(7), "ann", "ann"}},
-			del: golden{`DELETE FROM "tickets" WHERE "id" = ? AND "done" = 1 AND "org_id" = ? AND "owner" = ? AND "owner" = ?`,
+			del: golden{"DELETE FROM `tickets` WHERE `id` = ? AND `done` = 1 AND `org_id` = ? AND `owner` = ? AND `owner` = ?",
 				[]any{int64(1), int64(7), "ann", "ann"}},
-			upsert: golden{`INSERT INTO "tickets" (` + insCols + `) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT ("org_id", "title") DO UPDATE SET "done" = EXCLUDED."done" WHERE "tickets"."org_id" = ? AND "tickets"."owner" = ? AND "tickets"."owner" = ?`,
+			upsert: golden{"INSERT INTO `tickets` (" + sqInsCols + ") VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (`org_id`, `title`) DO UPDATE SET `done` = EXCLUDED.`done` WHERE `tickets`.`org_id` = ? AND `tickets`.`owner` = ? AND `tickets`.`owner` = ?",
 				[]any{int64(1), "ann", int64(7), "ann", "t", false, int64(2), int64(7), "ann", "ann"}},
 		},
 	} {

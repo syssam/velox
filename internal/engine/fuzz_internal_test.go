@@ -9,7 +9,7 @@ import (
 // halves the doubled ones; ok is false when s is not one quoted identifier.
 func unquote(d Dialect, s string) (string, bool) {
 	q := byte('"')
-	if d == MySQL {
+	if d != Postgres {
 		q = '`'
 	}
 	if len(s) < 2 || s[0] != q || s[len(s)-1] != q {

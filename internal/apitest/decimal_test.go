@@ -22,7 +22,7 @@ func TestDecimalAddSQL(t *testing.T) {
 	}{
 		{velox.MySQL, "UPDATE `ledgers` SET `amount` = `amount` + CAST(? AS DECIMAL(19,4)), `fee` = `fee` - CAST(? AS DECIMAL(19,4)) WHERE `id` = ?"},
 		{velox.Postgres, `UPDATE "ledgers" SET "amount" = "amount" + $1, "fee" = "fee" - $2 WHERE "id" = $3`},
-		{velox.SQLite, `UPDATE "ledgers" SET "amount" = "amount" + ?, "fee" = "fee" - ? WHERE "id" = ?`},
+		{velox.SQLite, "UPDATE `ledgers` SET `amount` = `amount` + ?, `fee` = `fee` - ? WHERE `id` = ?"},
 	} {
 		t.Run(c.d.String(), func(t *testing.T) {
 			e := &fakeconn.Exec{Affected: 1}
@@ -47,16 +47,16 @@ func TestDecimalTermSQL(t *testing.T) {
 	L := testmodel.Ledgers
 	type led = testmodel.Ledger
 	net := func() velox.Term[led] { return velox.Calc[led]("? * ?", L.Amount, 3) }
-	const x = `("amount" * ?)`
+	const x = "(`amount` * ?)"
 	for _, c := range []struct {
 		d    velox.Dialect
 		term velox.Term[led]
 		want string
 	}{
-		{velox.SQLite, net().Decimal().Sum().As("s"), `SELECT CASE WHEN typeof(SUM(` + x + `)) = 'real' THEN CAST(printf('%!.15g', SUM(` + x + `)) AS REAL) ELSE SUM(` + x + `) END AS "s" FROM "ledgers" LIMIT 1`},
-		{velox.SQLite, net().Decimal().As("n").Avg(), `SELECT CASE WHEN typeof(AVG(` + x + `)) = 'real' THEN CAST(printf('%!.15g', AVG(` + x + `)) AS REAL) ELSE AVG(` + x + `) END FROM "ledgers" LIMIT 1`},
-		{velox.SQLite, net().Sum(), `SELECT SUM(` + x + `) FROM "ledgers" LIMIT 1`},
-		{velox.SQLite, net().Decimal().Min(), `SELECT MIN(` + x + `) FROM "ledgers" LIMIT 1`},
+		{velox.SQLite, net().Decimal().Sum().As("s"), `SELECT CASE WHEN typeof(SUM(` + x + `)) = 'real' THEN CAST(printf('%!.15g', SUM(` + x + `)) AS REAL) ELSE SUM(` + x + ") END AS `s` FROM `ledgers` LIMIT 1"},
+		{velox.SQLite, net().Decimal().As("n").Avg(), `SELECT CASE WHEN typeof(AVG(` + x + `)) = 'real' THEN CAST(printf('%!.15g', AVG(` + x + `)) AS REAL) ELSE AVG(` + x + ") END FROM `ledgers` LIMIT 1"},
+		{velox.SQLite, net().Sum(), `SELECT SUM(` + x + ") FROM `ledgers` LIMIT 1"},
+		{velox.SQLite, net().Decimal().Min(), `SELECT MIN(` + x + ") FROM `ledgers` LIMIT 1"},
 		{velox.Postgres, net().Decimal().Sum(), `SELECT SUM(("amount" * $1)) FROM "ledgers" LIMIT 1`},
 	} {
 		db := openFake(c.d, &fakeconn.Exec{})
@@ -92,17 +92,17 @@ func TestDecimalTermSQL(t *testing.T) {
 // always sent.
 func TestDecimalSQLiteSQL(t *testing.T) {
 	L := testmodel.Ledgers
-	const sum = `CASE WHEN typeof(SUM("amount")) = 'real' THEN CAST(printf('%!.15g', SUM("amount")) AS REAL) ELSE SUM("amount") END`
+	const sum = "CASE WHEN typeof(SUM(`amount`)) = 'real' THEN CAST(printf('%!.15g', SUM(`amount`)) AS REAL) ELSE SUM(`amount`) END"
 	for _, c := range []struct {
 		d    velox.Dialect
 		want []string
 		args []any
 	}{
 		{velox.SQLite, []string{
-			`SELECT ` + sum + ` FROM "ledgers"`,
-			`SELECT CASE WHEN typeof(AVG("amount")) = 'real' THEN CAST(printf('%!.15g', AVG("amount")) AS REAL) ELSE AVG("amount") END FROM "ledgers"`,
-			`SELECT "id", ` + sum + ` FROM "ledgers" GROUP BY "id" ORDER BY "id"`,
-			`SELECT ` + sum + `, SUM("id"), MIN("amount") FROM "ledgers" GROUP BY "fee" HAVING (` + sum + ` > ?) AND ("amount" * 2 > ?) AND ("fee" = ?) LIMIT 5`,
+			`SELECT ` + sum + " FROM `ledgers`",
+			"SELECT CASE WHEN typeof(AVG(`amount`)) = 'real' THEN CAST(printf('%!.15g', AVG(`amount`)) AS REAL) ELSE AVG(`amount`) END FROM `ledgers`",
+			"SELECT `id`, " + sum + " FROM `ledgers` GROUP BY `id` ORDER BY `id`",
+			`SELECT ` + sum + ", SUM(`id`), MIN(`amount`) FROM `ledgers` GROUP BY `fee` HAVING (" + sum + " > ?) AND (`amount` * 2 > ?) AND (`fee` = ?) LIMIT 5",
 		}, []any{int64(10), 1.5, "x"}},
 		{velox.Postgres, []string{
 			`SELECT SUM("amount") FROM "ledgers"`,

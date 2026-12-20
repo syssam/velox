@@ -25,7 +25,7 @@ func TestRenderSetExpr(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: `UPDATE "invoices" SET "total" = (COALESCE("total", 0) * $1), "number" = $2 WHERE "org_id" = $3`,
 		velox.MySQL:    "UPDATE `invoices` SET `total` = (COALESCE(`total`, 0) * ?), `number` = ? WHERE `org_id` = ?",
-		velox.SQLite:   `UPDATE "invoices" SET "total" = (COALESCE("total", 0) * ?), "number" = ? WHERE "org_id" = ?`,
+		velox.SQLite:   "UPDATE `invoices` SET `total` = (COALESCE(`total`, 0) * ?), `number` = ? WHERE `org_id` = ?",
 	} {
 		got, args := render(d, setExprStmt(x))
 		if got != want {

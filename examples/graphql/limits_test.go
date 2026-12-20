@@ -126,7 +126,7 @@ func TestLargeQueriesPass(t *testing.T) {
 	large := `query Large { ` + repeat(200, func(i int) string {
 		return fmt.Sprintf("a%d: users(first: 2) { edges { cursor node { id name id ...U } } pageInfo { hasNextPage } }", i)
 	}) + ` } fragment U on User { id name role joinedAt posts(first: 1) { totalCount } }`
-	if got := s.postQuery(t, large); !strings.HasPrefix(got, `{"data":{"a0":`) || strings.Contains(got, `"errors"`) {
+	if got := s.postQuery(t, large); !strings.HasPrefix(got, `{"data":{"a0":`) || strings.Contains(got, "`errors`") {
 		t.Errorf("a large query, of %d B: %.300s", len(large), got)
 	}
 	s.seedRows(t, 100)
@@ -142,7 +142,7 @@ func TestLargeQueriesPass(t *testing.T) {
 		var got string
 		n, d := allocated(func() { got = s.postQuery(t, codegen) })
 		t.Logf("%s: %d B: %.1f MB, %v", name, len(codegen), float64(n)/(1<<20), d.Round(time.Millisecond))
-		if !strings.HasPrefix(got, `{"data":{"users":`) || strings.Contains(got, `"errors"`) {
+		if !strings.HasPrefix(got, `{"data":{"users":`) || strings.Contains(got, "`errors`") {
 			t.Errorf("%s: %.300s", name, got)
 		}
 		if n > c.mb<<20 {
@@ -157,7 +157,7 @@ func TestLargeQueriesPass(t *testing.T) {
 	var got string
 	n, d := allocated(func() { got = s.postQuery(t, two) })
 	t.Logf("two levels of pages: %.1f MB, %v, %d B of response", float64(n)/(1<<20), d.Round(time.Millisecond), len(got))
-	if !strings.HasPrefix(got, `{"data":{"users":`) || strings.Contains(got, `"errors"`) {
+	if !strings.HasPrefix(got, `{"data":{"users":`) || strings.Contains(got, "`errors`") {
 		t.Errorf("two levels of pages: %.300s", got)
 	}
 	if n > 200<<20 {
@@ -235,7 +235,7 @@ func TestMutationStatementsCounted(t *testing.T) {
 		s.mu.Lock()
 		s.stmts = nil
 		s.mu.Unlock()
-		if got := s.postQuery(t, query); strings.Contains(got, `"errors"`) {
+		if got := s.postQuery(t, query); strings.Contains(got, "`errors`") {
 			t.Fatalf("%s: %.300s", in, got)
 		}
 		s.mu.Lock()
@@ -259,7 +259,7 @@ func TestMutationStatementsCounted(t *testing.T) {
 		s.mu.Lock()
 		s.stmts = nil
 		s.mu.Unlock()
-		if got := s.postQuery(t, query); strings.Contains(got, `"errors"`) {
+		if got := s.postQuery(t, query); strings.Contains(got, "`errors`") {
 			t.Fatalf("%s: %.300s", name, got)
 		}
 		s.mu.Lock()

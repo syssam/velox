@@ -20,7 +20,7 @@ func TestOfflineSQL(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: `"vx1"."id" = CASE WHEN "owners"."name" COLLATE "C" ~ '`,
 		velox.MySQL:    "`vx1`.`id` = CASE WHEN `owners`.`name` REGEXP '",
-		velox.SQLite:   `"vx1"."id" = CASE WHEN CAST(CAST("owners"."name" AS INTEGER) AS TEXT) = "owners"."name"`,
+		velox.SQLite:   "`vx1`.`id` = CASE WHEN CAST(CAST(`owners`.`name` AS INTEGER) AS TEXT) = `owners`.`name`",
 	} {
 		db := velox.Open(d, nil)
 		q, _, err := db.Query[fixture.IOwner]().Where(byName).Limit(1).SQL(bg)

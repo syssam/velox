@@ -82,7 +82,7 @@ func TestAfterNullable(t *testing.T) {
 		want, asPG string
 	}{
 		{velox.MySQL, false, " ORDER BY `paid_at` IS NULL, `paid_at`, `id`", ` ORDER BY "paid_at", "id"`},
-		{velox.SQLite, true, ` ORDER BY "paid_at" IS NULL DESC, "paid_at" DESC, "id"`, ` ORDER BY "paid_at" DESC, "id"`},
+		{velox.SQLite, true, " ORDER BY `paid_at` IS NULL DESC, `paid_at` DESC, `id`", ` ORDER BY "paid_at" DESC, "id"`},
 	} {
 		for d, want := range map[velox.Dialect]string{c.d: c.want, velox.Postgres: c.asPG} {
 			o := I.PaidAt.Asc()

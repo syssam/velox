@@ -30,10 +30,10 @@ func TestJSONArrayHasFieldKeySQL(t *testing.T) {
 				"CASE WHEN JSON_TYPE(JSON_EXTRACT(`attrs`, ?)) = 'ARRAY' THEN COALESCE(NOT JSON_CONTAINS('[null]', JSON_EXTRACT(`attrs`, ?)), 0) WHEN `attrs` IS NULL THEN NULL ELSE 1 = 0 END) LIMIT 1",
 			[]any{`$[*]."employee_id"`, `$."t"."a"`, `$."t"."a"[*]."team_id"`}},
 		{velox.SQLite,
-			`SELECT "id" FROM "j_docs" WHERE (CASE WHEN json_type("tags") = 'array' THEN EXISTS (SELECT 1 FROM json_each("tags") AS je WHERE ` +
-				`je.type = 'object' AND json_type(je.value, ?) <> 'null') WHEN "tags" IS NULL THEN NULL ELSE 1 = 0 END AND ` +
-				`CASE WHEN json_type("attrs", ?) = 'array' THEN EXISTS (SELECT 1 FROM json_each("attrs", ?) AS je WHERE ` +
-				`je.type = 'object' AND json_type(je.value, ?) <> 'null') WHEN "attrs" IS NULL THEN NULL ELSE 1 = 0 END) LIMIT 1`,
+			"SELECT `id` FROM `j_docs` WHERE (CASE WHEN json_type(`tags`) = 'array' THEN EXISTS (SELECT 1 FROM json_each(`tags`) AS je WHERE " +
+				"je.type = 'object' AND json_type(je.value, ?) <> 'null') WHEN `tags` IS NULL THEN NULL ELSE 1 = 0 END AND " +
+				"CASE WHEN json_type(`attrs`, ?) = 'array' THEN EXISTS (SELECT 1 FROM json_each(`attrs`, ?) AS je WHERE " +
+				"je.type = 'object' AND json_type(je.value, ?) <> 'null') WHEN `attrs` IS NULL THEN NULL ELSE 1 = 0 END) LIMIT 1",
 			[]any{`$."employee_id"`, `$."t"."a"`, `$."t"."a"`, `$."team_id"`}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})

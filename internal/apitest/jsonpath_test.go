@@ -32,9 +32,9 @@ func TestJSONPathSQL(t *testing.T) {
 				"JSON_EXTRACT(`attrs`, ?) IS NOT NULL) LIMIT 1",
 			[]any{`$."plan"."tier"`, `$."plan"."tier"`, "pro", `$."seats"`, `$."seats"`, 3.0, `$."x"`}},
 		{velox.SQLite,
-			`SELECT "id" FROM "j_docs" WHERE (CASE WHEN json_type("attrs", ?) = 'text' THEN json_extract("attrs", ?) END = ? AND ` +
-				`CASE WHEN json_type("attrs", ?) IN ('integer', 'real') THEN json_extract("attrs", ?) END > ? AND ` +
-				`json_type("attrs", ?) IS NOT NULL) LIMIT 1`,
+			"SELECT `id` FROM `j_docs` WHERE (CASE WHEN json_type(`attrs`, ?) = 'text' THEN json_extract(`attrs`, ?) END = ? AND " +
+				"CASE WHEN json_type(`attrs`, ?) IN ('integer', 'real') THEN json_extract(`attrs`, ?) END > ? AND " +
+				"json_type(`attrs`, ?) IS NOT NULL) LIMIT 1",
 			[]any{`$."plan"."tier"`, `$."plan"."tier"`, "pro", `$."seats"`, `$."seats"`, 3.0, `$."x"`}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
@@ -122,7 +122,7 @@ func TestJSONBoolSQL(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: `CASE WHEN jsonb_typeof(jsonb_extract_path("attrs", $1)) = 'boolean' THEN (jsonb_extract_path_text("attrs", $2))::boolean END = $3`,
 		velox.MySQL:    "CASE WHEN JSON_TYPE(JSON_EXTRACT(`attrs`, ?)) = 'BOOLEAN' THEN JSON_EXTRACT(`attrs`, ?) = CAST('true' AS JSON) END = ?",
-		velox.SQLite:   `CASE WHEN json_type("attrs", ?) IN ('true', 'false') THEN json_extract("attrs", ?) END = ?`,
+		velox.SQLite:   "CASE WHEN json_type(`attrs`, ?) IN ('true', 'false') THEN json_extract(`attrs`, ?) END = ?",
 	} {
 		// Under a NOT, PostgreSQL keeps the typed form (TestJSONContainSQL).
 		text, args, err := openFake(d, &fakeconn.Exec{}).Query[fixture.JDoc]().Where(velox.Not(J.Attrs.Bool("trial").EQ(true))).Limit(1).SQL(ctx)

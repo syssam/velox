@@ -473,7 +473,7 @@ func TestEdgeHasAppliesTargetPolicy(t *testing.T) {
 		t.Errorf("comments %+v, want the one on a", cs)
 	}
 	q, _, err := db.Query[ubComment]().Limit(1).SQL(ctx)
-	if err != nil || !strings.Contains(q, `EXISTS (SELECT 1 FROM "ub_docs"`) || !strings.Contains(q, `"title" <> ?`) {
+	if err != nil || !strings.Contains(q, "EXISTS (SELECT 1 FROM `ub_docs`") || !strings.Contains(q, "`title` <> ?") {
 		t.Errorf("SQL %s, %v", q, err)
 	}
 	// Under WithoutPolicy neither policy runs.

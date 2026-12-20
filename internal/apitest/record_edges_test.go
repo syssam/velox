@@ -24,6 +24,7 @@ func my(q string) string { return strings.ReplaceAll(q, `"`, "`") }
 // delete is hard: not Soft, no new row.
 func TestRecordSoftDelete(t *testing.T) {
 	const cols = `"id", "org_id", "owner_id", "title", "deleted_at"`
+	const sqCols = "`id`, `org_id`, `owner_id`, `title`, `deleted_at`"
 	pg := []string{
 		"BEGIN",
 		`SELECT ` + cols + ` FROM "s_docs" WHERE "id" = $1 AND "deleted_at" IS NULL ORDER BY "id" FOR UPDATE`,
@@ -35,8 +36,8 @@ func TestRecordSoftDelete(t *testing.T) {
 		want []string
 	}{{velox.Postgres, pg}, {velox.SQLite, []string{
 		"BEGIN",
-		`SELECT ` + cols + ` FROM "s_docs" WHERE "id" = ? AND "deleted_at" IS NULL ORDER BY "id"`,
-		`UPDATE "s_docs" SET "deleted_at" = ? WHERE "id" = ? AND "id" IN (?) AND "deleted_at" IS NULL RETURNING ` + cols,
+		`SELECT ` + sqCols + " FROM `s_docs` WHERE `id` = ? AND `deleted_at` IS NULL ORDER BY `id`",
+		"UPDATE `s_docs` SET `deleted_at` = ? WHERE `id` = ? AND `id` IN (?) AND `deleted_at` IS NULL RETURNING " + sqCols,
 		"COMMIT",
 	}}, {velox.MySQL, []string{
 		"BEGIN",
@@ -145,8 +146,9 @@ func TestRecordBidiRepoint(t *testing.T) {
 		for n := 3; n >= 1; n-- {
 			q = strings.ReplaceAll(q, fmt.Sprintf("$%d", n), "?")
 		}
-		// SQLite writes an In list where PostgreSQL writes an array.
-		sqlite[i] = strings.ReplaceAll(q, " = ANY(?)", " IN (?)")
+		// SQLite writes an In list where PostgreSQL writes an array, and quotes
+		// names as MySQL does.
+		sqlite[i] = my(strings.ReplaceAll(q, " = ANY(?)", " IN (?)"))
 	}
 	mysql := []string{
 		"BEGIN",
@@ -259,6 +261,7 @@ func friends(t *testing.T, rec *velox.Recorder) []string {
 func TestRecordM2M(t *testing.T) {
 	friendsOf := velox.Rel[bnode, bnode]{I: 0}
 	const fcols = `"node_id", "friend_id"`
+	const sqFcols = "`node_id`, `friend_id`"
 	for _, c := range []struct {
 		d           velox.Dialect
 		add, remove []string
@@ -278,17 +281,17 @@ func TestRecordM2M(t *testing.T) {
 		"COMMIT",
 	}}, {velox.SQLite, []string{
 		"BEGIN",
-		`SELECT "id" FROM "bnodes" WHERE "id" = ?`,
-		`SELECT "id" FROM "bnodes" WHERE "id" IN (?) LIMIT 1`,
-		`SELECT ` + fcols + ` FROM "bnode_friends" WHERE (("node_id" = ? AND "friend_id" = ?) OR ("node_id" = ? AND "friend_id" = ?))`,
-		`INSERT INTO "bnode_friends" (` + fcols + `) VALUES (?, ?), (?, ?) ON CONFLICT ("node_id", "friend_id") DO NOTHING RETURNING ` + fcols,
+		"SELECT `id` FROM `bnodes` WHERE `id` = ?",
+		"SELECT `id` FROM `bnodes` WHERE `id` IN (?) LIMIT 1",
+		`SELECT ` + sqFcols + " FROM `bnode_friends` WHERE ((`node_id` = ? AND `friend_id` = ?) OR (`node_id` = ? AND `friend_id` = ?))",
+		"INSERT INTO `bnode_friends` (" + sqFcols + ") VALUES (?, ?), (?, ?) ON CONFLICT (`node_id`, `friend_id`) DO NOTHING RETURNING " + sqFcols,
 		"COMMIT",
 	}, []string{
 		"BEGIN",
-		`SELECT "id" FROM "bnodes" WHERE "id" = ?`,
-		`SELECT "id" FROM "bnodes" WHERE "id" IN (?) LIMIT 1`,
-		`SELECT ` + fcols + ` FROM "bnode_friends" WHERE (("node_id" = ? AND "friend_id" IN (?)) OR ("friend_id" = ? AND "node_id" IN (?))) ORDER BY "node_id", "friend_id"`,
-		`DELETE FROM "bnode_friends" WHERE (("node_id" = ? AND "friend_id" IN (?)) OR ("friend_id" = ? AND "node_id" IN (?))) AND (("node_id" = ? AND "friend_id" = ?) OR ("node_id" = ? AND "friend_id" = ?)) RETURNING ` + fcols,
+		"SELECT `id` FROM `bnodes` WHERE `id` = ?",
+		"SELECT `id` FROM `bnodes` WHERE `id` IN (?) LIMIT 1",
+		`SELECT ` + sqFcols + " FROM `bnode_friends` WHERE ((`node_id` = ? AND `friend_id` IN (?)) OR (`friend_id` = ? AND `node_id` IN (?))) ORDER BY `node_id`, `friend_id`",
+		"DELETE FROM `bnode_friends` WHERE ((`node_id` = ? AND `friend_id` IN (?)) OR (`friend_id` = ? AND `node_id` IN (?))) AND ((`node_id` = ? AND `friend_id` = ?) OR (`node_id` = ? AND `friend_id` = ?)) RETURNING " + sqFcols,
 		"COMMIT",
 	}}, {velox.MySQL, []string{
 		"BEGIN",

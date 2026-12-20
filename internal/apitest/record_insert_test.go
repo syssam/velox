@@ -23,6 +23,9 @@ var (
 // ticketColsMy is ticketCols quoted for MySQL.
 var ticketColsMy = strings.ReplaceAll(ticketCols, `"`, "`")
 
+// ticketColsSQ is ticketCols quoted for SQLite, which quotes names as MySQL does.
+var ticketColsSQ = ticketColsMy
+
 // recTicket is a row of tickets, every column, as the locked read and the
 // read-back return it.
 func recTicket(id int64, owner, title string, done bool) []any {
@@ -39,6 +42,7 @@ func recTicket(id int64, owner, title string, done bool) []any {
 func TestRecordInsert(t *testing.T) {
 	const all = `"id", "name", "status", "score", "note", "tag"`
 	allMy := strings.ReplaceAll(all, `"`, "`")
+	allSQ := allMy // SQLite quotes names as MySQL does
 	row := func(id int64, name string, score int64) []any { return []any{id, name, "new", score, "n", nil} }
 	for _, c := range []struct {
 		d        velox.Dialect
@@ -74,7 +78,7 @@ func TestRecordInsert(t *testing.T) {
 	}, {
 		d:      velox.SQLite,
 		one:    func() *fakeconn.Exec { return &fakeconn.Exec{Rows: [][]any{{int64(1), "new", int64(7), "n"}}} },
-		oneLog: []string{`INSERT INTO "ddefs" ("name") VALUES (?) RETURNING "id", "status", "score", "note"`},
+		oneLog: []string{"INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING `id`, `status`, `score`, `note`"},
 		many: func() *fakeconn.Exec {
 			return &fakeconn.Exec{Results: [][][]any{
 				{{int64(1), "new", int64(7), "n"}},
@@ -84,21 +88,21 @@ func TestRecordInsert(t *testing.T) {
 		},
 		manyLog: []string{
 			"BEGIN",
-			`INSERT INTO "ddefs" ("name") VALUES (?) RETURNING "id", "status", "score", "note"`,
-			`INSERT INTO "ddefs" ("name", "score") VALUES (?, ?), (?, ?) RETURNING "id", "status", "note"`,
-			`INSERT INTO "ddefs" ("name") VALUES (?) RETURNING "id", "status", "score", "note"`,
+			"INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING `id`, `status`, `score`, `note`",
+			"INSERT INTO `ddefs` (`name`, `score`) VALUES (?, ?), (?, ?) RETURNING `id`, `status`, `note`",
+			"INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING `id`, `status`, `score`, `note`",
 			"COMMIT",
 		},
 		rone:    func() *fakeconn.Exec { return &fakeconn.Exec{Rows: [][]any{row(1, "a", 7)}} },
-		roneLog: []string{`INSERT INTO "ddefs" ("name") VALUES (?) RETURNING ` + all},
+		roneLog: []string{"INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING " + allSQ},
 		rmany: func() *fakeconn.Exec {
 			return &fakeconn.Exec{Results: [][][]any{{row(1, "c", 7)}, {row(2, "d", 5), row(3, "e", 6)}, {row(4, "f", 7)}}}
 		},
 		rmanyLog: []string{
 			"BEGIN",
-			`INSERT INTO "ddefs" ("name") VALUES (?) RETURNING ` + all,
-			`INSERT INTO "ddefs" ("name", "score") VALUES (?, ?), (?, ?) RETURNING ` + all,
-			`INSERT INTO "ddefs" ("name") VALUES (?) RETURNING ` + all,
+			"INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING " + allSQ,
+			"INSERT INTO `ddefs` (`name`, `score`) VALUES (?, ?), (?, ?) RETURNING " + allSQ,
+			"INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING " + allSQ,
 			"COMMIT",
 		},
 	}, {
@@ -271,6 +275,9 @@ func TestRecordInsertOutsideTx(t *testing.T) {
 // tkInsertMy is ticketInsertCols quoted for MySQL.
 var tkInsertMy = strings.ReplaceAll(ticketInsertCols, `"`, "`")
 
+// tkInsertSQ is ticketInsertCols quoted for SQLite.
+var tkInsertSQ = tkInsertMy
+
 // TestRecordUpsert: an upsert of one row that conflicts and one that does
 // not reads the conflicting rows first, locked by the conflict columns. On
 // PostgreSQL and SQLite the INSERT returns every column of the rows it
@@ -281,6 +288,7 @@ var tkInsertMy = strings.ReplaceAll(ticketInsertCols, `"`, "`")
 // The Changes follow the rows' order, whatever order the database gives.
 func TestRecordUpsert(t *testing.T) {
 	ins := `INSERT INTO "tickets" (` + ticketInsertCols + `) VALUES `
+	insSQ := "INSERT INTO `tickets` (" + tkInsertSQ + ") VALUES "
 	for _, c := range []struct {
 		d       velox.Dialect
 		results [][][]any
@@ -298,8 +306,8 @@ func TestRecordUpsert(t *testing.T) {
 		{recTicket(1, "bob", "a", true), recTicket(2, "ann", "b", true)},
 	}, []string{
 		"BEGIN",
-		`SELECT ` + ticketCols + ` FROM "tickets" WHERE (("org_id" = ? AND "title" = ?) OR ("org_id" = ? AND "title" = ?))`,
-		ins + `(?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?) ON CONFLICT ("org_id", "title") DO UPDATE SET "done" = EXCLUDED."done" RETURNING ` + ticketCols,
+		"SELECT " + ticketColsSQ + " FROM `tickets` WHERE ((`org_id` = ? AND `title` = ?) OR (`org_id` = ? AND `title` = ?))",
+		insSQ + "(?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?) ON CONFLICT (`org_id`, `title`) DO UPDATE SET `done` = EXCLUDED.`done` RETURNING " + ticketColsSQ,
 		"COMMIT",
 	}}, {velox.MySQL, [][][]any{
 		{recTicket(1, "bob", "a", false)},
@@ -371,8 +379,8 @@ func TestRecordUpsertDoNothing(t *testing.T) {
 	}
 	wantLog(t, e, []string{
 		"BEGIN",
-		`SELECT ` + ticketCols + ` FROM "tickets" WHERE ("org_id" = ? AND "title" = ?)`,
-		`INSERT INTO "tickets" (` + ticketInsertCols + `) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT ("org_id", "title") DO NOTHING RETURNING ` + ticketCols,
+		"SELECT " + ticketColsSQ + " FROM `tickets` WHERE (`org_id` = ? AND `title` = ?)",
+		"INSERT INTO `tickets` (" + tkInsertSQ + ") VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (`org_id`, `title`) DO NOTHING RETURNING " + ticketColsSQ,
 		"COMMIT",
 	})
 	if rec.Len() != 0 {
@@ -455,7 +463,7 @@ func TestRecordUpsertNullConflict(t *testing.T) {
 			}
 			want := `INSERT INTO "ddefs" ("name", "note") VALUES ($1, NULL) ON CONFLICT ("note") DO UPDATE SET "name" = EXCLUDED."name" RETURNING ` + dDefCols
 			if d == velox.SQLite {
-				want = strings.Replace(want, "$1", "?", 1)
+				want = my(strings.Replace(want, "$1", "?", 1)) // SQLite quotes names as MySQL does
 			}
 			wantLog(t, e, []string{"BEGIN", want, "COMMIT"})
 			cs := slices.Collect(rec.All())
@@ -658,8 +666,8 @@ func TestRecordInsertStoredRow(t *testing.T) {
 	}, {
 		d:    velox.SQLite,
 		e:    func() *fakeconn.Exec { return &fakeconn.Exec{Rows: [][]any{{int64(1), "1.56", nil}}} },
-		log:  []string{"BEGIN", `INSERT INTO "ledgers" ("amount") VALUES (?) RETURNING "id", "amount", "fee"`, "COMMIT"},
-		many: []string{"BEGIN", `INSERT INTO "ledgers" ("amount") VALUES (?) RETURNING "id", "amount", "fee"`, "COMMIT"},
+		log:  []string{"BEGIN", "INSERT INTO `ledgers` (`amount`) VALUES (?) RETURNING `id`, `amount`, `fee`", "COMMIT"},
+		many: []string{"BEGIN", "INSERT INTO `ledgers` (`amount`) VALUES (?) RETURNING `id`, `amount`, `fee`", "COMMIT"},
 	}, {
 		d: velox.MySQL,
 		e: func() *fakeconn.Exec {

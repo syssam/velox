@@ -17,6 +17,12 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- Changed: on SQLite, velox writes names in backquotes, as on MySQL, not in
+  double quotes. SQLite read a double-quoted name that named no column as a
+  string, so a statement against a table without the column, as on a
+  database not yet migrated, read wrong rows instead of failing: a Count
+  filtered by a dropped column returned 0. It now fails with `no such
+  column`. SQLite SQL text and fingerprints change (ADR 0201).
 - `velox.ParseJSONTextTime(s)` reports whether `Text(...).Time()` reads a
   string, by the same rule, and returns the instant it spells, so that an
   application can refuse a value every condition would read as NULL, such

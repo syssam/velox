@@ -26,7 +26,7 @@ func TestFingerprintGolden(t *testing.T) {
 	for d, want := range map[velox.Dialect]struct{ sql, fp string }{
 		velox.Postgres: {`SELECT "id" FROM "invoices" WHERE "number" = $1 LIMIT 1`, "1166273723381200"},
 		velox.MySQL:    {"SELECT `id` FROM `invoices` WHERE `number` = ? LIMIT 1", "425e1af864546977"},
-		velox.SQLite:   {`SELECT "id" FROM "invoices" WHERE "number" = ? LIMIT 1`, "5f05192b890f8000"},
+		velox.SQLite:   {"SELECT `id` FROM `invoices` WHERE `number` = ? LIMIT 1", "425e1af864546977"},
 	} {
 		var st velox.Statement
 		db := openFake(d, &fakeconn.Exec{}, lastStatement(&st))

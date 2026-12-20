@@ -54,7 +54,7 @@ func TestCreateUserHashesPassword(t *testing.T) {
 			role:  "admin",
 			query: `mutation { createUser(input: {name: "` + name + `", email: "x@example.com", joinedAt: "2026-07-01T09:00:00Z"}, password: "correct horse") { name } }`,
 			want:  `{"data": {"createUser": {"name": "` + name + `"}}}`,
-			stmts: []string{`INSERT INTO "users" ("name", "email", "role", "joined_at", "password_hash") VALUES (?, ?, ?, ?, ?) RETURNING "id" [` + name + ` x@example.com member 2026-07-01 09:00:00 +0000 UTC <hash>]`},
+			stmts: []string{"INSERT INTO `users` (`name`, `email`, `role`, `joined_at`, `password_hash`) VALUES (?, ?, ?, ?, ?) RETURNING `id` [" + name + ` x@example.com member 2026-07-01 09:00:00 +0000 UTC <hash>]`},
 		})
 	}
 	dana, eve := s.passwordHashOf(t, "Dana"), s.passwordHashOf(t, "Eve")
@@ -91,8 +91,8 @@ func TestUpdateUserPassword(t *testing.T) {
 		query: `mutation { updateUser(id: "` + user2 + `", input: {name: "Bea"}, password: "new secret") { name } }`,
 		want:  `{"data": {"updateUser": {"name": "Bea"}}}`,
 		stmts: []string{
-			`UPDATE "users" SET "name" = ?, "password_hash" = ? WHERE "id" = ? [Bea <hash> 2]`,
-			selUsers + ` WHERE "id" = ? LIMIT 2 [2]`,
+			"UPDATE `users` SET `name` = ?, `password_hash` = ? WHERE `id` = ? [Bea <hash> 2]",
+			selUsers + " WHERE `id` = ? LIMIT 2 [2]",
 		},
 	})
 	if h := s.passwordHashOf(t, "Bea"); !checkPassword(t, h, "new secret") {
@@ -104,8 +104,8 @@ func TestUpdateUserPassword(t *testing.T) {
 		query: `mutation { updateUser(id: "` + user2 + `", input: {name: "Bria"}) { name } }`,
 		want:  `{"data": {"updateUser": {"name": "Bria"}}}`,
 		stmts: []string{
-			`UPDATE "users" SET "name" = ? WHERE "id" = ? [Bria 2]`,
-			selUsers + ` WHERE "id" = ? LIMIT 2 [2]`,
+			"UPDATE `users` SET `name` = ? WHERE `id` = ? [Bria 2]",
+			selUsers + " WHERE `id` = ? LIMIT 2 [2]",
 		},
 	})
 	if h := s.passwordHashOf(t, "Bria"); h != before {

@@ -36,7 +36,7 @@ func TestAggregateOfAColumnByName(t *testing.T) {
 	}{
 		{velox.Postgres, `SELECT "org_id", SUM("total") AS "sum", (SUM("total")) AS "calc" FROM "invoices" GROUP BY "org_id" HAVING ((SUM("total")) > $1) ORDER BY "org_id" LIMIT 10`},
 		{velox.MySQL, "SELECT `org_id`, SUM(`total`) AS `sum`, (SUM(`total`)) AS `calc` FROM `invoices` GROUP BY `org_id` HAVING ((SUM(`total`)) > ?) ORDER BY `org_id` LIMIT 10"},
-		{velox.SQLite, `SELECT "org_id", SUM("total") AS "sum", (SUM("total")) AS "calc" FROM "invoices" GROUP BY "org_id" HAVING ((SUM("total")) > ?) ORDER BY "org_id" LIMIT 10`},
+		{velox.SQLite, "SELECT `org_id`, SUM(`total`) AS `sum`, (SUM(`total`)) AS `calc` FROM `invoices` GROUP BY `org_id` HAVING ((SUM(`total`)) > ?) ORDER BY `org_id` LIMIT 10"},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
 		text, args, err := q(db).SQL(ctx)
@@ -74,7 +74,7 @@ func TestCountDistinctOfACase(t *testing.T) {
 	}{
 		{velox.Postgres, `SELECT "org_id", COUNT(DISTINCT (CASE WHEN "total" <> 0 THEN "total" END)) AS "n" FROM "invoices" GROUP BY "org_id" ORDER BY "org_id" LIMIT 10`},
 		{velox.MySQL, "SELECT `org_id`, COUNT(DISTINCT (CASE WHEN `total` <> 0 THEN `total` END)) AS `n` FROM `invoices` GROUP BY `org_id` ORDER BY `org_id` LIMIT 10"},
-		{velox.SQLite, `SELECT "org_id", COUNT(DISTINCT (CASE WHEN "total" <> 0 THEN "total" END)) AS "n" FROM "invoices" GROUP BY "org_id" ORDER BY "org_id" LIMIT 10`},
+		{velox.SQLite, "SELECT `org_id`, COUNT(DISTINCT (CASE WHEN `total` <> 0 THEN `total` END)) AS `n` FROM `invoices` GROUP BY `org_id` ORDER BY `org_id` LIMIT 10"},
 	} {
 		text, args, err := q(openFake(tc.d, &fakeconn.Exec{})).SQL(ctx)
 		if err != nil || text != tc.sql || len(args) != 0 {
@@ -114,8 +114,8 @@ func TestDistinctKeys(t *testing.T) {
 			"SELECT DISTINCT `org_id`, `paid` FROM `invoices` WHERE `total` > ? ORDER BY `org_id`",
 			"SELECT `org_id`, `paid` FROM `invoices` WHERE `total` > ? GROUP BY `org_id`, `paid` ORDER BY `org_id`"},
 		{velox.SQLite,
-			`SELECT DISTINCT "org_id", "paid" FROM "invoices" WHERE "total" > ? ORDER BY "org_id"`,
-			`SELECT "org_id", "paid" FROM "invoices" WHERE "total" > ? GROUP BY "org_id", "paid" ORDER BY "org_id"`},
+			"SELECT DISTINCT `org_id`, `paid` FROM `invoices` WHERE `total` > ? ORDER BY `org_id`",
+			"SELECT `org_id`, `paid` FROM `invoices` WHERE `total` > ? GROUP BY `org_id`, `paid` ORDER BY `org_id`"},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
 		if text, _, err := distinct(db).SQL(ctx); err != nil || text != tc.distinct {

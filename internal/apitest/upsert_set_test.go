@@ -20,7 +20,7 @@ func TestUpsertUpdateSetSQL(t *testing.T) {
 		want string
 	}{
 		{velox.Postgres, `ON CONFLICT ("org_id", "number") DO UPDATE SET "paid" = EXCLUDED."paid", "total" = "invoices"."total" + $9, "note" = $10, "updated_at" = ("invoices"."updated_at") RETURNING "id", "total", "note", "updated_at"`},
-		{velox.SQLite, `ON CONFLICT ("org_id", "number") DO UPDATE SET "paid" = EXCLUDED."paid", "total" = "invoices"."total" + ?, "note" = ?, "updated_at" = ("invoices"."updated_at") RETURNING "id", "total", "note", "updated_at"`},
+		{velox.SQLite, "ON CONFLICT (`org_id`, `number`) DO UPDATE SET `paid` = EXCLUDED.`paid`, `total` = `invoices`.`total` + ?, `note` = ?, `updated_at` = (`invoices`.`updated_at`) RETURNING `id`, `total`, `note`, `updated_at`"},
 		{velox.MySQL, "AS new ON DUPLICATE KEY UPDATE `paid` = new.`paid`, `total` = `invoices`.`total` + ?, `note` = ?, `updated_at` = (`invoices`.`updated_at`)"},
 	} {
 		db := openFake(c.d, &fakeconn.Exec{})
@@ -46,7 +46,7 @@ func TestUpsertExcludedSQL(t *testing.T) {
 		want string
 	}{
 		{velox.Postgres, `DO UPDATE SET "total" = ("invoices"."total" + EXCLUDED."total") WHERE ("invoices"."total" < EXCLUDED."total") RETURNING "id", "total"`},
-		{velox.SQLite, `DO UPDATE SET "total" = ("invoices"."total" + EXCLUDED."total") WHERE ("invoices"."total" < EXCLUDED."total") RETURNING "id", "total"`},
+		{velox.SQLite, "DO UPDATE SET `total` = (`invoices`.`total` + EXCLUDED.`total`) WHERE (`invoices`.`total` < EXCLUDED.`total`) RETURNING `id`, `total`"},
 	} {
 		db := openFake(c.d, &fakeconn.Exec{})
 		inv := testmodel.Invoice{OrgID: 1, Number: "N", Total: 3, Data: []byte("d")}
@@ -84,7 +84,7 @@ func TestUpsertExcludedIsSent(t *testing.T) {
 	dScore := velox.NumberCol[dDef, int64]{I: 3}
 	got, _, err := db.Insert(&dDef{ID: 1, Name: "a"}).OnConflict(dDefs.ID).
 		UpdateSet(velox.SetExpr(dScore, "? + ?", dScore, velox.Excluded(dScore))).SQL(ctx)
-	if want := `INSERT INTO "ddefs" ("id", "name", "score") VALUES (?, ?, ?) ON CONFLICT ("id") DO UPDATE SET "score" = ("ddefs"."score" + EXCLUDED."score") RETURNING "status", "note", "score"`; err != nil || got != want {
+	if want := "INSERT INTO `ddefs` (`id`, `name`, `score`) VALUES (?, ?, ?) ON CONFLICT (`id`) DO UPDATE SET `score` = (`ddefs`.`score` + EXCLUDED.`score`) RETURNING `status`, `note`, `score`"; err != nil || got != want {
 		t.Errorf("\n got %s, %v\nwant %s", got, err, want)
 	}
 }
@@ -94,11 +94,18 @@ func TestUpsertExcludedIsSent(t *testing.T) {
 // constraint on PostgreSQL. MySQL refuses both, and UpdateWhere, and SQLite
 // refuses OnConstraint, before anything is sent.
 func TestUpsertConflictTargetSQL(t *testing.T) {
-	for _, d := range []velox.Dialect{velox.Postgres, velox.SQLite} {
+	for _, c := range []struct {
+		d    velox.Dialect
+		want string
+	}{
+		{velox.Postgres, `ON CONFLICT ("number") WHERE "paid_at" IS NULL DO NOTHING RETURNING "id"`},
+		{velox.SQLite, "ON CONFLICT (`number`) WHERE `paid_at` IS NULL DO NOTHING RETURNING `id`"},
+	} {
+		d, want := c.d, c.want
 		db := openFake(d, &fakeconn.Exec{})
 		inv := testmodel.Invoice{OrgID: 1, Number: "N", Data: []byte("d")}
 		got, _, err := db.Insert(&inv).OnConflict(I.Number).OnConflictWhere(I.PaidAt.IsNull()).DoNothing().SQL(ctx)
-		if want := `ON CONFLICT ("number") WHERE "paid_at" IS NULL DO NOTHING RETURNING "id"`; err != nil || !strings.HasSuffix(got, want) {
+		if err != nil || !strings.HasSuffix(got, want) {
 			t.Errorf("%v:\n got %s, %v\nwant suffix %s", d, got, err, want)
 		}
 	}

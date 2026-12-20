@@ -249,7 +249,7 @@ func TestLimitEachWith(t *testing.T) {
 			}
 		}
 	}
-	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.Contains(q[0], "ROW_NUMBER() OVER (PARTITION BY \"invoice_id\"") {
+	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.Contains(q[0], "ROW_NUMBER() OVER (PARTITION BY `invoice_id`") {
 		t.Errorf("the items' statements: %q", q)
 	}
 }
@@ -275,7 +275,7 @@ func TestLimitEachThrough(t *testing.T) {
 	if got := bookTagNames(t, bs); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	if q := log.of("fixture.DTag"); len(q) != 1 || !strings.Contains(q[0], `JOIN "book_tags" AS "vx_j"`) {
+	if q := log.of("fixture.DTag"); len(q) != 1 || !strings.Contains(q[0], "JOIN `book_tags` AS `vx_j`") {
 		t.Errorf("the tags' statements: %q", q)
 	}
 	if q := log.of("fixture.DBookTag"); len(q) != 0 {
@@ -494,7 +494,7 @@ func TestLoadEach(t *testing.T) {
 	if got[2] == nil {
 		t.Error("an invoice with no items got nil, want an empty slice")
 	}
-	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.Contains(q[0], "ROW_NUMBER() OVER (PARTITION BY \"invoice_id\"") {
+	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.Contains(q[0], "ROW_NUMBER() OVER (PARTITION BY `invoice_id`") {
 		t.Errorf("the items' statements: %q", q)
 	}
 	// Each owner's slice is its own.
@@ -651,7 +651,7 @@ func TestLoadEachAddsKeyColumns(t *testing.T) {
 			t.Errorf("item %+v: want only its SKU, key and invoice read", it)
 		}
 	}
-	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.HasPrefix(q[0], `SELECT "sku", "id", "invoice_id" FROM`) {
+	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.HasPrefix(q[0], "SELECT `sku`, `id`, `invoice_id` FROM") {
 		t.Errorf("the items' statements: %q", q)
 	}
 	// Through a join, the owner's key is read from the join table.
@@ -722,7 +722,7 @@ func TestCountEach(t *testing.T) {
 	if want := []int64{2, 0, 3, 3, 1, 2}; !slices.Equal(n, want) {
 		t.Errorf("got %v, want %v", n, want)
 	}
-	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.Contains(q[0], `COUNT(*)`) || !strings.HasSuffix(q[0], `GROUP BY "invoice_id"`) {
+	if q := log.of("testmodel.Item"); len(q) != 1 || !strings.Contains(q[0], `COUNT(*)`) || !strings.HasSuffix(q[0], "GROUP BY `invoice_id`") {
 		t.Errorf("the items' statements: %q", q)
 	}
 	// q's conditions and r's; r's LimitEach and order do not count.
@@ -863,8 +863,8 @@ func TestLoadEachJoin(t *testing.T) {
 		t.Errorf("with a window: got %v, want %v", numbers(got), want)
 	}
 	st := log.of("testmodel.Item")
-	if len(st) != 1 || !strings.Contains(st[0], "ROW_NUMBER() OVER (PARTITION BY \"items\".\"invoice_id\" ORDER BY \"vxj1\".\"number\" DESC") ||
-		!strings.Contains(st[0], `"vxj1"."number" AS "vxj1_4"`) || !strings.Contains(st[0], `"vxj1_4"`) {
+	if len(st) != 1 || !strings.Contains(st[0], "ROW_NUMBER() OVER (PARTITION BY `items`.`invoice_id` ORDER BY `vxj1`.`number` DESC") ||
+		!strings.Contains(st[0], "`vxj1`.`number` AS `vxj1_4`") || !strings.Contains(st[0], "`vxj1_4`") {
 		t.Errorf("the statement: %q", st)
 	}
 	// With no limit there is no window.

@@ -48,7 +48,7 @@ func TestSQLiteLockingReadsOption(t *testing.T) {
 				return err
 			})
 			s := sentStatements(e)
-			if err != nil || len(s) != 1 || !strings.HasSuffix(s[0], `WHERE "id" = ? LIMIT 2`) || !strings.HasSuffix(dry, `WHERE "id" = ? LIMIT 1`) {
+			if err != nil || len(s) != 1 || !strings.HasSuffix(s[0], "WHERE `id` = ? LIMIT 2") || !strings.HasSuffix(dry, "WHERE `id` = ? LIMIT 1") {
 				t.Errorf("SQLite (hooks %d): %v; sent %q, SQL %q", len(opts)-1, err, s, dry)
 			}
 		}

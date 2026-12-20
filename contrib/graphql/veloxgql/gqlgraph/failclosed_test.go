@@ -52,7 +52,7 @@ func TestNoSetup(t *testing.T) {
 		log.take("")
 		err := read(bare)
 		if name == "Paginate of a query" {
-			const want = `SELECT "id", "owner_id", "title", "editor_id" FROM "children" ORDER BY "id" LIMIT 101`
+			const want = "SELECT `id`, `owner_id`, `title`, `editor_id` FROM `children` ORDER BY `id` LIMIT 101"
 			if sent := log.sent(); err != nil || len(sent) != 1 || sent[0] != want {
 				t.Errorf("%s with no setup: %v, sent %q; want one statement, %s", name, err, sent, want)
 			}

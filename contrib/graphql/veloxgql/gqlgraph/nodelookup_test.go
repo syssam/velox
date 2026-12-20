@@ -38,7 +38,7 @@ func TestNodeLookup(t *testing.T) {
 		}
 	}
 	_, _ = gqlgraph.ResolveNode(ctx, db, types, int64(2))
-	want := `SELECT 0 FROM "badges" WHERE "id" = ? UNION ALL SELECT 1 FROM "people" WHERE "id" = ? UNION ALL SELECT 2 FROM "vaults" WHERE "id" = ?`
+	want := "SELECT 0 FROM `badges` WHERE `id` = ? UNION ALL SELECT 1 FROM `people` WHERE `id` = ? UNION ALL SELECT 2 FROM `vaults` WHERE `id` = ?"
 	if got := log.take(""); len(got) != 1 || got[0] != want {
 		t.Errorf("lookup %q, want %q", got, want)
 	}

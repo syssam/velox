@@ -188,7 +188,7 @@ func TestViaBindsWhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `EXISTS (SELECT 1 FROM "va_posts" AS "vx1" WHERE "vx1"."owner_id" = "va_owners"."id" AND "status" = ?)`; !strings.Contains(text, want) {
+	if want := "EXISTS (SELECT 1 FROM `va_posts` AS `vx1` WHERE `vx1`.`owner_id` = `va_owners`.`id` AND `status` = ?)"; !strings.Contains(text, want) {
 		t.Errorf("SQL\n %s\nwants\n %s", text, want)
 	}
 }
@@ -199,7 +199,7 @@ func TestViaBindsNestedWhere(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Has() of a Via with HasEdgeWith(kin) = %v, want SQL", err)
 	}
-	if !strings.Contains(text, `"va_posts"`) || strings.Count(text, "EXISTS") < 2 {
+	if !strings.Contains(text, "`va_posts`") || strings.Count(text, "EXISTS") < 2 {
 		t.Errorf("Has() of a Via with HasEdgeWith(kin) = %s, want a nested EXISTS on va_posts", text)
 	}
 }

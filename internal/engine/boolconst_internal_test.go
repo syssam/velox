@@ -28,18 +28,18 @@ func TestBoolConstRenders(t *testing.T) {
 		my, sq string
 		args   int
 	}{
-		{"eq true", eq(1, true), `"active"`, "`active` = 1", `"active" = 1`, 0},
-		{"eq false", eq(1, false), `NOT "active"`, "`active` = 0", `"active" = 0`, 0},
-		{"neq true", neq(1, true), `NOT "active"`, "`active` <> 1", `"active" <> 1`, 0},
-		{"neq false", neq(1, false), `"active"`, "`active` <> 0", `"active" <> 0`, 0},
-		{"nullable", eq(2, false), `NOT "seen"`, "`seen` = 0", `"seen" = 0`, 0},
-		{"nil stays IS NULL", eq(2, nil), `"seen" IS NULL`, "`seen` IS NULL", `"seen" IS NULL`, 0},
-		{"in a not", Group(OpNot, []Node{eq(1, false)}), `NOT (NOT "active")`, "NOT (`active` = 0)", `NOT ("active" = 0)`, 0},
+		{"eq true", eq(1, true), `"active"`, "`active` = 1", "`active` = 1", 0},
+		{"eq false", eq(1, false), `NOT "active"`, "`active` = 0", "`active` = 0", 0},
+		{"neq true", neq(1, true), `NOT "active"`, "`active` <> 1", "`active` <> 1", 0},
+		{"neq false", neq(1, false), `"active"`, "`active` <> 0", "`active` <> 0", 0},
+		{"nullable", eq(2, false), `NOT "seen"`, "`seen` = 0", "`seen` = 0", 0},
+		{"nil stays IS NULL", eq(2, nil), `"seen" IS NULL`, "`seen` IS NULL", "`seen` IS NULL", 0},
+		{"in a not", Group(OpNot, []Node{eq(1, false)}), `NOT (NOT "active")`, "NOT (`active` = 0)", "NOT (`active` = 0)", 0},
 		{"in an or", Group(OpOr, []Node{eq(1, false), eq(3, "x")}), `(NOT "active" OR "name" = $1)`,
-			"(`active` = 0 OR `name` = ?)", `("active" = 0 OR "name" = ?)`, 1},
-		{"a string is bound", eq(3, "true"), `"name" = $1`, "`name` = ?", `"name" = ?`, 1},
-		{"a bool on another column is bound", eq(3, true), `"name" = $1`, "`name` = ?", `"name" = ?`, 1},
-		{"gt is bound", Node{Op: OpGT, Col: 1, V: false}, `"active" > $1`, "`active` > ?", `"active" > ?`, 1},
+			"(`active` = 0 OR `name` = ?)", "(`active` = 0 OR `name` = ?)", 1},
+		{"a string is bound", eq(3, "true"), `"name" = $1`, "`name` = ?", "`name` = ?", 1},
+		{"a bool on another column is bound", eq(3, true), `"name" = $1`, "`name` = ?", "`name` = ?", 1},
+		{"gt is bound", Node{Op: OpGT, Col: 1, V: false}, `"active" > $1`, "`active` > ?", "`active` > ?", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, d := range []struct {

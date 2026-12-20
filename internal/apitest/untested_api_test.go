@@ -32,7 +32,7 @@ func TestTermCount(t *testing.T) {
 	J := fixture.JDocs
 	db := openFake(velox.SQLite, &fakeconn.Exec{})
 	text, _, err := db.Query[fixture.JDoc]().Select(velox.Calc[fixture.JDoc]("? + 1", J.ID).Count().As("n")).Limit(1).SQL(context.Background())
-	if want := `SELECT COUNT(("id" + 1)) AS "n" FROM "j_docs" LIMIT 1`; err != nil || text != want {
+	if want := "SELECT COUNT((`id` + 1)) AS `n` FROM `j_docs` LIMIT 1"; err != nil || text != want {
 		t.Errorf("Calc(? + 1).Count() SQL = %s, %v, want %s", text, err, want)
 	}
 }
@@ -43,7 +43,7 @@ func TestJSONBoolTerm(t *testing.T) {
 	J := fixture.JDocs
 	db := openFake(velox.SQLite, &fakeconn.Exec{})
 	text, _, err := db.Query[fixture.JDoc]().Select(J.ID, J.Attrs.Bool("ok").Term().As("ok")).Limit(1).SQL(context.Background())
-	if err != nil || !strings.Contains(text, `json_type("attrs", ?) IN ('true', 'false')`) || !strings.Contains(text, `AS "ok"`) {
+	if err != nil || !strings.Contains(text, "json_type(`attrs`, ?) IN ('true', 'false')") || !strings.Contains(text, "AS `ok`") {
 		t.Errorf("Attrs.Bool(%q).Term() SQL = %s, %v, want the boolean at the path", "ok", text, err)
 	}
 }

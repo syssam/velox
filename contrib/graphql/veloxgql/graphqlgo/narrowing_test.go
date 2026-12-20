@@ -47,7 +47,7 @@ func TestWithoutNarrowing(t *testing.T) {
 					t.Fatalf("%d statements, want the page and one batch of posts: %q", len(st), st)
 				}
 				all := strings.Join(st, "\n")
-				for _, col := range []string{`"name"`, `"title"`} {
+				for _, col := range []string{"`name`", "`title`"} {
 					if strings.Contains(all, col) != whole {
 						t.Errorf("WithoutNarrowing %v: reads %s: %v, want %v:\n%s", whole, col, !whole, whole, all)
 					}

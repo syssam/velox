@@ -108,8 +108,8 @@ func zIsDefault(z zDef) bool {
 // gets its default. Both inserts are cached as two shapes.
 func TestSetterZeroIsStored(t *testing.T) {
 	db, raw := zDB(t)
-	const setSQL = `INSERT INTO "zdefs" ("name", "rate", "active", "plan", "seats", "quota") VALUES (?, ?, ?, ?, ?, ?) RETURNING "id"`
-	const unsetSQL = `INSERT INTO "zdefs" ("name", "seats", "quota") VALUES (?, ?, ?) RETURNING "id", "rate", "active", "plan"`
+	const setSQL = "INSERT INTO `zdefs` (`name`, `rate`, `active`, `plan`, `seats`, `quota`) VALUES (?, ?, ?, ?, ?, ?) RETURNING `id`"
+	const unsetSQL = "INSERT INTO `zdefs` (`name`, `seats`, `quota`) VALUES (?, ?, ?) RETURNING `id`, `rate`, `active`, `plan`"
 	for i, name := range []string{"s1", "s2"} { // the second from the render cache
 		x := zDef{Name: name}
 		q := db.Insert(&x).Set(zeros()...)
@@ -201,7 +201,7 @@ func TestHookSetZeroIsStored(t *testing.T) {
 	db := velox.Open(velox.SQLite, raw, velox.WithHooksAll(zero))
 	x := zDef{Name: "h1"}
 	q := db.Insert(&x)
-	if got, _, err := q.SQL(ctx); err != nil || !strings.Contains(got, `"seats"`) {
+	if got, _, err := q.SQL(ctx); err != nil || !strings.Contains(got, "`seats`") {
 		t.Errorf("SQL: %s, %v", got, err)
 	}
 	if err := q.Exec(ctx); err != nil {

@@ -68,8 +68,9 @@ func TestRecursiveViaSQL(t *testing.T) {
 			`WHERE "environments"."secret" = 0 ORDER BY "environments"."id"`,
 	}
 	for path, text := range treeSQL(t, velox.SQLite) {
-		if !strings.HasSuffix(text, want[path]) {
-			t.Errorf("%s:\n %s\nwants the end\n %s", path, text, want[path])
+		// SQLite quotes names as MySQL does.
+		if !strings.HasSuffix(text, my(want[path])) {
+			t.Errorf("%s:\n %s\nwants the end\n %s", path, text, my(want[path]))
 		}
 	}
 	for _, d := range []velox.Dialect{velox.Postgres, velox.MySQL} {

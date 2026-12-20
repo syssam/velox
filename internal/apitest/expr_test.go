@@ -52,7 +52,7 @@ func TestExprDialects(t *testing.T) {
 	}{
 		{velox.Postgres, `SELECT COUNT(*) FROM "tickets" WHERE ("title" || $1 = $2)`},
 		{velox.MySQL, "SELECT COUNT(*) FROM `tickets` WHERE (`title` || ? = ?)"},
-		{velox.SQLite, `SELECT COUNT(*) FROM "tickets" WHERE ("title" || ? = ?)`},
+		{velox.SQLite, "SELECT COUNT(*) FROM `tickets` WHERE (`title` || ? = ?)"},
 	} {
 		e := &fakeconn.Exec{Rows: [][]any{{int64(0)}}}
 		db := openFake(tc.d, e)

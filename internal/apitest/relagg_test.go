@@ -151,7 +151,7 @@ func TestRelAggregateSoftDelete(t *testing.T) {
 	db := openPolicied(velox.SQLite, &fakeconn.Exec{})
 	ctx := testmodel.Org.With(context.Background(), int64(1))
 	text, _, err := db.Query[fixture.SOwner]().OrderBy(fixture.SOwners.Docs.Count().Desc(), fixture.SOwners.ID.Asc()).Limit(5).SQL(ctx)
-	want := `SELECT "id", "name", "pinned_id" FROM "s_owners" ORDER BY (SELECT COUNT(*) FROM "s_docs" AS "vx1" WHERE "vx1"."owner_id" = "s_owners"."id" AND "deleted_at" IS NULL AND "org_id" = ?) DESC, "id" LIMIT 5`
+	want := "SELECT `id`, `name`, `pinned_id` FROM `s_owners` ORDER BY (SELECT COUNT(*) FROM `s_docs` AS `vx1` WHERE `vx1`.`owner_id` = `s_owners`.`id` AND `deleted_at` IS NULL AND `org_id` = ?) DESC, `id` LIMIT 5"
 	if err != nil || text != want {
 		t.Errorf("\n got %s %v\nwant %s", text, err, want)
 	}

@@ -353,22 +353,22 @@ Its statements, with `n` = 3 (placeholders shown as `?`; `TestNestedEdges` and
 
 ```sql
 -- the users page: n+1 rows, the columns asked for
-SELECT "id", "name", "joined_at" FROM "users" ORDER BY "name", "id" LIMIT 4
+SELECT `id`, `name`, `joined_at` FROM `users` ORDER BY `name`, `id` LIMIT 4
 -- the posts page of every user at once: a window per author
-SELECT "id", "author_id", "title", "views", "org_id" FROM (
-  SELECT "id", "author_id", "title", "views", "org_id",
-         ROW_NUMBER() OVER (PARTITION BY "author_id" ORDER BY "title", "id") AS "vx_rn"
-  FROM "posts" WHERE "author_id" IN (?, ?, ?) AND "org_id" = ?
-) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"
+SELECT `id`, `author_id`, `title`, `views`, `org_id` FROM (
+  SELECT `id`, `author_id`, `title`, `views`, `org_id`,
+         ROW_NUMBER() OVER (PARTITION BY `author_id` ORDER BY `title`, `id`) AS `vx_rn`
+  FROM `posts` WHERE `author_id` IN (?, ?, ?) AND `org_id` = ?
+) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`
 -- totalCount of every user's posts: one grouped count
-SELECT "author_id", COUNT(*) FROM "posts" WHERE "author_id" IN (?, ?, ?) AND "org_id" = ? GROUP BY "author_id"
+SELECT `author_id`, COUNT(*) FROM `posts` WHERE `author_id` IN (?, ?, ?) AND `org_id` = ? GROUP BY `author_id`
 -- the tags page of every post read, through the join table
-SELECT "id", "name", "vx_owner" FROM (
-  SELECT "tags"."id", "tags"."name", "vx_j"."post_id" AS "vx_owner",
-         ROW_NUMBER() OVER (PARTITION BY "vx_j"."post_id" ORDER BY "tags"."id") AS "vx_rn"
-  FROM "tags" JOIN "post_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id"
-  WHERE "vx_j"."post_id" IN (?, ?, ?)
-) AS "vx" WHERE "vx_rn" <= ?
+SELECT `id`, `name`, `vx_owner` FROM (
+  SELECT `tags`.`id`, `tags`.`name`, `vx_j`.`post_id` AS `vx_owner`,
+         ROW_NUMBER() OVER (PARTITION BY `vx_j`.`post_id` ORDER BY `tags`.`id`) AS `vx_rn`
+  FROM `tags` JOIN `post_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id`
+  WHERE `vx_j`.`post_id` IN (?, ?, ?)
+) AS `vx` WHERE `vx_rn` <= ?
 ```
 
 (The listing is laid out for reading; the statements are one line each.) The
@@ -387,7 +387,7 @@ gqlgen only).
 | an ID that is no integer (`authorID: "Ada"`) | a `BAD_USER_INPUT` error, and no query |
 | `first`/`after`, `last`/`before` | keyset pages, `n+1` rows read for `hasNextPage`/`hasPreviousPage` |
 | `orderBy`, `where` (`and`/`or`/`not`, `hasPostsWith`) | `ORDER BY … "id"`, `WHERE …`, `EXISTS (…)` |
-| `users(orderBy: {field: POSTS_COUNT})` | `ORDER BY (SELECT COUNT(*) FROM "posts" … AND "org_id" = ?), "id"`: only the organization's posts count, and the next page computes the cursor row's count from its key |
+| `users(orderBy: {field: POSTS_COUNT})` | ``ORDER BY (SELECT COUNT(*) FROM `posts` … AND `org_id` = ?), `id` ``: only the organization's posts count, and the next page computes the cursor row's count from its key |
 | nested edges, `Post.tags` many-to-many | one statement per edge per level, whatever the parents: a `ROW_NUMBER()` window for the pages, a `GROUP BY` for `totalCount` |
 | a page's fields | only their columns, the key, the foreign keys and the order fields' columns: never `password_hash` |
 | `initials`, the application's own field on `User` (`graph/app.graphql`) | every column, since velox-graphql cannot see what its resolver reads |

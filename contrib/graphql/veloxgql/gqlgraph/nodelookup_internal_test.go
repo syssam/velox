@@ -29,7 +29,7 @@ func TestRenderLookup(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: `SELECT 0 FROM "s"."a" WHERE "id" IN ($1, $2) UNION ALL SELECT 3 FROM "b""c" WHERE "k` + "`" + `ey" = $3`,
 		velox.MySQL:    "SELECT 0 FROM `s`.`a` WHERE `id` IN (?, ?) UNION ALL SELECT 3 FROM `b\"c` WHERE `k``ey` = ?",
-		velox.SQLite:   `SELECT 0 FROM "s"."a" WHERE "id" IN (?, ?) UNION ALL SELECT 3 FROM "b""c" WHERE "k` + "`" + `ey" = ?`,
+		velox.SQLite:   "SELECT 0 FROM `s`.`a` WHERE `id` IN (?, ?) UNION ALL SELECT 3 FROM `b\"c` WHERE `k``ey` = ?",
 	} {
 		cs := render(d, ps)
 		if len(cs) != 1 || cs[0].sql != want || cs[0].lo != 0 || cs[0].hi != 2 {

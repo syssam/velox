@@ -160,7 +160,7 @@ func TestInterceptorReachesRelations(t *testing.T) {
 	}
 	wantIDs(t, "Join(Pinned)", ownerIDs(joined), 2)
 	sqlText, _, err := db.Query[fixture.IOwner]().LeftJoin(fixture.IOwners.Pinned).AllowUnbounded().SQL(ctx)
-	if err != nil || !strings.Contains(sqlText, `"hidden" = `) {
+	if err != nil || !strings.Contains(sqlText, "`hidden` = ") {
 		t.Errorf("LeftJoin's ON lacks the interceptor: %s, %v", sqlText, err)
 	}
 

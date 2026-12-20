@@ -76,13 +76,13 @@ func TestHookCombinatorsInTheSchema(t *testing.T) {
 		}
 		return got
 	}
-	if got, want := sql(db.Update[hComb]().Set(hkTitle.Set("t")).Where(hkID.EQ(1))), `UPDATE "combs" SET "title" = ?, "stamp" = ? WHERE "id" = ?`; got != want {
+	if got, want := sql(db.Update[hComb]().Set(hkTitle.Set("t")).Where(hkID.EQ(1))), "UPDATE `combs` SET `title` = ?, `stamp` = ? WHERE `id` = ?"; got != want {
 		t.Errorf("title:\n got %s\nwant %s", got, want)
 	}
-	if got, want := sql(db.Update[hComb]().Set(hkTitle.Set("t"), hkNote.SetNull()).Where(hkID.EQ(1))), `UPDATE "combs" SET "title" = ?, "note" = ? WHERE "id" = ?`; got != want {
+	if got, want := sql(db.Update[hComb]().Set(hkTitle.Set("t"), hkNote.SetNull()).Where(hkID.EQ(1))), "UPDATE `combs` SET `title` = ?, `note` = ? WHERE `id` = ?"; got != want {
 		t.Errorf("title and a cleared note:\n got %s\nwant %s", got, want)
 	}
-	if got, want := sql(db.Update[hComb]().Set(hkNote.Set("n")).Where(hkID.EQ(1))), `UPDATE "combs" SET "note" = ? WHERE "id" = ?`; got != want {
+	if got, want := sql(db.Update[hComb]().Set(hkNote.Set("n")).Where(hkID.EQ(1))), "UPDATE `combs` SET `note` = ? WHERE `id` = ?"; got != want {
 		t.Errorf("no title:\n got %s\nwant %s", got, want)
 	}
 	x := hComb{ID: 1, Title: "t"}
@@ -187,3 +187,4 @@ func TestMutationIntrospection(t *testing.T) {
 		t.Errorf("insert edges: %+v", i)
 	}
 }
+

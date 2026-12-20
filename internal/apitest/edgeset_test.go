@@ -707,7 +707,7 @@ func TestEdgeSetterSetKey(t *testing.T) {
 		t.Errorf("Set's Column %d, want its key's, %d", c, want)
 	}
 	q, _, err := db.Update[sPost]().Set(sPosts.Author.Set(1)).Where(both).SQL(user)
-	if err != nil || !strings.Contains(q, `"author_id" = ?`) {
+	if err != nil || !strings.Contains(q, "`author_id` = ?") {
 		t.Errorf("SQL: %q, %v", q, err)
 	}
 	want64(t, "at the end", int64s(t, raw, "SELECT author_id FROM s_posts ORDER BY id"), 1, 1)
@@ -759,7 +759,7 @@ func TestEdgeSetterInsertColumns(t *testing.T) {
 	exec(t, raw, "INSERT INTO s_tags (id, name) VALUES (1, 'a')")
 	p := sPost{AuthorID: 1, Title: "struct"}
 	s, _, err := db.Insert(&p).Set(sPosts.Title.Set("setter"), sPosts.Tags.Add(1)).SQL(user)
-	if err != nil || !strings.HasPrefix(s, `INSERT INTO "s_posts"`) || strings.Contains(s, "s_post_tags") {
+	if err != nil || !strings.HasPrefix(s, "INSERT INTO `s_posts`") || strings.Contains(s, "s_post_tags") {
 		t.Errorf("SQL: %q, %v", s, err)
 	}
 	p.Title = "struct"

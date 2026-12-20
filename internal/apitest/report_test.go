@@ -122,9 +122,9 @@ func TestDateTruncSQL(t *testing.T) {
 			"GROUP BY CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(`created_at`, '+00:00', '+08:00'), '%Y-%m-01') AS DATETIME), '+08:00', '+00:00') " +
 			"ORDER BY ANY_VALUE(CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(`created_at`, '+00:00', '+08:00'), '%Y-%m-01') AS DATETIME), '+08:00', '+00:00')) IS NULL, " +
 			"CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(`created_at`, '+00:00', '+08:00'), '%Y-%m-01') AS DATETIME), '+08:00', '+00:00') LIMIT 12"},
-		{velox.SQLite, `SELECT datetime(datetime("created_at", '+480 minutes', 'start of month'), '-480 minutes'), COUNT(*) FROM "invoices" ` +
-			`GROUP BY datetime(datetime("created_at", '+480 minutes', 'start of month'), '-480 minutes') ` +
-			`ORDER BY datetime(datetime("created_at", '+480 minutes', 'start of month'), '-480 minutes') IS NULL, datetime(datetime("created_at", '+480 minutes', 'start of month'), '-480 minutes') LIMIT 12`},
+		{velox.SQLite, "SELECT datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes'), COUNT(*) FROM `invoices` " +
+			"GROUP BY datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes') " +
+			"ORDER BY datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes') IS NULL, datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes') LIMIT 12"},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
 		text, args, err := db.Query[inv]().Select(month, velox.CountAll[inv]()).GroupBy(month).OrderBy(month.Asc()).Limit(12).SQL(ctx)

@@ -37,8 +37,8 @@ func TestJoinedTermSQL(t *testing.T) {
 			`JOIN "invoices" AS "vxj1" ON "vxj1"."id" = "items"."invoice_id" WHERE "vxj1"."paid" GROUP BY "vxj1"."org_id" ORDER BY "vxj1"."org_id" LIMIT 10`},
 		{velox.MySQL, "SELECT `vxj1`.`org_id`, SUM(`items`.`qty`) AS `qty`, MAX(`vxj1`.`total`) AS `top` FROM `items` " +
 			"JOIN `invoices` AS `vxj1` ON `vxj1`.`id` = `items`.`invoice_id` WHERE `vxj1`.`paid` = 1 GROUP BY `vxj1`.`org_id` ORDER BY ANY_VALUE(`vxj1`.`org_id`) IS NULL, `vxj1`.`org_id` LIMIT 10"},
-		{velox.SQLite, `SELECT "vxj1"."org_id", SUM("items"."qty") AS "qty", MAX("vxj1"."total") AS "top" FROM "items" ` +
-			`JOIN "invoices" AS "vxj1" ON "vxj1"."id" = "items"."invoice_id" WHERE "vxj1"."paid" = 1 GROUP BY "vxj1"."org_id" ORDER BY "vxj1"."org_id" IS NULL, "vxj1"."org_id" LIMIT 10`},
+		{velox.SQLite, "SELECT `vxj1`.`org_id`, SUM(`items`.`qty`) AS `qty`, MAX(`vxj1`.`total`) AS `top` FROM `items` " +
+			"JOIN `invoices` AS `vxj1` ON `vxj1`.`id` = `items`.`invoice_id` WHERE `vxj1`.`paid` = 1 GROUP BY `vxj1`.`org_id` ORDER BY `vxj1`.`org_id` IS NULL, `vxj1`.`org_id` LIMIT 10"},
 	} {
 		text, _, err := byOrg(openFake(tc.d, &fakeconn.Exec{})).SQL(ctx)
 		if err != nil || text != tc.sql {

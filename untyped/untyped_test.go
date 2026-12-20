@@ -153,13 +153,13 @@ func TestQueryColumns(t *testing.T) {
 	all := len(untyped.TableOf[testmodel.Invoice]().Info().Columns)
 
 	text, _, err := untyped.QueryColumns(db.Query[testmodel.Invoice](), id, number).Limit(3).SQL(ctx)
-	if err != nil || !strings.Contains(text, `SELECT "id", "number" FROM "invoices"`) || !strings.Contains(text, "LIMIT") {
+	if err != nil || !strings.Contains(text, "SELECT `id`, `number` FROM `invoices`") || !strings.Contains(text, "LIMIT") {
 		t.Errorf("two columns and a limit: %q, %v", text, err)
 	}
 
 	narrow := untyped.QueryColumns(db.Query[testmodel.Invoice](), id)
 	text, _, err = untyped.QueryColumns(narrow).Limit(3).SQL(ctx)
-	if err != nil || !strings.Contains(text, `"total"`) {
+	if err != nil || !strings.Contains(text, "`total`") {
 		t.Errorf("no columns after one: %q, %v; want every column", text, err)
 	}
 

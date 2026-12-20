@@ -43,7 +43,7 @@ func TestRenderExists(t *testing.T) {
 		}
 	}
 	self := &velox.Statement{Op: velox.OpDelete, Entity: em, Where: []velox.Predicate{engine.NewPredicate(hasBoss)}}
-	if got, _ := render(velox.SQLite, self); got != `DELETE FROM "employee" WHERE EXISTS (SELECT 1 FROM "employee" AS "vx1" WHERE "vx1"."id" = "employee"."boss_id")` {
+	if got, _ := render(velox.SQLite, self); got != "DELETE FROM `employee` WHERE EXISTS (SELECT 1 FROM `employee` AS `vx1` WHERE `vx1`.`id` = `employee`.`boss_id`)" {
 		t.Errorf("self relation: %s", got)
 	}
 }

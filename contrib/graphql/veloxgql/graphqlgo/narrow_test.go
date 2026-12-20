@@ -99,7 +99,7 @@ func idIn[E any](ids []int64) velox.Pred[E] {
 // none does.
 func selectOf(stmts []string, table string) string {
 	for _, s := range stmts {
-		if strings.Contains(s, `FROM "`+table+`"`) {
+		if strings.Contains(s, "FROM `"+table+"`") {
 			_, rest, _ := strings.Cut(s, "SELECT ")
 			cols, _, _ := strings.Cut(rest, " FROM")
 			return cols
@@ -121,30 +121,30 @@ func TestNarrowUnion(t *testing.T) {
 		{
 			name:     "a fragment on each type",
 			query:    `{ entities(ids: [1, 11]) { __typename ... on Author { name } ... on Post { title } } }`,
-			authors:  `"id", "name"`,
-			posts:    `"id", "title"`,
+			authors:  "`id`, `name`",
+			posts:    "`id`, `title`",
 			wantData: `{"data":{"entities":[{"__typename":"Author","name":"ann"},{"__typename":"Post","title":"a1"}]}}`,
 		},
 		{
 			name:     "fragments on one type are merged",
 			query:    `{ entities(ids: [11]) { ... on Post { id } ... on Post { title } } }`,
-			authors:  `"id"`,
-			posts:    `"id", "title"`,
+			authors:  "`id`",
+			posts:    "`id`, `title`",
 			wantData: `{"data":{"entities":[{"id":"11","title":"a1"}]}}`,
 		},
 		{
 			name:     "nothing but the type name reads the key alone",
 			query:    `{ entities(ids: [11]) { __typename } }`,
-			authors:  `"id"`,
-			posts:    `"id"`,
+			authors:  "`id`",
+			posts:    "`id`",
 			wantData: `{"data":{"entities":[{"__typename":"Post"}]}}`,
 		},
 		{
 			// shout is the application's own: it may read any column.
 			name:     "a field of the application's own reads every column",
 			query:    `{ entities(ids: [11]) { ... on Post { shout } } }`,
-			authors:  `"id"`,
-			posts:    `"id", "author_id", "title"`,
+			authors:  "`id`",
+			posts:    "`id`, `author_id`, `title`",
 			wantData: `{"data":{"entities":[{"shout":"A1!"}]}}`,
 		},
 	} {
@@ -176,7 +176,7 @@ func TestNarrow(t *testing.T) {
 	if want := `{"data":{"posts":[{"title":"a1"},{"title":"b1"}]}}`; out != want {
 		t.Errorf("response %s, want %s", out, want)
 	}
-	if got := selectOf(st, "posts"); got != `"id", "title"` {
+	if got := selectOf(st, "posts"); got != "`id`, `title`" {
 		t.Errorf("posts read %s, want the key and the title (statements %q)", got, st)
 	}
 
@@ -186,7 +186,7 @@ func TestNarrow(t *testing.T) {
 		t.Errorf("outside a field: %v, %+v; want every column", err, rows)
 	}
 	st, _ = log.take()
-	if got := selectOf(st, "posts"); got != `"id", "author_id", "title"` {
+	if got := selectOf(st, "posts"); got != "`id`, `author_id`, `title`" {
 		t.Errorf("outside a field: posts read %s, want every column", got)
 	}
 }
@@ -199,7 +199,7 @@ func TestNarrowOtherType(t *testing.T) {
 	srv := narrowServer(t, db)
 	srv(t, withResolverDB(context.Background(), db), `{ other(ids: [1]) { id } }`, nil)
 	st, _ := log.take()
-	if got := selectOf(st, "authors"); got != `"id", "name"` {
+	if got := selectOf(st, "authors"); got != "`id`, `name`" {
 		t.Errorf("authors read %s, want every column (statements %q)", got, st)
 	}
 }
@@ -214,10 +214,10 @@ func TestNarrowInterface(t *testing.T) {
 	if want := `{"data":{"nodes":[{"__typename":"Author","id":"1"},{"__typename":"Post","id":"11","title":"a1"}]}}`; out != want {
 		t.Errorf("response %s, want %s", out, want)
 	}
-	if got := selectOf(st, "authors"); got != `"id"` {
+	if got := selectOf(st, "authors"); got != "`id`" {
 		t.Errorf("authors read %s, want the key (statements %q)", got, st)
 	}
-	if got := selectOf(st, "posts"); got != `"id", "title"` {
+	if got := selectOf(st, "posts"); got != "`id`, `title`" {
 		t.Errorf("posts read %s, want the key and the title (statements %q)", got, st)
 	}
 }

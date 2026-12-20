@@ -367,11 +367,12 @@ func renderPart(d velox.Dialect, b *strings.Builder, pt part, n int) int {
 	return n
 }
 
-// quote writes ident quoted for d, as velox quotes its own: in backquotes
-// on MySQL, else in double quotes, the quote doubled inside it.
+// quote writes ident quoted for d, as velox quotes its own: in double
+// quotes on PostgreSQL, else in backquotes, the quote doubled inside it.
+// SQLite reads a double-quoted name it cannot resolve as a string.
 func quote(d velox.Dialect, b *strings.Builder, ident string) {
 	q := byte('"')
-	if d == velox.MySQL {
+	if d != velox.Postgres {
 		q = '`'
 	}
 	b.WriteByte(q)

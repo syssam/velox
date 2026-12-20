@@ -28,6 +28,7 @@ var (
 const (
 	pgCols    = `"id", "org_id", "number", "total", "paid_at"`
 	mysqlCols = "`id`, `org_id`, `number`, `total`, `paid_at`"
+	sqCols    = "`id`, `org_id`, `number`, `total`, `paid_at`"
 )
 
 func stmt(where ...velox.Pred[inv]) *velox.Statement {
@@ -101,7 +102,7 @@ func TestRenderSchemaQualifiedTable(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: `SELECT "id" FROM "billing"."invoices"`,
 		velox.MySQL:    "SELECT `id` FROM `billing`.`invoices`",
-		velox.SQLite:   `SELECT "id" FROM "billing"."invoices"`,
+		velox.SQLite:   "SELECT `id` FROM `billing`.`invoices`",
 	} {
 		if got, _ := render(d, &velox.Statement{Op: velox.OpSelect, Entity: info}); got != want {
 			t.Errorf("%v: %s\nwant %s", d, got, want)
@@ -136,9 +137,9 @@ func TestRenderSchemaQualifiedWrites(t *testing.T) {
 		{velox.Postgres, "upsert", upsert, `INSERT INTO "billing"."invoices" ("org_id", "total") VALUES ($1, $2) ON CONFLICT ("org_id") DO UPDATE SET "total" = EXCLUDED."total" WHERE "billing"."invoices"."org_id" = $3 RETURNING "id"`},
 		{velox.MySQL, "insert", insert(), "INSERT INTO `billing`.`invoices` (`org_id`, `total`) VALUES (?, ?)"},
 		{velox.MySQL, "update", update, "UPDATE `billing`.`invoices` SET `total` = `total` + ? WHERE `org_id` = ?"},
-		{velox.SQLite, "insert", insert(), `INSERT INTO "billing"."invoices" ("org_id", "total") VALUES (?, ?) RETURNING "id"`},
-		{velox.SQLite, "update", update, `UPDATE "billing"."invoices" SET "total" = "total" + ? WHERE "org_id" = ?`},
-		{velox.SQLite, "upsert", upsert, `INSERT INTO "billing"."invoices" ("org_id", "total") VALUES (?, ?) ON CONFLICT ("org_id") DO UPDATE SET "total" = EXCLUDED."total" WHERE "billing"."invoices"."org_id" = ? RETURNING "id"`},
+		{velox.SQLite, "insert", insert(), "INSERT INTO `billing`.`invoices` (`org_id`, `total`) VALUES (?, ?) RETURNING `id`"},
+		{velox.SQLite, "update", update, "UPDATE `billing`.`invoices` SET `total` = `total` + ? WHERE `org_id` = ?"},
+		{velox.SQLite, "upsert", upsert, "INSERT INTO `billing`.`invoices` (`org_id`, `total`) VALUES (?, ?) ON CONFLICT (`org_id`) DO UPDATE SET `total` = EXCLUDED.`total` WHERE `billing`.`invoices`.`org_id` = ? RETURNING `id`"},
 	} {
 		if got, _ := render(c.d, c.st); got != c.want {
 			t.Errorf("%v %s:\n got %s\nwant %s", c.d, c.name, got, c.want)
@@ -194,12 +195,12 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE "paid_at" IS NULL AND "paid_at" IS NOT NULL`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE `paid_at` IS NULL AND `paid_at` IS NOT NULL",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE "paid_at" IS NULL AND "paid_at" IS NOT NULL`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE `paid_at` IS NULL AND `paid_at` IS NOT NULL",
 		}, nil},
 		{"every row", func() *velox.Statement { return stmt() }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices"`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices`",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices"`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices`",
 		}, nil},
 		{"where, order, limit", func() *velox.Statement {
 			st := stmt(hOrg.EQ(7), hTotal.GT(10))
@@ -209,62 +210,62 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE "org_id" = $1 AND "total" > $2 ORDER BY "paid_at" DESC, "id" LIMIT 50`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE `org_id` = ? AND `total` > ? ORDER BY `paid_at` DESC, `id` LIMIT 50",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE "org_id" = ? AND "total" > ? ORDER BY "paid_at" DESC, "id" LIMIT 50`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE `org_id` = ? AND `total` > ? ORDER BY `paid_at` DESC, `id` LIMIT 50",
 		}, []any{int64(7), float64(10)}},
 		// A list is padded to a power of two, its last value repeated
 		// (inLen), so that lists of many lengths share a few shapes.
 		{"in and not in", func() *velox.Statement { return stmt(hID.In(1, 2, 3), hNumber.NotIn("x", "y", "z", "w", "v")) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE "id" = ANY($1) AND "number" <> ALL($2)`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE `id` IN (?, ?, ?, ?) AND `number` NOT IN (?, ?, ?, ?, ?, ?, ?, ?)",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE "id" IN (?, ?, ?, ?) AND "number" NOT IN (?, ?, ?, ?, ?, ?, ?, ?)`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE `id` IN (?, ?, ?, ?) AND `number` NOT IN (?, ?, ?, ?, ?, ?, ?, ?)",
 		}, []any{int64(1), int64(2), int64(3), int64(3), "x", "y", "z", "w", "v", "v", "v", "v"}},
 		{"empty in and not in", func() *velox.Statement { return stmt(hID.In(), hID.NotIn()) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE 1 = 0 AND 1 = 1`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE 1 = 0 AND 1 = 1",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE 1 = 0 AND 1 = 1`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE 1 = 0 AND 1 = 1",
 		}, nil},
 		{"like escape clause", func() *velox.Statement { return stmt(hNumber.HasPrefix("a")) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE "number" LIKE $1 ESCAPE '!'`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE `number` LIKE ? ESCAPE '!'",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE "number" LIKE ? ESCAPE '!'`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE `number` LIKE ? ESCAPE '!'",
 		}, []any{"a%"}},
 		{"and, or, not", func() *velox.Statement {
 			return stmt(velox.Or(hID.EQ(1), velox.And(hOrg.EQ(2), velox.Not(hPaidAt.IsNull()))))
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE ("id" = $1 OR ("org_id" = $2 AND NOT ("paid_at" IS NULL)))`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE (`id` = ? OR (`org_id` = ? AND NOT (`paid_at` IS NULL)))",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE ("id" = ? OR ("org_id" = ? AND NOT ("paid_at" IS NULL)))`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE (`id` = ? OR (`org_id` = ? AND NOT (`paid_at` IS NULL)))",
 		}, []any{int64(1), int64(2)}},
 		{"or beside a sibling", func() *velox.Statement {
 			return stmt(velox.Or(hID.EQ(1), hID.EQ(2)), hOrg.EQ(3))
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE ("id" = $1 OR "id" = $2) AND "org_id" = $3`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE (`id` = ? OR `id` = ?) AND `org_id` = ?",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE ("id" = ? OR "id" = ?) AND "org_id" = ?`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE (`id` = ? OR `id` = ?) AND `org_id` = ?",
 		}, []any{int64(1), int64(2), int64(3)}},
 		{"neq, gte, lt, lte", func() *velox.Statement {
 			return stmt(hOrg.NEQ(1), hTotal.GTE(2), hTotal.LT(3), hID.LTE(4))
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE "org_id" <> $1 AND "total" >= $2 AND "total" < $3 AND "id" <= $4`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE `org_id` <> ? AND `total` >= ? AND `total` < ? AND `id` <= ?",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE "org_id" <> ? AND "total" >= ? AND "total" < ? AND "id" <= ?`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE `org_id` <> ? AND `total` >= ? AND `total` < ? AND `id` <= ?",
 		}, []any{int64(1), float64(2), float64(3), int64(4)}},
 		{"empty and, empty or", func() *velox.Statement { return stmt(velox.And[inv](), velox.Or[inv]()) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE 1 = 1 AND 1 = 0`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE 1 = 1 AND 1 = 0",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE 1 = 1 AND 1 = 0`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE 1 = 1 AND 1 = 0",
 		}, nil},
 		{"between, equal fold, not null", func() *velox.Statement {
 			return stmt(hTotal.Between(1, 2), hNumber.EqualFold("Ab"), hPaidAt.NotNull())
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE "total" BETWEEN $1 AND $2 AND LOWER("number") = LOWER($3) AND "paid_at" IS NOT NULL`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE `total` BETWEEN ? AND ? AND LOWER(`number`) = LOWER(?) AND `paid_at` IS NOT NULL",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE "total" BETWEEN ? AND ? AND LOWER("number") = LOWER(?) AND "paid_at" IS NOT NULL`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE `total` BETWEEN ? AND ? AND LOWER(`number`) = LOWER(?) AND `paid_at` IS NOT NULL",
 		}, []any{float64(1), float64(2), "Ab"}},
 		{"count", func() *velox.Statement { st := stmt(hOrg.EQ(1)); st.Count = true; return st }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT COUNT(*) FROM "invoices" WHERE "org_id" = $1`,
 			velox.MySQL:    "SELECT COUNT(*) FROM `invoices` WHERE `org_id` = ?",
-			velox.SQLite:   `SELECT COUNT(*) FROM "invoices" WHERE "org_id" = ?`,
+			velox.SQLite:   "SELECT COUNT(*) FROM `invoices` WHERE `org_id` = ?",
 		}, []any{int64(1)}},
 		{"sum", func() *velox.Statement {
 			st := stmt(hOrg.EQ(1))
@@ -273,7 +274,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT SUM("total") FROM "invoices" WHERE "org_id" = $1`,
 			velox.MySQL:    "SELECT SUM(`total`) FROM `invoices` WHERE `org_id` = ?",
-			velox.SQLite:   `SELECT SUM("total") FROM "invoices" WHERE "org_id" = ?`,
+			velox.SQLite:   "SELECT SUM(`total`) FROM `invoices` WHERE `org_id` = ?",
 		}, []any{int64(1)}},
 		{"count by", func() *velox.Statement {
 			st := stmt(hOrg.EQ(1))
@@ -282,7 +283,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "number", COUNT(*) FROM "invoices" WHERE "org_id" = $1 GROUP BY "number" ORDER BY "number"`,
 			velox.MySQL:    "SELECT `number`, COUNT(*) FROM `invoices` WHERE `org_id` = ? GROUP BY `number` ORDER BY `number`",
-			velox.SQLite:   `SELECT "number", COUNT(*) FROM "invoices" WHERE "org_id" = ? GROUP BY "number" ORDER BY "number"`,
+			velox.SQLite:   "SELECT `number`, COUNT(*) FROM `invoices` WHERE `org_id` = ? GROUP BY `number` ORDER BY `number`",
 		}, []any{int64(1)}},
 		{"sum by, the first column", func() *velox.Statement {
 			st := stmt(hOrg.EQ(1))
@@ -291,12 +292,12 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", SUM("total") FROM "invoices" WHERE "org_id" = $1 GROUP BY "id" ORDER BY "id"`,
 			velox.MySQL:    "SELECT `id`, SUM(`total`) FROM `invoices` WHERE `org_id` = ? GROUP BY `id` ORDER BY `id`",
-			velox.SQLite:   `SELECT "id", SUM("total") FROM "invoices" WHERE "org_id" = ? GROUP BY "id" ORDER BY "id"`,
+			velox.SQLite:   "SELECT `id`, SUM(`total`) FROM `invoices` WHERE `org_id` = ? GROUP BY `id` ORDER BY `id`",
 		}, []any{int64(1)}},
 		{"offset without limit", func() *velox.Statement { st := stmt(); st.Offset = 20; return st }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" OFFSET $1`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` LIMIT 18446744073709551615 OFFSET ?",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" LIMIT -1 OFFSET ?`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` LIMIT -1 OFFSET ?",
 		}, []any{20}},
 		{"some columns, limit and offset", func() *velox.Statement {
 			st := stmt()
@@ -305,12 +306,12 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "number", "id" FROM "invoices" LIMIT 1 OFFSET $1`,
 			velox.MySQL:    "SELECT `number`, `id` FROM `invoices` LIMIT 1 OFFSET ?",
-			velox.SQLite:   `SELECT "number", "id" FROM "invoices" LIMIT 1 OFFSET ?`,
+			velox.SQLite:   "SELECT `number`, `id` FROM `invoices` LIMIT 1 OFFSET ?",
 		}, []any{5}},
 		{"insert one row", func() *velox.Statement { return ins([]int{1, 2}, [][]any{{int64(7), "A"}}) }, map[velox.Dialect]string{
 			velox.Postgres: `INSERT INTO "invoices" ("org_id", "number") VALUES ($1, $2)`,
 			velox.MySQL:    "INSERT INTO `invoices` (`org_id`, `number`) VALUES (?, ?)",
-			velox.SQLite:   `INSERT INTO "invoices" ("org_id", "number") VALUES (?, ?)`,
+			velox.SQLite:   "INSERT INTO `invoices` (`org_id`, `number`) VALUES (?, ?)",
 		}, []any{int64(7), "A"}},
 		{"insert two rows returning", func() *velox.Statement {
 			st := ins([]int{1, 2}, [][]any{{int64(7), "A"}, {int64(8), "B"}})
@@ -319,7 +320,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `INSERT INTO "invoices" ("org_id", "number") VALUES ($1, $2), ($3, $4) RETURNING "id"`,
 			velox.MySQL:    "INSERT INTO `invoices` (`org_id`, `number`) VALUES (?, ?), (?, ?)",
-			velox.SQLite:   `INSERT INTO "invoices" ("org_id", "number") VALUES (?, ?), (?, ?) RETURNING "id"`,
+			velox.SQLite:   "INSERT INTO `invoices` (`org_id`, `number`) VALUES (?, ?), (?, ?) RETURNING `id`",
 		}, []any{int64(7), "A", int64(8), "B"}},
 		{"upsert update", func() *velox.Statement {
 			st := ins([]int{1, 2, 3}, [][]any{{int64(7), "A", 1.5}})
@@ -328,7 +329,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `INSERT INTO "invoices" ("org_id", "number", "total") VALUES ($1, $2, $3) ON CONFLICT ("org_id", "number") DO UPDATE SET "total" = EXCLUDED."total"`,
 			velox.MySQL:    "INSERT INTO `invoices` (`org_id`, `number`, `total`) VALUES (?, ?, ?) AS new ON DUPLICATE KEY UPDATE `total` = new.`total`",
-			velox.SQLite:   `INSERT INTO "invoices" ("org_id", "number", "total") VALUES (?, ?, ?) ON CONFLICT ("org_id", "number") DO UPDATE SET "total" = EXCLUDED."total"`,
+			velox.SQLite:   "INSERT INTO `invoices` (`org_id`, `number`, `total`) VALUES (?, ?, ?) ON CONFLICT (`org_id`, `number`) DO UPDATE SET `total` = EXCLUDED.`total`",
 		}, []any{int64(7), "A", 1.5}},
 		{"upsert do nothing", func() *velox.Statement {
 			st := ins([]int{1, 2}, [][]any{{int64(7), "A"}})
@@ -337,7 +338,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `INSERT INTO "invoices" ("org_id", "number") VALUES ($1, $2) ON CONFLICT ("org_id", "number") DO NOTHING`,
 			velox.MySQL:    "INSERT INTO `invoices` (`org_id`, `number`) VALUES (?, ?) AS new ON DUPLICATE KEY UPDATE `org_id` = `invoices`.`org_id`",
-			velox.SQLite:   `INSERT INTO "invoices" ("org_id", "number") VALUES (?, ?) ON CONFLICT ("org_id", "number") DO NOTHING`,
+			velox.SQLite:   "INSERT INTO `invoices` (`org_id`, `number`) VALUES (?, ?) ON CONFLICT (`org_id`, `number`) DO NOTHING",
 		}, []any{int64(7), "A"}},
 		{"update", func() *velox.Statement {
 			st := stmt(hOrg.EQ(7))
@@ -347,31 +348,31 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `UPDATE "invoices" SET "total" = "total" + $1, "paid_at" = $2, "number" = "number" - $3 WHERE "org_id" = $4`,
 			velox.MySQL:    "UPDATE `invoices` SET `total` = `total` + ?, `paid_at` = ?, `number` = `number` - ? WHERE `org_id` = ?",
-			velox.SQLite:   `UPDATE "invoices" SET "total" = "total" + ?, "paid_at" = ?, "number" = "number" - ? WHERE "org_id" = ?`,
+			velox.SQLite:   "UPDATE `invoices` SET `total` = `total` + ?, `paid_at` = ?, `number` = `number` - ? WHERE `org_id` = ?",
 		}, []any{2.0, nil, "x", int64(7)}},
 		{"each: window", func() *velox.Statement { return eachItems(1, 2) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", "invoice_id", "sku" FROM (SELECT "id", "invoice_id", "sku", ROW_NUMBER() OVER (PARTITION BY "invoice_id" ORDER BY "sku" DESC, "id") AS "vx_rn" FROM "items" WHERE "invoice_id" = ANY($1) AND "sku" <> $2) AS "vx" WHERE "vx_rn" <= $3 ORDER BY "vx_rn"`,
 			velox.MySQL:    "SELECT `id`, `invoice_id`, `sku` FROM (SELECT `id`, `invoice_id`, `sku`, ROW_NUMBER() OVER (PARTITION BY `invoice_id` ORDER BY `sku` DESC, `id`) AS `vx_rn` FROM `items` WHERE `invoice_id` IN (?, ?) AND `sku` <> ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
-			velox.SQLite:   `SELECT "id", "invoice_id", "sku" FROM (SELECT "id", "invoice_id", "sku", ROW_NUMBER() OVER (PARTITION BY "invoice_id" ORDER BY "sku" DESC, "id") AS "vx_rn" FROM "items" WHERE "invoice_id" IN (?, ?) AND "sku" <> ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`,
+			velox.SQLite:   "SELECT `id`, `invoice_id`, `sku` FROM (SELECT `id`, `invoice_id`, `sku`, ROW_NUMBER() OVER (PARTITION BY `invoice_id` ORDER BY `sku` DESC, `id`) AS `vx_rn` FROM `items` WHERE `invoice_id` IN (?, ?) AND `sku` <> ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
 		}, []any{int64(1), int64(2), "x", 2}},
 		{"each: keyed by the target key", func() *velox.Statement { return eachItems(0, 1) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", "invoice_id", "sku" FROM "items" WHERE "id" = ANY($1) AND "sku" <> $2 ORDER BY "sku" DESC, "id"`,
 			velox.MySQL:    "SELECT `id`, `invoice_id`, `sku` FROM `items` WHERE `id` IN (?, ?) AND `sku` <> ? ORDER BY `sku` DESC, `id`",
-			velox.SQLite:   `SELECT "id", "invoice_id", "sku" FROM "items" WHERE "id" IN (?, ?) AND "sku" <> ? ORDER BY "sku" DESC, "id"`,
+			velox.SQLite:   "SELECT `id`, `invoice_id`, `sku` FROM `items` WHERE `id` IN (?, ?) AND `sku` <> ? ORDER BY `sku` DESC, `id`",
 		}, []any{int64(1), int64(2), "x"}},
 		{"each: through", func() *velox.Statement {
 			return eachTags(1, engine.NewPredicate(engine.Node{Op: engine.OpEQ, Col: 1, V: int64(7)}))
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "tags"."name", "tags"."id") AS "vx_rn" FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" = ANY($1) AND "tags"."org_id" = $2) AS "vx" WHERE "vx_rn" <= $3 ORDER BY "vx_rn"`,
 			velox.MySQL:    "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `tags`.`name`, `tags`.`id`) AS `vx_rn` FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `tags`.`org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
-			velox.SQLite:   `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "tags"."name", "tags"."id") AS "vx_rn" FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" IN (?, ?) AND "tags"."org_id" = ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`,
+			velox.SQLite:   "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `tags`.`name`, `tags`.`id`) AS `vx_rn` FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `tags`.`org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
 		}, []any{int64(1), int64(2), int64(7), 1}},
 		{"each: through, no limit", func() *velox.Statement {
 			return eachTags(0, engine.NewPredicate(engine.Node{Op: engine.OpEQ, Col: 1, V: int64(7)}))
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner" FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" = ANY($1) AND "tags"."org_id" = $2 ORDER BY "tags"."name", "tags"."id"`,
 			velox.MySQL:    "SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner` FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `tags`.`org_id` = ? ORDER BY `tags`.`name`, `tags`.`id`",
-			velox.SQLite:   `SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner" FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" IN (?, ?) AND "tags"."org_id" = ? ORDER BY "tags"."name", "tags"."id"`,
+			velox.SQLite:   "SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner` FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `tags`.`org_id` = ? ORDER BY `tags`.`name`, `tags`.`id`",
 		}, []any{int64(1), int64(2), int64(7)}},
 		{"each: through, a condition with EXISTS", func() *velox.Statement {
 			notes := engine.Link{Target: noteInfo, OwnerCol: 0, TargetCol: 1}
@@ -379,7 +380,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "tags"."name", "tags"."id") AS "vx_rn" FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" = ANY($1) AND EXISTS (SELECT 1 FROM "notes" AS "vx1" WHERE "vx1"."tag_id" = "tags"."id" AND "body" = $2)) AS "vx" WHERE "vx_rn" <= $3 ORDER BY "vx_rn"`,
 			velox.MySQL:    "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `tags`.`name`, `tags`.`id`) AS `vx_rn` FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND EXISTS (SELECT 1 FROM `notes` AS `vx1` WHERE `vx1`.`tag_id` = `tags`.`id` AND `body` = ?)) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
-			velox.SQLite:   `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "tags"."name", "tags"."id") AS "vx_rn" FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" IN (?, ?) AND EXISTS (SELECT 1 FROM "notes" AS "vx1" WHERE "vx1"."tag_id" = "tags"."id" AND "body" = ?)) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`,
+			velox.SQLite:   "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `tags`.`name`, `tags`.`id`) AS `vx_rn` FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND EXISTS (SELECT 1 FROM `notes` AS `vx1` WHERE `vx1`.`tag_id` = `tags`.`id` AND `body` = ?)) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
 		}, []any{int64(1), int64(2), "hi", 2}},
 		{"each: through, schema-qualified", func() *velox.Statement {
 			st := eachTags(1, engine.NewPredicate(engine.Node{Op: engine.OpEQ, Col: 1, V: int64(7)}))
@@ -388,7 +389,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "billing"."tags"."id", "billing"."tags"."org_id", "billing"."tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "billing"."tags"."name", "billing"."tags"."id") AS "vx_rn" FROM "billing"."tags" JOIN "billing"."book_tags" AS "vx_j" ON "vx_j"."tag_id" = "billing"."tags"."id" WHERE "vx_j"."book_id" = ANY($1) AND "billing"."tags"."org_id" = $2) AS "vx" WHERE "vx_rn" <= $3 ORDER BY "vx_rn"`,
 			velox.MySQL:    "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `billing`.`tags`.`id`, `billing`.`tags`.`org_id`, `billing`.`tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `billing`.`tags`.`name`, `billing`.`tags`.`id`) AS `vx_rn` FROM `billing`.`tags` JOIN `billing`.`book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `billing`.`tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `billing`.`tags`.`org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
-			velox.SQLite:   `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "billing"."tags"."id", "billing"."tags"."org_id", "billing"."tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "billing"."tags"."name", "billing"."tags"."id") AS "vx_rn" FROM "billing"."tags" JOIN "billing"."book_tags" AS "vx_j" ON "vx_j"."tag_id" = "billing"."tags"."id" WHERE "vx_j"."book_id" IN (?, ?) AND "billing"."tags"."org_id" = ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`,
+			velox.SQLite:   "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `billing`.`tags`.`id`, `billing`.`tags`.`org_id`, `billing`.`tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `billing`.`tags`.`name`, `billing`.`tags`.`id`) AS `vx_rn` FROM `billing`.`tags` JOIN `billing`.`book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `billing`.`tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `billing`.`tags`.`org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
 		}, []any{int64(1), int64(2), int64(7), 1}},
 		{"each: schema-qualified", func() *velox.Statement {
 			st := eachItems(1, 2)
@@ -397,7 +398,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", "invoice_id", "sku" FROM (SELECT "id", "invoice_id", "sku", ROW_NUMBER() OVER (PARTITION BY "invoice_id" ORDER BY "sku" DESC, "id") AS "vx_rn" FROM "billing"."items" WHERE "invoice_id" = ANY($1) AND "sku" <> $2) AS "vx" WHERE "vx_rn" <= $3 ORDER BY "vx_rn"`,
 			velox.MySQL:    "SELECT `id`, `invoice_id`, `sku` FROM (SELECT `id`, `invoice_id`, `sku`, ROW_NUMBER() OVER (PARTITION BY `invoice_id` ORDER BY `sku` DESC, `id`) AS `vx_rn` FROM `billing`.`items` WHERE `invoice_id` IN (?, ?) AND `sku` <> ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
-			velox.SQLite:   `SELECT "id", "invoice_id", "sku" FROM (SELECT "id", "invoice_id", "sku", ROW_NUMBER() OVER (PARTITION BY "invoice_id" ORDER BY "sku" DESC, "id") AS "vx_rn" FROM "billing"."items" WHERE "invoice_id" IN (?, ?) AND "sku" <> ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`,
+			velox.SQLite:   "SELECT `id`, `invoice_id`, `sku` FROM (SELECT `id`, `invoice_id`, `sku`, ROW_NUMBER() OVER (PARTITION BY `invoice_id` ORDER BY `sku` DESC, `id`) AS `vx_rn` FROM `billing`.`items` WHERE `invoice_id` IN (?, ?) AND `sku` <> ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
 		}, []any{int64(1), int64(2), "x", 2}},
 		{"each: through links that may repeat", func() *velox.Statement {
 			st := eachTags(1, engine.NewPredicate(engine.Node{Op: engine.OpEQ, Col: 1, V: int64(7)}))
@@ -406,22 +407,22 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "tags"."name", "tags"."id") AS "vx_rn" FROM "tags" JOIN (SELECT DISTINCT "book_id", "tag_id" FROM "links" WHERE "book_id" = ANY($1)) AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "tags"."org_id" = $2) AS "vx" WHERE "vx_rn" <= $3 ORDER BY "vx_rn"`,
 			velox.MySQL:    "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `tags`.`name`, `tags`.`id`) AS `vx_rn` FROM `tags` JOIN (SELECT DISTINCT `book_id`, `tag_id` FROM `links` WHERE `book_id` IN (?, ?)) AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `tags`.`org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
-			velox.SQLite:   `SELECT "id", "org_id", "name", "vx_owner" FROM (SELECT "tags"."id", "tags"."org_id", "tags"."name", "vx_j"."book_id" AS "vx_owner", ROW_NUMBER() OVER (PARTITION BY "vx_j"."book_id" ORDER BY "tags"."name", "tags"."id") AS "vx_rn" FROM "tags" JOIN (SELECT DISTINCT "book_id", "tag_id" FROM "links" WHERE "book_id" IN (?, ?)) AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "tags"."org_id" = ?) AS "vx" WHERE "vx_rn" <= ? ORDER BY "vx_rn"`,
+			velox.SQLite:   "SELECT `id`, `org_id`, `name`, `vx_owner` FROM (SELECT `tags`.`id`, `tags`.`org_id`, `tags`.`name`, `vx_j`.`book_id` AS `vx_owner`, ROW_NUMBER() OVER (PARTITION BY `vx_j`.`book_id` ORDER BY `tags`.`name`, `tags`.`id`) AS `vx_rn` FROM `tags` JOIN (SELECT DISTINCT `book_id`, `tag_id` FROM `links` WHERE `book_id` IN (?, ?)) AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `tags`.`org_id` = ?) AS `vx` WHERE `vx_rn` <= ? ORDER BY `vx_rn`",
 		}, []any{int64(1), int64(2), int64(7), 1}},
 		{"count each", countItems, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "invoice_id", COUNT(*) FROM "items" WHERE "invoice_id" = ANY($1) AND "sku" <> $2 GROUP BY "invoice_id"`,
 			velox.MySQL:    "SELECT `invoice_id`, COUNT(*) FROM `items` WHERE `invoice_id` IN (?, ?) AND `sku` <> ? GROUP BY `invoice_id`",
-			velox.SQLite:   `SELECT "invoice_id", COUNT(*) FROM "items" WHERE "invoice_id" IN (?, ?) AND "sku" <> ? GROUP BY "invoice_id"`,
+			velox.SQLite:   "SELECT `invoice_id`, COUNT(*) FROM `items` WHERE `invoice_id` IN (?, ?) AND `sku` <> ? GROUP BY `invoice_id`",
 		}, []any{int64(1), int64(2), "x"}},
 		{"count each: through", func() *velox.Statement { return countTags(bookTagInfo, 0, 1) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "vx_j"."book_id", COUNT(*) FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" = ANY($1) AND "tags"."org_id" = $2 GROUP BY "vx_j"."book_id"`,
 			velox.MySQL:    "SELECT `vx_j`.`book_id`, COUNT(*) FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `tags`.`org_id` = ? GROUP BY `vx_j`.`book_id`",
-			velox.SQLite:   `SELECT "vx_j"."book_id", COUNT(*) FROM "tags" JOIN "book_tags" AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "vx_j"."book_id" IN (?, ?) AND "tags"."org_id" = ? GROUP BY "vx_j"."book_id"`,
+			velox.SQLite:   "SELECT `vx_j`.`book_id`, COUNT(*) FROM `tags` JOIN `book_tags` AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `vx_j`.`book_id` IN (?, ?) AND `tags`.`org_id` = ? GROUP BY `vx_j`.`book_id`",
 		}, []any{int64(1), int64(2), int64(7)}},
 		{"count each: through links that may repeat", func() *velox.Statement { return countTags(linkInfo, 1, 2) }, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "vx_j"."book_id", COUNT(*) FROM "tags" JOIN (SELECT DISTINCT "book_id", "tag_id" FROM "links" WHERE "book_id" = ANY($1)) AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "tags"."org_id" = $2 GROUP BY "vx_j"."book_id"`,
 			velox.MySQL:    "SELECT `vx_j`.`book_id`, COUNT(*) FROM `tags` JOIN (SELECT DISTINCT `book_id`, `tag_id` FROM `links` WHERE `book_id` IN (?, ?)) AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `tags`.`org_id` = ? GROUP BY `vx_j`.`book_id`",
-			velox.SQLite:   `SELECT "vx_j"."book_id", COUNT(*) FROM "tags" JOIN (SELECT DISTINCT "book_id", "tag_id" FROM "links" WHERE "book_id" IN (?, ?)) AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" WHERE "tags"."org_id" = ? GROUP BY "vx_j"."book_id"`,
+			velox.SQLite:   "SELECT `vx_j`.`book_id`, COUNT(*) FROM `tags` JOIN (SELECT DISTINCT `book_id`, `tag_id` FROM `links` WHERE `book_id` IN (?, ?)) AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` WHERE `tags`.`org_id` = ? GROUP BY `vx_j`.`book_id`",
 		}, []any{int64(1), int64(2), int64(7)}},
 		{"count each: through links that may repeat, no condition", func() *velox.Statement {
 			st := countTags(linkInfo, 1, 2)
@@ -430,7 +431,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT "vx_j"."book_id", COUNT(*) FROM "tags" JOIN (SELECT DISTINCT "book_id", "tag_id" FROM "links" WHERE "book_id" = ANY($1)) AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" GROUP BY "vx_j"."book_id"`,
 			velox.MySQL:    "SELECT `vx_j`.`book_id`, COUNT(*) FROM `tags` JOIN (SELECT DISTINCT `book_id`, `tag_id` FROM `links` WHERE `book_id` IN (?, ?)) AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` GROUP BY `vx_j`.`book_id`",
-			velox.SQLite:   `SELECT "vx_j"."book_id", COUNT(*) FROM "tags" JOIN (SELECT DISTINCT "book_id", "tag_id" FROM "links" WHERE "book_id" IN (?, ?)) AS "vx_j" ON "vx_j"."tag_id" = "tags"."id" GROUP BY "vx_j"."book_id"`,
+			velox.SQLite:   "SELECT `vx_j`.`book_id`, COUNT(*) FROM `tags` JOIN (SELECT DISTINCT `book_id`, `tag_id` FROM `links` WHERE `book_id` IN (?, ?)) AS `vx_j` ON `vx_j`.`tag_id` = `tags`.`id` GROUP BY `vx_j`.`book_id`",
 		}, []any{int64(1), int64(2)}},
 		{"delete", func() *velox.Statement {
 			st := stmt(hID.In(1, 2))
@@ -439,7 +440,7 @@ func renderCases() []renderCase {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `DELETE FROM "invoices" WHERE "id" = ANY($1)`,
 			velox.MySQL:    "DELETE FROM `invoices` WHERE `id` IN (?, ?)",
-			velox.SQLite:   `DELETE FROM "invoices" WHERE "id" IN (?, ?)`,
+			velox.SQLite:   "DELETE FROM `invoices` WHERE `id` IN (?, ?)",
 		}, []any{int64(1), int64(2)}},
 	}
 }
@@ -494,7 +495,7 @@ func TestRenderQuotesIdentifiers(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: `SELECT "order", "a` + "`" + `b""c" FROM "user"`,
 		velox.MySQL:    "SELECT `order`, `a``b\"c` FROM `user`",
-		velox.SQLite:   `SELECT "order", "a` + "`" + `b""c" FROM "user"`,
+		velox.SQLite:   "SELECT `order`, `a``b\"c` FROM `user`",
 	} {
 		if got, _ := render(d, st); got != want {
 			t.Errorf("%v:\n got %s\nwant %s", d, got, want)
@@ -506,7 +507,7 @@ func TestExistsRenders(t *testing.T) {
 	for d, want := range map[velox.Dialect]string{
 		velox.Postgres: `SELECT 1 FROM "invoices" WHERE "org_id" = $1 LIMIT 1`,
 		velox.MySQL:    "SELECT 1 FROM `invoices` WHERE `org_id` = ? LIMIT 1",
-		velox.SQLite:   `SELECT 1 FROM "invoices" WHERE "org_id" = ? LIMIT 1`,
+		velox.SQLite:   "SELECT 1 FROM `invoices` WHERE `org_id` = ? LIMIT 1",
 	} {
 		st := stmt(hOrg.EQ(1))
 		st.Exists, st.Limit = true, 1
@@ -565,7 +566,7 @@ func TestNewClausesOnEveryDialect(t *testing.T) {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT 1 FROM "invoices" WHERE "org_id" = $1 LIMIT 1`,
 			velox.MySQL:    "SELECT 1 FROM `invoices` WHERE `org_id` = ? LIMIT 1",
-			velox.SQLite:   `SELECT 1 FROM "invoices" WHERE "org_id" = ? LIMIT 1`,
+			velox.SQLite:   "SELECT 1 FROM `invoices` WHERE `org_id` = ? LIMIT 1",
 		}, []any{int64(1)}},
 		{"sum", func() *velox.Statement {
 			st := stmt(hOrg.EQ(1))
@@ -574,7 +575,7 @@ func TestNewClausesOnEveryDialect(t *testing.T) {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT SUM("total") FROM "invoices" WHERE "org_id" = $1`,
 			velox.MySQL:    "SELECT SUM(`total`) FROM `invoices` WHERE `org_id` = ?",
-			velox.SQLite:   `SELECT SUM("total") FROM "invoices" WHERE "org_id" = ?`,
+			velox.SQLite:   "SELECT SUM(`total`) FROM `invoices` WHERE `org_id` = ?",
 		}, []any{int64(1)}},
 		{"of through a join", func() *velox.Statement {
 			st := stmt(hOrg.EQ(1))
@@ -585,7 +586,7 @@ func TestNewClausesOnEveryDialect(t *testing.T) {
 		}, map[velox.Dialect]string{
 			velox.Postgres: `SELECT ` + pgCols + ` FROM "invoices" WHERE "org_id" = $1 AND EXISTS (SELECT 1 FROM "joins" AS "vx1" WHERE "vx1"."inv_id" = "invoices"."id" AND "tag_id" = ANY($2)) LIMIT 5`,
 			velox.MySQL:    "SELECT " + mysqlCols + " FROM `invoices` WHERE `org_id` = ? AND EXISTS (SELECT 1 FROM `joins` AS `vx1` WHERE `vx1`.`inv_id` = `invoices`.`id` AND `tag_id` IN (?, ?)) LIMIT 5",
-			velox.SQLite:   `SELECT ` + pgCols + ` FROM "invoices" WHERE "org_id" = ? AND EXISTS (SELECT 1 FROM "joins" AS "vx1" WHERE "vx1"."inv_id" = "invoices"."id" AND "tag_id" IN (?, ?)) LIMIT 5`,
+			velox.SQLite:   `SELECT ` + sqCols + " FROM `invoices` WHERE `org_id` = ? AND EXISTS (SELECT 1 FROM `joins` AS `vx1` WHERE `vx1`.`inv_id` = `invoices`.`id` AND `tag_id` IN (?, ?)) LIMIT 5",
 		}, []any{int64(1), int64(7), int64(8)}},
 		{"for update skip locked", func() *velox.Statement {
 			st := stmt(hID.EQ(1))
@@ -666,7 +667,7 @@ func TestRenderInsertNullLiteral(t *testing.T) {
 	}
 	for d, w := range map[velox.Dialect]string{
 		velox.MySQL:  "INSERT INTO `memos` (`id`, `title`, `note`, `n`, `blob`) VALUES (?, ?, NULL, ?, NULL), (?, ?, NULL, ?, NULL)",
-		velox.SQLite: `INSERT INTO "memos" ("id", "title", "note", "n", "blob") VALUES (?, ?, NULL, ?, NULL), (?, ?, NULL, ?, NULL)`,
+		velox.SQLite: "INSERT INTO `memos` (`id`, `title`, `note`, `n`, `blob`) VALUES (?, ?, NULL, ?, NULL), (?, ?, NULL, ?, NULL)",
 	} {
 		if got, _ := render(d, st); got != w {
 			t.Errorf("%v:\n got %s\nwant %s", d, got, w)

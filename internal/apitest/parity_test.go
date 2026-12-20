@@ -25,8 +25,8 @@ func TestDistinct(t *testing.T) {
 			"SELECT DISTINCT `title` FROM `tickets` WHERE `org_id` = ? AND `owner` = ? LIMIT 10",
 			"SELECT DISTINCT `title`, `done` FROM `tickets` WHERE `org_id` = ? AND `owner` = ? LIMIT 10"},
 		{velox.SQLite,
-			`SELECT DISTINCT "title" FROM "tickets" WHERE "org_id" = ? AND "owner" = ? LIMIT 10`,
-			`SELECT DISTINCT "title", "done" FROM "tickets" WHERE "org_id" = ? AND "owner" = ? LIMIT 10`},
+			"SELECT DISTINCT `title` FROM `tickets` WHERE `org_id` = ? AND `owner` = ? LIMIT 10",
+			"SELECT DISTINCT `title`, `done` FROM `tickets` WHERE `org_id` = ? AND `owner` = ? LIMIT 10"},
 	} {
 		e := &fakeconn.Exec{Rows: [][]any{{"a"}}}
 		db := openPolicied(c.d, e)
@@ -137,7 +137,7 @@ func TestUpsertUpdateAll(t *testing.T) {
 		want string
 	}{
 		{velox.Postgres, `ON CONFLICT ("org_id", "number") DO UPDATE SET "updated_at" = EXCLUDED."updated_at", "total" = EXCLUDED."total", "paid" = EXCLUDED."paid", "paid_at" = EXCLUDED."paid_at", "note" = EXCLUDED."note", "data" = EXCLUDED."data" RETURNING "id"`},
-		{velox.SQLite, `ON CONFLICT ("org_id", "number") DO UPDATE SET "updated_at" = EXCLUDED."updated_at", "total" = EXCLUDED."total", "paid" = EXCLUDED."paid", "paid_at" = EXCLUDED."paid_at", "note" = EXCLUDED."note", "data" = EXCLUDED."data" RETURNING "id"`},
+		{velox.SQLite, "ON CONFLICT (`org_id`, `number`) DO UPDATE SET `updated_at` = EXCLUDED.`updated_at`, `total` = EXCLUDED.`total`, `paid` = EXCLUDED.`paid`, `paid_at` = EXCLUDED.`paid_at`, `note` = EXCLUDED.`note`, `data` = EXCLUDED.`data` RETURNING `id`"},
 		{velox.MySQL, "AS new ON DUPLICATE KEY UPDATE `updated_at` = new.`updated_at`, `total` = new.`total`, `paid` = new.`paid`, `paid_at` = new.`paid_at`, `note` = new.`note`, `data` = new.`data`"},
 	} {
 		e := &fakeconn.Exec{Rows: [][]any{{int64(1)}}, Affected: 1, LastID: 1, HasLastID: true}
@@ -155,7 +155,7 @@ func TestUpsertUpdateAll(t *testing.T) {
 		want string
 	}{
 		{velox.Postgres, `($9, $10, $11, $12, $13, $14, NULL, $15, $16) ON CONFLICT ("org_id", "number") DO UPDATE SET "updated_at" = EXCLUDED."updated_at", "total" = EXCLUDED."total", "paid" = EXCLUDED."paid", "paid_at" = EXCLUDED."paid_at", "note" = EXCLUDED."note", "data" = EXCLUDED."data" RETURNING "id"`},
-		{velox.SQLite, `ON CONFLICT ("org_id", "number") DO UPDATE SET "updated_at" = EXCLUDED."updated_at", "total" = EXCLUDED."total", "paid" = EXCLUDED."paid", "paid_at" = EXCLUDED."paid_at", "note" = EXCLUDED."note", "data" = EXCLUDED."data" RETURNING "id"`},
+		{velox.SQLite, "ON CONFLICT (`org_id`, `number`) DO UPDATE SET `updated_at` = EXCLUDED.`updated_at`, `total` = EXCLUDED.`total`, `paid` = EXCLUDED.`paid`, `paid_at` = EXCLUDED.`paid_at`, `note` = EXCLUDED.`note`, `data` = EXCLUDED.`data` RETURNING `id`"},
 		{velox.MySQL, "AS new ON DUPLICATE KEY UPDATE `updated_at` = new.`updated_at`, `total` = new.`total`, `paid` = new.`paid`, `paid_at` = new.`paid_at`, `note` = new.`note`, `data` = new.`data`"},
 	} {
 		e := &fakeconn.Exec{Rows: [][]any{{int64(1)}, {int64(2)}}, Affected: 2, LastID: 1, HasLastID: true}

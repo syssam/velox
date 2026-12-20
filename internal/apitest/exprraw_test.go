@@ -62,7 +62,7 @@ func TestExprRawQualifies(t *testing.T) {
 	}{
 		{velox.Postgres, `SELECT COUNT(*) FROM "tickets" WHERE (EXISTS (SELECT 1 FROM t2 x WHERE x.id = "tickets"."id" AND x.n > $1))`},
 		{velox.MySQL, "SELECT COUNT(*) FROM `tickets` WHERE (EXISTS (SELECT 1 FROM t2 x WHERE x.id = `tickets`.`id` AND x.n > ?))"},
-		{velox.SQLite, `SELECT COUNT(*) FROM "tickets" WHERE (EXISTS (SELECT 1 FROM t2 x WHERE x.id = "tickets"."id" AND x.n > ?))`},
+		{velox.SQLite, "SELECT COUNT(*) FROM `tickets` WHERE (EXISTS (SELECT 1 FROM t2 x WHERE x.id = `tickets`.`id` AND x.n > ?))"},
 	} {
 		e := &fakeconn.Exec{Rows: [][]any{{int64(0)}}}
 		db := openFake(tc.d, e)

@@ -28,8 +28,8 @@ func TestJSONAppendSQL(t *testing.T) {
 			"UPDATE `j_docs` SET `tags` = JSON_MERGE_PRESERVE(CASE WHEN `tags` IS NULL OR JSON_TYPE(`tags`) = 'NULL' THEN JSON_ARRAY() ELSE `tags` END, ?) WHERE `id` = ?",
 			[]any{`["x","y\""]`, int64(1)}},
 		{velox.SQLite,
-			`UPDATE "j_docs" SET "tags" = json_insert(CASE WHEN "tags" IS NULL OR json_type("tags") = 'null' THEN '[]' WHEN json_type("tags") = 'array' THEN "tags" ELSE json_array(json("tags")) END, ` +
-				`'$[#]', json(?), '$[#]', json(?)) WHERE "id" = ?`,
+			"UPDATE `j_docs` SET `tags` = json_insert(CASE WHEN `tags` IS NULL OR json_type(`tags`) = 'null' THEN '[]' WHEN json_type(`tags`) = 'array' THEN `tags` ELSE json_array(json(`tags`)) END, " +
+				"'$[#]', json(?), '$[#]', json(?)) WHERE `id` = ?",
 			[]any{`"x"`, `"y\""`, int64(1)}},
 	} {
 		e := &fakeconn.Exec{}
@@ -129,8 +129,8 @@ func TestJSONLenSQL(t *testing.T) {
 				"CASE WHEN JSON_TYPE(JSON_EXTRACT(`attrs`, ?)) = 'ARRAY' THEN JSON_LENGTH(`attrs`, ?) END = ?) LIMIT 1",
 			[]any{"$", "$", 1.0, `$."a"."b"`, `$."a"."b"`, 2.0}},
 		{velox.SQLite,
-			`SELECT "id" FROM "j_docs" WHERE (CASE WHEN json_type("tags", ?) = 'array' THEN json_array_length("tags", ?) END > ? AND ` +
-				`CASE WHEN json_type("attrs", ?) = 'array' THEN json_array_length("attrs", ?) END = ?) LIMIT 1`,
+			"SELECT `id` FROM `j_docs` WHERE (CASE WHEN json_type(`tags`, ?) = 'array' THEN json_array_length(`tags`, ?) END > ? AND " +
+				"CASE WHEN json_type(`attrs`, ?) = 'array' THEN json_array_length(`attrs`, ?) END = ?) LIMIT 1",
 			[]any{"$", "$", 1.0, `$."a"."b"`, `$."a"."b"`, 2.0}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
@@ -166,7 +166,7 @@ func TestJSONTextPatternsSQL(t *testing.T) {
 	}{
 		{velox.Postgres, `THEN jsonb_extract_path_text("attrs", $2) END LIKE $3 ESCAPE '!'`, []any{"%a!%!_!!*?[%", "p%", "%s"}},
 		{velox.MySQL, "THEN JSON_UNQUOTE(JSON_EXTRACT(`attrs`, ?)) END LIKE ? ESCAPE '!'", []any{"%a!%!_!!*?[%", "p%", "%s"}},
-		{velox.SQLite, `THEN json_extract("attrs", ?) END GLOB ?`, []any{"*a%_![*][?][[]*", "p*", "*s"}},
+		{velox.SQLite, "THEN json_extract(`attrs`, ?) END GLOB ?", []any{"*a%_![*][?][[]*", "p*", "*s"}},
 	} {
 		db := openFake(tc.d, &fakeconn.Exec{})
 		text, args, err := db.Query[fixture.JDoc]().Columns(J.ID).Where(where).Limit(1).SQL(ctx)
@@ -198,14 +198,14 @@ func TestJSONOrderAndSelectSQL(t *testing.T) {
 	}
 	sq := openFake(velox.SQLite, &fakeconn.Exec{})
 	text, _, err = sq.Query[fixture.JDoc]().Columns(J.ID).OrderBy(J.Tags.Len().Asc()).Limit(1).SQL(ctx)
-	want = `SELECT "id" FROM "j_docs" ORDER BY CASE WHEN json_type("tags", ?) = 'array' THEN json_array_length("tags", ?) END IS NULL, CASE WHEN json_type("tags", ?) = 'array' THEN json_array_length("tags", ?) END LIMIT 1`
+	want = "SELECT `id` FROM `j_docs` ORDER BY CASE WHEN json_type(`tags`, ?) = 'array' THEN json_array_length(`tags`, ?) END IS NULL, CASE WHEN json_type(`tags`, ?) = 'array' THEN json_array_length(`tags`, ?) END LIMIT 1"
 	if err != nil || text != want {
 		t.Errorf("order by Len on SQLite:\n got %s %v\nwant %s", text, err, want)
 	}
 	text, _, err = sq.Query[fixture.JDoc]().Select(J.ID, J.Tags, J.Attrs.Text("s").Term().As("s"), J.Attrs.Number("n").Term().Sum().As("total")).
 		GroupBy(J.ID).Limit(1).SQL(ctx)
-	want = `SELECT "id", "tags", CASE WHEN json_type("attrs", ?) = 'text' THEN json_extract("attrs", ?) END AS "s", ` +
-		`SUM(CASE WHEN json_type("attrs", ?) IN ('integer', 'real') THEN json_extract("attrs", ?) END) AS "total" FROM "j_docs" GROUP BY "id" LIMIT 1`
+	want = "SELECT `id`, `tags`, CASE WHEN json_type(`attrs`, ?) = 'text' THEN json_extract(`attrs`, ?) END AS `s`, " +
+		"SUM(CASE WHEN json_type(`attrs`, ?) IN ('integer', 'real') THEN json_extract(`attrs`, ?) END) AS `total` FROM `j_docs` GROUP BY `id` LIMIT 1"
 	if err != nil || text != want {
 		t.Errorf("select:\n got %s %v\nwant %s", text, err, want)
 	}

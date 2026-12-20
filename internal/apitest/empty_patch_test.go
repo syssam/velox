@@ -70,7 +70,7 @@ func TestEdgeOnlyUpdateRunsHooksAndUpdateDefaults(t *testing.T) {
 	}
 	want64(t, "linked", owners(t, raw, "s_comments"), 1, -1)
 	q, _, err := db.Update[uPost]().Set(uPosts.Comments.Add(2)).Where(uPosts.ID.EQ(1)).SQL(user)
-	if want := `UPDATE "s_posts" SET "title" = ? WHERE "id" = ?`; err != nil || q != want || ran != 2 {
+	if want := "UPDATE `s_posts` SET `title` = ? WHERE `id` = ?"; err != nil || q != want || ran != 2 {
 		t.Errorf("SQL: %q, %v, %d hook runs; want %s", q, err, ran, want)
 	}
 	exec(t, raw, "UPDATE s_posts SET title = 'p'")

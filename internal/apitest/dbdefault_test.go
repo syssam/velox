@@ -104,7 +104,7 @@ func TestInsertDatabaseDefaults(t *testing.T) {
 	a := dDef{Name: "a"}
 	q := db.Insert(&a)
 	got, _, err := q.SQL(ctx)
-	if want := `INSERT INTO "ddefs" ("name") VALUES (?) RETURNING "id", "status", "score", "note"`; err != nil || got != want {
+	if want := "INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING `id`, `status`, `score`, `note`"; err != nil || got != want {
 		t.Fatalf("SQL:\n got %s, %v\nwant %s", got, err, want)
 	}
 	if err := q.Exec(ctx); err != nil {
@@ -116,7 +116,7 @@ func TestInsertDatabaseDefaults(t *testing.T) {
 
 	b := dDef{Name: "b", Status: "done", Score: 3, Note: new("")}
 	got, _, err = db.Insert(&b).SQL(ctx)
-	if want := `INSERT INTO "ddefs" ("name", "status", "score", "note") VALUES (?, ?, ?, ?) RETURNING "id"`; err != nil || got != want {
+	if want := "INSERT INTO `ddefs` (`name`, `status`, `score`, `note`) VALUES (?, ?, ?, ?) RETURNING `id`"; err != nil || got != want {
 		t.Fatalf("SQL with values:\n got %s, %v\nwant %s", got, err, want)
 	}
 	if err := db.Insert(&b).Exec(ctx); err != nil {
@@ -140,8 +140,8 @@ func TestInsertDatabaseDefaults(t *testing.T) {
 func TestInsertExplicitNullOverDatabaseDefault(t *testing.T) {
 	db, raw := defDB(t)
 	note := velox.NullStringCol[dDef, string]{I: 4}
-	const null = `INSERT INTO "ddefs" ("name", "note") VALUES (?, NULL) RETURNING "id", "status", "score"`
-	const left = `INSERT INTO "ddefs" ("name") VALUES (?) RETURNING "id", "status", "score", "note"`
+	const null = "INSERT INTO `ddefs` (`name`, `note`) VALUES (?, NULL) RETURNING `id`, `status`, `score`"
+	const left = "INSERT INTO `ddefs` (`name`) VALUES (?) RETURNING `id`, `status`, `score`, `note`"
 	type step struct {
 		name string
 		q    velox.InsertQuery[dDef]
@@ -182,7 +182,7 @@ func TestInsertExplicitNullOverDatabaseDefault(t *testing.T) {
 	// would otherwise leave the column to its default.
 	xs := []dDef{{Name: "m1"}, {Name: "m2"}}
 	q := db.InsertAll(xs).Set(note.SetNull())
-	const many = `INSERT INTO "ddefs" ("name", "note") VALUES (?, NULL), (?, NULL) RETURNING "id", "status", "score"`
+	const many = "INSERT INTO `ddefs` (`name`, `note`) VALUES (?, NULL), (?, NULL) RETURNING `id`, `status`, `score`"
 	if got, _, err := q.SQL(ctx); err != nil || got != many {
 		t.Errorf("InsertAll SQL\n got %s, %v\nwant %s", got, err, many)
 	}
@@ -402,7 +402,7 @@ func TestUpsertKeepsTheColumnsItUpdates(t *testing.T) {
 	dNote := velox.NullStringCol[dDef, string]{I: 4}
 	q := db.Insert(&dDef{ID: 1, Name: "a"}).OnConflict(dDefs.ID).Update(dNote)
 	got, _, err := q.SQL(ctx)
-	if want := `INSERT INTO "ddefs" ("id", "name", "note") VALUES (?, ?, NULL) ON CONFLICT ("id") DO UPDATE SET "note" = EXCLUDED."note" RETURNING "status", "score"`; err != nil || got != want {
+	if want := "INSERT INTO `ddefs` (`id`, `name`, `note`) VALUES (?, ?, NULL) ON CONFLICT (`id`) DO UPDATE SET `note` = EXCLUDED.`note` RETURNING `status`, `score`"; err != nil || got != want {
 		t.Fatalf("SQL:\n got %s, %v\nwant %s", got, err, want)
 	}
 	if err := q.Exec(ctx); err != nil {
@@ -447,7 +447,7 @@ func TestInsertAllEmptyUsesDefaults(t *testing.T) {
 	exec(t, raw, `CREATE TABLE dalls (id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'new')`)
 	a := dAll{}
 	got, _, err := db.Insert(&a).SQL(ctx)
-	if want := `INSERT INTO "dalls" DEFAULT VALUES RETURNING "id", "status"`; err != nil || got != want {
+	if want := "INSERT INTO `dalls` DEFAULT VALUES RETURNING `id`, `status`"; err != nil || got != want {
 		t.Fatalf("SQLite SQL:\n got %s, %v\nwant %s", got, err, want)
 	}
 	if err := db.Insert(&a).Exec(ctx); err != nil {
