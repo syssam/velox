@@ -201,6 +201,33 @@ func TestJSONTextTimeFineFraction(t *testing.T) {
 				}
 			}
 		}
+		// A bound time of a year no held time has compares without
+		// failing the statement: before year 1, which PostgreSQL's text
+		// of a time cannot spell, and past 9999. Each runs after a
+		// condition of its shape with a time in range, so the render
+		// cache holds that shape's SQL, which a time's value must not
+		// change.
+		day := func(y int) time.Time { return time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC) }
+		all := []int64{1, 2, 3, 4, 5, 6, 7}
+		for _, c := range []struct {
+			name string
+			p    velox.Pred[jrec]
+			want []int64
+		}{
+			{"after 2000", tm.GT(day(2000)), all},
+			{"after year 0", tm.GT(day(0)), all},
+			{"after year 10000", tm.GT(day(10000)), nil},
+			{"before 2000", tm.LT(day(2000)), nil},
+			{"before year -5", tm.LT(day(-5)), nil},
+			{"before year 10000", tm.LT(day(10000)), all},
+			{"equal to year -1", tm.EQ(day(-1)), nil},
+			{"between -1 and 1", tm.Between(day(-1), day(1)), nil},
+			{"between -1 and 10000", tm.Between(day(-1), day(10000)), all},
+		} {
+			if got := jsonIDs(t, tg, c.p); !slices.Equal(got, c.want) {
+				t.Errorf("%s: ids %v, want %v", c.name, got, c.want)
+			}
+		}
 	})
 }
 

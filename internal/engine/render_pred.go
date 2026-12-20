@@ -55,18 +55,52 @@ func isNilArg(v any) bool {
 }
 
 // cmpArg binds v, the value a condition compares column col, or the
-// JSON path w.path in it, with. On PostgreSQL a time compared with a
-// JSONKindTextTime path is bound as its text, to the nanosecond, and cast
-// to timestamptz as the held text is: the cast rounds both to the
-// microsecond alike, where pgx would cut the bound time.Time instead.
+// JSON path w.path in it, with. A time compared with a JSONKindTextTime
+// path is moved within the years the path can hold (textTimeBound). On
+// PostgreSQL it is bound as its text, to the nanosecond, and cast to
+// timestamptz as the held text is: the cast rounds both to the microsecond
+// alike, where pgx would cut the bound time.Time instead. The form
+// depends on the condition alone, never on the value, as the render cache
+// needs.
 func (w *writer) cmpArg(col int32, v any) {
-	if t, ok := v.(time.Time); ok && w.d == Postgres && w.path != nil && w.path.Kind == JSONKindTextTime {
-		w.str("CAST(CAST(")
-		w.argOf(col, t.Format(time.RFC3339Nano))
-		w.str(" AS text) AS timestamptz)")
+	t, ok := v.(time.Time)
+	if !ok || w.path == nil || w.path.Kind != JSONKindTextTime {
+		w.argOf(col, v)
 		return
 	}
-	w.argOf(col, v)
+	t = textTimeBound(t)
+	if w.d != Postgres {
+		w.argOf(col, t)
+		return
+	}
+	w.str("CAST(CAST(")
+	w.argOf(col, t.Format(time.RFC3339Nano))
+	w.str(" AS text) AS timestamptz)")
+}
+
+// Bounds of the times a JSONKindTextTime condition binds. The path holds
+// a year from 1000 to 9999 only, with an offset of at most 14:59, so a time
+// moved to these compares with every value it holds as it did. Past them
+// the dialects fail: PostgreSQL's text of a time spells no year before 1,
+// MySQL's driver binds a year from 1 to 9999 only, and SQLite's text of a
+// year past 9999 sorts before the others. The first is not the zero
+// time.Time, which MySQL's driver writes as 0000-00-00 when it interpolates;
+// the last has no fraction, which MySQL would round into the year 10000.
+var (
+	textTimeMin = time.Date(1, 1, 2, 0, 0, 0, 0, time.UTC)
+	textTimeMax = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+)
+
+// textTimeBound is t in UTC, moved within textTimeMin and textTimeMax.
+func textTimeBound(t time.Time) time.Time {
+	t = t.UTC()
+	switch {
+	case t.Before(textTimeMin):
+		return textTimeMin
+	case t.After(textTimeMax):
+		return textTimeMax
+	}
+	return t
 }
 
 func (w *writer) pred(n Node) {

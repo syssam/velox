@@ -26,7 +26,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   text cast to `timestamptz`, as the held text is cast. A stored time with
   seven to nine fraction digits now matches the `time.Time` it spells:
   PostgreSQL rounds the stored side to the microsecond, and pgx cut the
-  bound one.
+  bound one. A bound time outside the years such a path holds is moved to
+  the nearest one it can bind: a year before 1 no longer fails the
+  statement on PostgreSQL, nor a year past 9999 on MySQL, and on SQLite
+  a year past 9999 no longer sorts before the held times.
 - `graphql.OrderUnguarded` is removed: an `OrderField` (or `OrderVia`) on a
   field or edge with an application directive opts it in, as in entgql, and
   is no longer refused (ADR 0185, amended).

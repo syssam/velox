@@ -7,6 +7,7 @@ import (
 
 	"github.com/syssam/velox"
 	"github.com/syssam/velox/internal/testmodel"
+	"github.com/syssam/velox/untyped"
 )
 
 // ledgerDDL is the table of testmodel.Ledger: two numeric columns.
@@ -306,6 +307,25 @@ func TestDecimalKeysetPaging(t *testing.T) {
 				}
 				if !slices.Equal(got, c.want) {
 					t.Errorf("%s, pages of %d: ids %v, want %v", c.name, n, got, c.want)
+				}
+				// The same pages by cursor: each value through the
+				// cursor's JSON, as a GraphQL connection carries it,
+				// with no row repeated or skipped.
+				uq := untyped.FromQuery(tg.db.Query[testmodel.Ledger]().OrderBy(c.order...)).OrderValues()
+				got = got[:0]
+				upage, err := uq.Limit(n).All(ctx)
+				for err == nil && upage.Len() > 0 && len(got) <= len(c.want) {
+					for _, r := range untyped.RowsOf[testmodel.Ledger](upage) {
+						got = append(got, r.ID)
+					}
+					last := upage.Len() - 1
+					upage, err = uq.AfterValues(upage.At(last), wireValues(t, upage.OrderValues(last))).Limit(n).All(ctx)
+				}
+				if err != nil {
+					t.Fatalf("%s, cursor pages of %d: %v", c.name, n, err)
+				}
+				if !slices.Equal(got, c.want) {
+					t.Errorf("%s, cursor pages of %d: ids %v, want %v", c.name, n, got, c.want)
 				}
 			}
 		}
