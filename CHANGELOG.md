@@ -17,18 +17,20 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
-- Fixed: on PostgreSQL through `database/sql`, a capped read (`MaxRows`,
-  `WithMaxRows`) or one under an `Around` hook kept a numeric order value
-  as text, so the next page refused its cursor for a decimal ordering. The
-  row-counting wrapper now lets the order values read the driver's column
-  types.
+- Fixed: a capped read (`MaxRows`, `WithMaxRows`), or one under an
+  `Around` hook, lost the driver's column types for its order values. On
+  PostgreSQL through `database/sql` a numeric value was kept as text, and
+  on MySQL a DECIMAL or a text value as bytes, so the next page refused the
+  cursor of an ordering by a typed expression: `Text(...).Number()`, a JSON
+  `Number()`, a `Decimal()` expression or text. An ordering by a column
+  reads no order values and was not affected.
 - Fixed: on PostgreSQL, a `Text(...).Time()` condition binds its time as
   text cast to `timestamptz`, as the held text is cast. A stored time with
   seven to nine fraction digits now matches the `time.Time` it spells:
   PostgreSQL rounds the stored side to the microsecond, and pgx cut the
-  bound one. A bound time outside the years such a path holds is moved to
-  the nearest one it can bind: a year before 1 no longer fails the
-  statement on PostgreSQL, nor a year past 9999 on MySQL, and on SQLite
+  bound one. A bound time outside the years such a path holds is moved
+  within them (ADR 0165, amended): a year past 9999 no longer fails on
+  MySQL, nor the zero `time.Time` under `interpolateParams`, and on SQLite
   a year past 9999 no longer sorts before the held times.
 - `graphql.OrderUnguarded` is removed: an `OrderField` (or `OrderVia`) on a
   field or edge with an application directive opts it in, as in entgql, and

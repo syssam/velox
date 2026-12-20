@@ -1,6 +1,7 @@
 # 165. A string in a JSON column reads as a number or an instant
 
-- Status: accepted, 2026-11-24. Extends [0058](0058-json-paths.md).
+- Status: accepted, 2026-11-24, amended 2026-12-20 (how a time is bound).
+  Extends [0058](0058-json-paths.md).
 
 ## Context
 
@@ -108,7 +109,8 @@ that warning an error in a write's Where (0161).
   times on PostgreSQL, Time 18 times on SQLite. No index serves the
   expressions.
 - PostgreSQL and MySQL compare a time to the microsecond, rounding finer
-  digits; SQLite to the nanosecond.
+  digits; SQLite to the nanosecond. Both sides round alike (amended
+  2026-12-20, below).
 - A number past 2^53 loses precision, as 0058's does.
 - `TestJSONParsedText` (`internal/engine`) checks both regular expressions
   against Go's parsers over texts one character from valid ones.
@@ -119,3 +121,24 @@ that warning an error in a write's Where (0161).
   the SQL of each dialect.
 - No generated-code change: the methods are on `JSONText`, which the
   handles already return.
+
+## Amendment, 2026-12-20: how a time is bound
+
+A condition's `time.Time` was bound as it is. pgx cuts a time to the
+microsecond, while PostgreSQL's cast of the held text rounds it, so a held
+`.1234567` (`.123457`) missed the bound `.123456`. On PostgreSQL the time
+is now bound as its RFC 3339 text, to the nanosecond, and cast as the held
+text is: `CAST(CAST(? AS text) AS timestamptz)`. The text is cast first so
+that the driver sends text whatever its mode.
+
+On every dialect the bound time is first moved within 0001-01-02 and
+9999-12-31 23:59:59 UTC. The path holds instants from 0999-12-31 09:01 to
+9999-12-31 14:59 UTC only, so no comparison changes. Beyond those bounds
+PostgreSQL's text spells no year before 1, MySQL's driver binds no year
+past 9999 (nor the zero time when it interpolates), and SQLite's text of
+the year 10000 sorts first. The form of the SQL depends on the
+condition, not the value, as the render cache needs.
+
+`TestJSONTextTimeFineFraction` (`internal/integration`) checks fractions of
+seven to nine digits, exact halves, a carry into the next second, an offset
+and years outside the bounds, on every dialect.

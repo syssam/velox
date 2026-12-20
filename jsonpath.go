@@ -284,8 +284,10 @@ func (b JSONBool[E]) NotNull[_ Lazy[E]]() Pred[E] {
 }
 
 // EQ is true where the string at the path spells the instant v, in any
-// offset. v, as every time a JSONTime's condition takes, is bound in UTC,
-// as velox binds a time.
+// offset. v, as every time a JSONTime's condition takes, is bound in UTC.
+// It is rounded as the held text is: to the microsecond on PostgreSQL and
+// MySQL, to the nanosecond on SQLite. A time outside the years 1 to 9999
+// is moved within them, which no held time is.
 func (m JSONTime[E]) EQ[_ Lazy[E]](v time.Time) Pred[E] {
 	return jsonPred[E](m.col, m.path, engine.Node{Op: engine.OpEQ, V: v.UTC()})
 }

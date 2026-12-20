@@ -308,10 +308,22 @@ func TestDecimalKeysetPaging(t *testing.T) {
 				if !slices.Equal(got, c.want) {
 					t.Errorf("%s, pages of %d: ids %v, want %v", c.name, n, got, c.want)
 				}
-				// The same pages by cursor: each value through the
-				// cursor's JSON, as a GraphQL connection carries it,
-				// with no row repeated or skipped.
-				uq := untyped.FromQuery(tg.db.Query[testmodel.Ledger]().OrderBy(c.order...)).OrderValues()
+				// The same pages by cursor, ordered by the amount as a
+				// Decimal expression: a column ordering reads no order
+				// values, an expression's travel in the cursor's JSON.
+				// The read is capped, so its rows come through the
+				// wrapper that counts them, which must still tell the
+				// driver's column types: without them PostgreSQL's
+				// numeric through database/sql, read as text, and
+				// MySQL's DECIMAL, read as bytes, would be kept as such
+				// and refused for the Decimal expression on the next
+				// page.
+				dec := velox.Calc[testmodel.Ledger]("? + ?", L.Amount, 0).Decimal()
+				byDec := []velox.Order[testmodel.Ledger]{dec.Asc(), L.ID.Asc()}
+				if c.name == "desc" {
+					byDec = []velox.Order[testmodel.Ledger]{dec.Desc(), L.ID.Desc()}
+				}
+				uq := untyped.FromQuery(tg.db.Query[testmodel.Ledger]().OrderBy(byDec...).MaxRows(100)).OrderValues()
 				got = got[:0]
 				upage, err := uq.Limit(n).All(ctx)
 				for err == nil && upage.Len() > 0 && len(got) <= len(c.want) {
@@ -319,6 +331,9 @@ func TestDecimalKeysetPaging(t *testing.T) {
 						got = append(got, r.ID)
 					}
 					last := upage.Len() - 1
+					if len(upage.OrderValues(last)) != 1 {
+						t.Fatalf("%s, cursor pages of %d: order values %v, want the amount's", c.name, n, upage.OrderValues(last))
+					}
 					upage, err = uq.AfterValues(upage.At(last), wireValues(t, upage.OrderValues(last))).Limit(n).All(ctx)
 				}
 				if err != nil {

@@ -162,11 +162,12 @@ func TestJSONTextTime(t *testing.T) {
 
 // TestJSONTextTimeFineFraction: a time held with a fraction finer than the
 // microsecond matches the time.Time it spells, in an equality and at either
-// end of a range, on every dialect. The database rounds the held text to
-// its precision, so the bound time is rounded the same way: a driver that
-// cuts it to the microsecond instead would miss .1234567 (held .123457,
-// bound .123456). Exact halves, a carry into the next second and an offset
-// are among them.
+// end of a range, on every dialect. PostgreSQL and MySQL round the held
+// text to the microsecond, so the bound time must round the same way: on
+// PostgreSQL pgx would cut it instead and miss .1234567 (held .123457,
+// bound .123456). SQLite keeps the nanoseconds. Exact halves, a carry into
+// the next second and an offset are among them. A bound time of a year no
+// held time has compares without failing the statement.
 func TestJSONTextTimeFineFraction(t *testing.T) {
 	eachJSON(t, func(t *testing.T, tg target) {
 		jsonSetup(t, tg)

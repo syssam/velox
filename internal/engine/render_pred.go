@@ -56,12 +56,13 @@ func isNilArg(v any) bool {
 
 // cmpArg binds v, the value a condition compares column col, or the
 // JSON path w.path in it, with. A time compared with a JSONKindTextTime
-// path is moved within the years the path can hold (textTimeBound). On
-// PostgreSQL it is bound as its text, to the nanosecond, and cast to
-// timestamptz as the held text is: the cast rounds both to the microsecond
-// alike, where pgx would cut the bound time.Time instead. The form
-// depends on the condition alone, never on the value, as the render cache
-// needs.
+// path is first moved within textTimeMin and textTimeMax, beyond every
+// time the path can hold (textTimeBound). On PostgreSQL it is then bound
+// as its text, to the nanosecond, and cast to timestamptz as the held text
+// is: the cast rounds both to the microsecond alike, where pgx would cut
+// the bound time.Time instead. The render cache keys the condition, not
+// its value, so the SQL depends on the value's type only, and every
+// JSONKindTextTime condition (JSONTime's) holds a time.Time.
 func (w *writer) cmpArg(col int32, v any) {
 	t, ok := v.(time.Time)
 	if !ok || w.path == nil || w.path.Kind != JSONKindTextTime {
