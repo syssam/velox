@@ -15,7 +15,7 @@ import (
 // TestJSONTextParsedSQL: a JSONText's Number reads a number or a guarded
 // numeric string, and Time a guarded RFC 3339 string as an instant, on each
 // dialect; every value at the path binds the path again, and a time is
-// bound in UTC.
+// bound in UTC: on PostgreSQL as its text, cast as the held text is.
 func TestJSONTextParsedSQL(t *testing.T) {
 	J := fixture.JDocs
 	at := time.Date(2026, 3, 1, 10, 0, 0, 0, time.FixedZone("east", 8*3600))
@@ -43,7 +43,11 @@ func TestJSONTextParsedSQL(t *testing.T) {
 		if err != nil || text != tc.time {
 			t.Errorf("%v Time:\n got %s %v\nwant %s", tc.d, text, err, tc.time)
 		}
-		want = append(slices.Repeat(tc.timePaths, tc.timeArgs), any(utc))
+		var bound any = utc
+		if tc.d == velox.Postgres {
+			bound = utc.Format(time.RFC3339Nano)
+		}
+		want = append(slices.Repeat(tc.timePaths, tc.timeArgs), bound)
 		if !reflect.DeepEqual(args, want) {
 			t.Errorf("%v Time: args %v, want %v", tc.d, args, want)
 		}
@@ -77,7 +81,7 @@ func TestJSONTextParsedShapes(t *testing.T) {
 		`THEN CAST(jsonb_extract_path_text("attrs", $9) AS timestamptz) END AS "t" FROM`,
 		`WHERE (NOT (CASE jsonb_typeof(`,
 		`END <= $15) OR CASE WHEN`,
-		`AS timestamptz) END BETWEEN $20 AND $21 OR`,
+		`AS timestamptz) END BETWEEN CAST(CAST($20 AS text) AS timestamptz) AND CAST(CAST($21 AS text) AS timestamptz) OR`,
 		`AS timestamptz) END IS NOT NULL)`,
 		`AS timestamptz) END DESC, CASE jsonb_typeof(`,
 	} {
@@ -85,7 +89,7 @@ func TestJSONTextParsedShapes(t *testing.T) {
 			t.Errorf("no %q in %s", frag, text)
 		}
 	}
-	if args[19] != lo.UTC() || args[20] != hi.UTC() {
+	if args[19] != "1970-01-01T00:00:00Z" || args[20] != "1970-01-01T00:01:00Z" {
 		t.Errorf("Between's times %v %v, want them in UTC", args[19], args[20])
 	}
 }

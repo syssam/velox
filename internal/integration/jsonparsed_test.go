@@ -2,6 +2,7 @@ package integration
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -154,6 +155,50 @@ func TestJSONTextTime(t *testing.T) {
 		for i, w := range want {
 			if got[i].T == nil || !got[i].T.Equal(w) {
 				t.Errorf("row %d: t %v, want %v", got[i].ID, got[i].T, w)
+			}
+		}
+	})
+}
+
+// TestJSONTextTimeFineFraction: a time held with a fraction finer than the
+// microsecond matches the time.Time it spells, in an equality and at either
+// end of a range, on every dialect. The database rounds the held text to
+// its precision, so the bound time is rounded the same way: a driver that
+// cuts it to the microsecond instead would miss .1234567 (held .123457,
+// bound .123456). Exact halves, a carry into the next second and an offset
+// are among them.
+func TestJSONTextTimeFineFraction(t *testing.T) {
+	eachJSON(t, func(t *testing.T, tg target) {
+		jsonSetup(t, tg)
+		texts := []string{
+			"2026-04-01T00:00:01.1234567Z",
+			"2026-04-01T00:00:02.12345678Z",
+			"2026-04-01T00:00:03.123456789Z",
+			"2026-04-01T00:00:04.1234565Z",
+			"2026-04-01T00:00:05.1234575Z",
+			"2026-04-01T00:00:06.9999995Z",
+			"2026-04-01T05:30:07.7654321+05:30",
+		}
+		for i, s := range texts {
+			if err := tg.db.Insert(&jrec{ID: int64(i + 1), Attrs: map[string]any{"t": s}}).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tm := JR.Attrs.Text("t").Time()
+		for i, s := range texts {
+			v, err := time.Parse(time.RFC3339Nano, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := []int64{int64(i + 1)}
+			for name, p := range map[string]velox.Pred[jrec]{
+				"EQ":      tm.EQ(v),
+				"Between": tm.Between(v, v),
+				"GTE+LTE": velox.And(tm.GTE(v), tm.LTE(v)),
+			} {
+				if got := jsonIDs(t, tg, p); !slices.Equal(got, id) {
+					t.Errorf("%s %s: ids %v, want %v", name, s, got, id)
+				}
 			}
 		}
 	})

@@ -5,6 +5,7 @@ import (
 	"math/bits"
 	"reflect"
 	"strconv"
+	"time"
 )
 
 // inLen is the number of values an IN list of n values is written with:
@@ -53,6 +54,21 @@ func isNilArg(v any) bool {
 	return false
 }
 
+// cmpArg binds v, the value a condition compares column col, or the
+// JSON path w.path in it, with. On PostgreSQL a time compared with a
+// JSONKindTextTime path is bound as its text, to the nanosecond, and cast
+// to timestamptz as the held text is: the cast rounds both to the
+// microsecond alike, where pgx would cut the bound time.Time instead.
+func (w *writer) cmpArg(col int32, v any) {
+	if t, ok := v.(time.Time); ok && w.d == Postgres && w.path != nil && w.path.Kind == JSONKindTextTime {
+		w.str("CAST(CAST(")
+		w.argOf(col, t.Format(time.RFC3339Nano))
+		w.str(" AS text) AS timestamptz)")
+		return
+	}
+	w.argOf(col, v)
+}
+
 func (w *writer) pred(n Node) {
 	if n.Op == OpJSON {
 		w.json(n)
@@ -69,7 +85,7 @@ func (w *writer) pred(n Node) {
 	case OpEQ, OpNEQ, OpGT, OpGTE, OpLT, OpLTE:
 		w.predCol(n.Col)
 		w.str(cmpText[n.Op])
-		w.argOf(n.Col, n.V)
+		w.cmpArg(n.Col, n.V)
 	case OpIn, OpNotIn:
 		vs := n.V.([]any)
 		if len(vs) == 0 {
@@ -100,9 +116,9 @@ func (w *writer) pred(n Node) {
 	case OpBetween:
 		w.predCol(n.Col)
 		w.str(" BETWEEN ")
-		w.argOf(n.Col, n.V)
+		w.cmpArg(n.Col, n.V)
 		w.str(" AND ")
-		w.argOf(n.Col, n.W)
+		w.cmpArg(n.Col, n.W)
 	case OpLike:
 		w.predCol(n.Col)
 		w.str(" LIKE ")

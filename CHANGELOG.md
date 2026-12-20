@@ -22,6 +22,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   as text, so the next page refused its cursor for a decimal ordering. The
   row-counting wrapper now lets the order values read the driver's column
   types.
+- Fixed: on PostgreSQL, a `Text(...).Time()` condition binds its time as
+  text cast to `timestamptz`, as the held text is cast. A stored time with
+  seven to nine fraction digits now matches the `time.Time` it spells:
+  PostgreSQL rounds the stored side to the microsecond, and pgx cut the
+  bound one.
 - `graphql.OrderUnguarded` is removed: an `OrderField` (or `OrderVia`) on a
   field or edge with an application directive opts it in, as in entgql, and
   is no longer refused (ADR 0185, amended).
