@@ -310,7 +310,8 @@ func TestDecimalKeysetPaging(t *testing.T) {
 				}
 				// The same pages by cursor, ordered by the amount as a
 				// Decimal expression: a column ordering reads no order
-				// values, an expression's travel in the cursor's JSON.
+				// values, while an expression's values travel in the
+				// cursor's JSON.
 				// The read is capped, so its rows come through the
 				// wrapper that counts them, which must still tell the
 				// driver's column types: without them PostgreSQL's

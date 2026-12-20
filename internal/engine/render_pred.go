@@ -55,27 +55,31 @@ func isNilArg(v any) bool {
 }
 
 // cmpArg binds v, the value a condition compares column col, or the
-// JSON path w.path in it, with. A time compared with a JSONKindTextTime
-// path is first moved within textTimeMin and textTimeMax, beyond every
-// time the path can hold (textTimeBound). On PostgreSQL it is then bound
-// as its text, to the nanosecond, and cast to timestamptz as the held text
-// is: the cast rounds both to the microsecond alike, where pgx would cut
-// the bound time.Time instead. The render cache keys the condition, not
-// its value, so the SQL depends on the value's type only, and every
-// JSONKindTextTime condition (JSONTime's) holds a time.Time.
+// JSON path w.path in it, with. On PostgreSQL a value compared with a
+// JSONKindTextTime path is bound as text and cast to timestamptz, as the
+// held text is: the cast rounds both to the microsecond alike, where pgx
+// would cut a bound time.Time instead. A time.Time is first moved within
+// textTimeMin and textTimeMax (textTimeBound) and written to the
+// nanosecond. The SQL depends on the condition alone, never on the value,
+// as the render cache keys the condition.
 func (w *writer) cmpArg(col int32, v any) {
-	t, ok := v.(time.Time)
-	if !ok || w.path == nil || w.path.Kind != JSONKindTextTime {
+	if w.path == nil || w.path.Kind != JSONKindTextTime {
 		w.argOf(col, v)
 		return
 	}
-	t = textTimeBound(t)
+	if t, ok := v.(time.Time); ok {
+		t = textTimeBound(t)
+		v = t
+		if w.d == Postgres {
+			v = t.Format(time.RFC3339Nano)
+		}
+	}
 	if w.d != Postgres {
-		w.argOf(col, t)
+		w.argOf(col, v)
 		return
 	}
 	w.str("CAST(CAST(")
-	w.argOf(col, t.Format(time.RFC3339Nano))
+	w.argOf(col, v)
 	w.str(" AS text) AS timestamptz)")
 }
 
