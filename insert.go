@@ -513,16 +513,7 @@ func (q InsertQuery[E]) SQL[_ Lazy[E]](ctx context.Context) (string, []any, erro
 // An InsertBulk's rows get theirs from engine.Insert, once every row's query
 // has passed its checks: a refused bulk leaves its rows as they were given.
 func (q InsertQuery[E]) fillDefaults[_ Lazy[E]]() {
-	if engine.IsBulk(q.set) {
-		return
-	}
-	if q.one != nil {
-		engine.FillDefaults(q.meta.Info, unsafe.Pointer(q.one))
-		return
-	}
-	for i := range q.many {
-		engine.FillDefaults(q.meta.Info, unsafe.Pointer(&q.many[i]))
-	}
+	engine.FillInsertDefaults(q.meta.Info, q.set, unsafe.Pointer(q.one), unsafe.Pointer(unsafe.SliceData(q.many)), unsafe.Sizeof(*new(E)), len(q.many))
 }
 
 // mutation is the insert as its entity's hooks see it: its rows.

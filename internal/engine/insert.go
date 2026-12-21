@@ -345,6 +345,23 @@ func ErrNothingToInsert(in *EntityInfo) error {
 	return fmt.Errorf("velox: %s: nothing to insert: the only column is the generated key", in.Name)
 }
 
+// FillInsertDefaults fills the defaults of an insert's rows, FillDefaults
+// of each: the row at one, or else the n rows of size bytes from many. An
+// InsertBulk's (set is BulkSetters) are left to Insert, which fills them
+// once every row's query has passed its checks. It is not generic, so that
+// an entity's insert does not compile the loop.
+func FillInsertDefaults(in *EntityInfo, set Setters, one, many unsafe.Pointer, size uintptr, n int) {
+	switch {
+	case IsBulk(set):
+	case one != nil:
+		FillDefaults(in, one)
+	default:
+		for i := range n {
+			FillDefaults(in, unsafe.Add(many, uintptr(i)*size))
+		}
+	}
+}
+
 // FillDefaults fills the Default or DefaultFunc of each column of in that
 // has one into the row at p, where the field holds its zero value, as
 // FillDefault does. It is not generic, so that an entity's insert does not
