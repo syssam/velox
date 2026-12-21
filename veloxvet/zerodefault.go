@@ -41,7 +41,8 @@ it, and only when the function does nothing else with it than read or set
 its fields and insert it. A zero set to its field is reported when it is
 set before the insert on a path that reaches it: not in a branch that
 returns first, and also after the insert in a loop that reaches it on the
-next pass. An insert whose query is held in a variable or
+next pass, unless the variable is declared in the loop's body and so is a
+new one on each pass. An insert whose query is held in a variable or
 passed to a function is not followed. A default is known from the
 Descriptor velox-gen writes: the check records the entity type's defaults
 while it runs on the generated package, and reads them in the packages that
@@ -247,14 +248,16 @@ type zeroChecker struct {
 	instrs  []ssa.Instruction  // the package's SSA instructions, built on first use
 }
 
-// flows reports whether the statement assign, which sets a field, can run
-// before call on some path: the block of its store reaches the call's
-// block in the package's SSA form, or precedes the call in one block. A
-// store after the call in the source reaches it through a loop. found
+// flows reports whether the statement assign, which sets a field of a
+// variable that the statement def declares, can run before call on some
+// path: the block of its store reaches the call's block in the package's
+// SSA form, or precedes the call in one block. A store after the call in
+// the source reaches it through a loop, unless the path runs def again: a
+// variable declared in a loop's body is a new one on each pass. found
 // reports whether both were found in one function; when not, flows
 // reports true, and the caller decides by position, as the check did
 // before it had paths.
-func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) (reach, found bool) {
+func (z *zeroChecker) flows(assign, def ast.Node, call *ast.CallExpr) (reach, found bool) {
 	if z.instrs == nil {
 		_, funcs := sharedSSA(z.pass)
 		for _, fn := range funcs {
@@ -263,19 +266,7 @@ func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) (reach, found b
 			}
 		}
 	}
-	var store, run ssa.Instruction
-	for _, ins := range z.instrs {
-		switch ins := ins.(type) {
-		case *ssa.Store:
-			if assign != nil && assign.Pos() <= ins.Pos() && ins.Pos() < assign.End() && store == nil {
-				store = ins
-			}
-		case *ssa.Call:
-			if ins.Pos() == call.Lparen {
-				run = ins
-			}
-		}
-	}
+	store, run, alloc := z.flowInstrs(assign, def, call)
 	if store == nil || run == nil || store.Parent() != run.Parent() {
 		return true, false
 	}
@@ -284,21 +275,48 @@ func (z *zeroChecker) flows(assign ast.Node, call *ast.CallExpr) (reach, found b
 		return true, true
 	}
 	// A store after the call in one block reaches it only through a loop
-	// back to the block, which the search finds.
+	// back to the block, which the search finds. A block that allocates
+	// the variable again ends the path.
+	renews := func(b *ssa.BasicBlock) bool { return alloc != nil && alloc.Block() == b }
 	seen := map[*ssa.BasicBlock]bool{}
 	work := slices.Clone(from.Succs)
 	for len(work) > 0 {
 		b := work[len(work)-1]
 		work = work[:len(work)-1]
-		if b == to {
+		if b == to && (!renews(b) || slices.Index(b.Instrs, run) < slices.Index(b.Instrs, ssa.Instruction(alloc))) {
 			return true, true
 		}
-		if !seen[b] {
+		if !seen[b] && !renews(b) {
 			seen[b] = true
 			work = append(work, b.Succs...)
 		}
 	}
 	return false, true
+}
+
+// flowInstrs finds flows' instructions: the first store of assign, the
+// call, and the first allocation of def in the call's function, each nil
+// when not found.
+func (z *zeroChecker) flowInstrs(assign, def ast.Node, call *ast.CallExpr) (store, run ssa.Instruction, alloc *ssa.Alloc) {
+	in := func(n ast.Node, pos token.Pos) bool { return n != nil && n.Pos() <= pos && pos < n.End() }
+	for _, ins := range z.instrs {
+		if c, ok := ins.(*ssa.Call); ok && c.Pos() == call.Lparen {
+			run = c
+		}
+	}
+	for _, ins := range z.instrs {
+		switch ins := ins.(type) {
+		case *ssa.Store:
+			if store == nil && in(assign, ins.Pos()) {
+				store = ins
+			}
+		case *ssa.Alloc:
+			if alloc == nil && run != nil && ins.Parent() == run.Parent() && in(def, ins.Pos()) {
+				alloc = ins
+			}
+		}
+	}
+	return store, run, alloc
 }
 
 // zero is a constant zero given to a field with a default: the expression,
@@ -568,6 +586,7 @@ type tracked struct {
 	ptr  bool
 	defs *defaults
 
+	def  ast.Node          // the statement that declares v
 	init *ast.CompositeLit // the literal v starts with
 	sets []zero            // the constant zeros set to v's fields
 	skip map[string]bool   // the fields set to anything else
@@ -578,6 +597,7 @@ type tracked struct {
 func (t *tracked) visit(n *ast.Ident) {
 	info := t.z.pass.TypesInfo
 	if info.Defs[n] == t.v {
+		t.def = t.z.parents[n]
 		t.init, t.bad = nil, true
 		if lit, ok := t.z.initOf(n, t.ptr); ok {
 			t.init, t.bad = lit, false
@@ -598,7 +618,7 @@ func (t *tracked) visit(n *ast.Ident) {
 	switch {
 	case rhs != nil && t.z.constZero(rhs):
 		// The paths decide when they are known; else the position does.
-		if reach, found := t.z.flows(t.z.parents[rhs], t.call); reach && (found || rhs.Pos() < t.call.Pos()) {
+		if reach, found := t.z.flows(t.z.parents[rhs], t.def, t.call); reach && (found || rhs.Pos() < t.call.Pos()) {
 			t.sets = append(t.sets, zero{rhs, field, t.defs})
 		}
 	case rhs != nil || t.z.addressed(n):

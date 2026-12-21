@@ -197,6 +197,31 @@ func loops(ctx context.Context, db *velox.DB) {
 	w := gen.User{Active: true}
 	db.Insert(&w).Exec(ctx)
 	w.Active = false
+
+	// A variable of the loop's body is a new one on each pass, so a zero
+	// set after its insert reaches no insert.
+	for range 2 {
+		x := gen.User{Active: true}
+		db.Insert(&x).Exec(ctx)
+		x.Active = false
+	}
+	for range 2 {
+		var y gen.User
+		y.Name = "y"
+		db.Insert(&y).Exec(ctx)
+		y.Active = false
+	}
+	for range 2 {
+		p := &gen.User{Active: true}
+		db.Insert(p).Exec(ctx)
+		p.Active = false
+	}
+	for range 2 {
+		q := new(gen.User)
+		q.Name = "q"
+		db.Insert(q).Exec(ctx)
+		q.Active = false
+	}
 }
 
 func run(velox.InsertQuery[gen.User]) {}
