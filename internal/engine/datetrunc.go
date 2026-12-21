@@ -262,13 +262,19 @@ func pgDate(x *termExt) string {
 	return "(" + body + " AT TIME ZONE " + zone + ")"
 }
 
-// mysqlDate is dateText on MySQL. A zone is CONVERT_TZ's, from and back to
-// UTC; a zone's name needs MySQL's time zone tables, without which
-// CONVERT_TZ is NULL.
+// mysqlDate is dateText on MySQL. An offset moves the time by its minutes
+// before the truncation and back after it, as jsonParsedSQL does: CONVERT_TZ
+// is NULL at -14:00 and leaves a time outside TIMESTAMP's range unconverted.
+// A zone's name is CONVERT_TZ's, from and back to UTC; it needs MySQL's time
+// zone tables, without which CONVERT_TZ is NULL.
 func mysqlDate(x *termExt) string {
-	local := "@"
-	if x.zone != "" {
+	local, back := "@", func(body string) string { return body }
+	if m, ok := zoneOffset(x.zone); ok {
+		local = fmt.Sprintf("(@ + INTERVAL %d MINUTE)", m)
+		back = func(body string) string { return fmt.Sprintf("(%s - INTERVAL %d MINUTE)", body, m) }
+	} else if x.zone != "" {
 		local = "CONVERT_TZ(@, '+00:00', '" + x.zone + "')"
+		back = func(body string) string { return "CONVERT_TZ(" + body + ", '" + x.zone + "', '+00:00')" }
 	}
 	var body string
 	switch x.unit {
@@ -288,10 +294,7 @@ func mysqlDate(x *termExt) string {
 	case DateHour:
 		body = "CAST(DATE_FORMAT(" + local + ", '%Y-%m-%d %H:00:00') AS DATETIME)"
 	}
-	if x.zone != "" {
-		return "CONVERT_TZ(" + body + ", '" + x.zone + "', '+00:00')"
-	}
-	return body
+	return back(body)
 }
 
 // sqliteDate is dateText on SQLite, whose date functions read velox's text

@@ -30,7 +30,7 @@ func TestDateText(t *testing.T) {
 		{MySQL, x(DateMonth, "", 1), "CAST(DATE_FORMAT(@, '%Y-%m-01') AS DATETIME)"},
 		{MySQL, x(DateWeek, "", 1), "CAST(DATE(@) - INTERVAL WEEKDAY(@) DAY AS DATETIME)"},
 		{MySQL, x(DateDay, "", 1), "CAST(DATE(@) AS DATETIME)"},
-		{MySQL, x(DateHour, "-05:30", 1), "CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(@, '+00:00', '-05:30'), '%Y-%m-%d %H:00:00') AS DATETIME), '-05:30', '+00:00')"},
+		{MySQL, x(DateHour, "-05:30", 1), "(CAST(DATE_FORMAT((@ + INTERVAL -330 MINUTE), '%Y-%m-%d %H:00:00') AS DATETIME) - INTERVAL -330 MINUTE)"},
 		{MySQL, x(DateMonth, "Asia/Hong_Kong", 1), "CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(@, '+00:00', 'Asia/Hong_Kong'), '%Y-%m-01') AS DATETIME), 'Asia/Hong_Kong', '+00:00')"},
 		{SQLite, x(DateYear, "", 1), "datetime(@, 'start of year')"},
 		{SQLite, x(DateYear, "", 7), "datetime(@, 'start of month', '-' || ((CAST(strftime('%m', @) AS INTEGER) + 5) % 12) || ' months')"},

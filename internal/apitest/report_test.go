@@ -118,10 +118,10 @@ func TestDateTruncSQL(t *testing.T) {
 		{velox.Postgres, `SELECT (date_trunc('month', ("created_at" AT TIME ZONE INTERVAL '+08:00')) AT TIME ZONE INTERVAL '+08:00'), COUNT(*) FROM "invoices" ` +
 			`GROUP BY (date_trunc('month', ("created_at" AT TIME ZONE INTERVAL '+08:00')) AT TIME ZONE INTERVAL '+08:00') ` +
 			`ORDER BY (date_trunc('month', ("created_at" AT TIME ZONE INTERVAL '+08:00')) AT TIME ZONE INTERVAL '+08:00') LIMIT 12`},
-		{velox.MySQL, "SELECT CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(`created_at`, '+00:00', '+08:00'), '%Y-%m-01') AS DATETIME), '+08:00', '+00:00'), COUNT(*) FROM `invoices` " +
-			"GROUP BY CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(`created_at`, '+00:00', '+08:00'), '%Y-%m-01') AS DATETIME), '+08:00', '+00:00') " +
-			"ORDER BY ANY_VALUE(CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(`created_at`, '+00:00', '+08:00'), '%Y-%m-01') AS DATETIME), '+08:00', '+00:00')) IS NULL, " +
-			"CONVERT_TZ(CAST(DATE_FORMAT(CONVERT_TZ(`created_at`, '+00:00', '+08:00'), '%Y-%m-01') AS DATETIME), '+08:00', '+00:00') LIMIT 12"},
+		{velox.MySQL, "SELECT (CAST(DATE_FORMAT((`created_at` + INTERVAL 480 MINUTE), '%Y-%m-01') AS DATETIME) - INTERVAL 480 MINUTE), COUNT(*) FROM `invoices` " +
+			"GROUP BY (CAST(DATE_FORMAT((`created_at` + INTERVAL 480 MINUTE), '%Y-%m-01') AS DATETIME) - INTERVAL 480 MINUTE) " +
+			"ORDER BY ANY_VALUE((CAST(DATE_FORMAT((`created_at` + INTERVAL 480 MINUTE), '%Y-%m-01') AS DATETIME) - INTERVAL 480 MINUTE)) IS NULL, " +
+			"(CAST(DATE_FORMAT((`created_at` + INTERVAL 480 MINUTE), '%Y-%m-01') AS DATETIME) - INTERVAL 480 MINUTE) LIMIT 12"},
 		{velox.SQLite, "SELECT datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes'), COUNT(*) FROM `invoices` " +
 			"GROUP BY datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes') " +
 			"ORDER BY datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes') IS NULL, datetime(datetime(`created_at`, '+480 minutes', 'start of month'), '-480 minutes') LIMIT 12"},

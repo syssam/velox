@@ -68,6 +68,8 @@ func TestDateTruncOnRealDatabases(t *testing.T) {
 			{"day", velox.DateTrunc[inv](velox.UnitDay, at), "2025-12-31 00:00 2026-02-15 00:00 2026-03-31 00:00 2026-04-01 00:00 2026-07-01 00:00"},
 			{"hour", velox.DateTrunc[inv](velox.UnitHour, at), "2025-12-31 23:00 2026-02-15 10:00 2026-03-31 23:00 2026-04-01 00:00 2026-07-01 00:00"},
 			{"month +08:00", velox.DateTrunc[inv](velox.UnitMonth, at, velox.InZone("+08:00")), "2025-12-31 16:00 2026-01-31 16:00 2026-03-31 16:00 2026-03-31 16:00 2026-06-30 16:00"},
+			// MySQL's CONVERT_TZ takes -13:59 at least, and was NULL at -14:00.
+			{"day -14:00", velox.DateTrunc[inv](velox.UnitDay, at, velox.InZone("-14:00")), "2025-12-31 14:00 2026-02-14 14:00 2026-03-31 14:00 2026-03-31 14:00 2026-06-30 14:00"},
 			{"fiscal year April", velox.DateTrunc[inv](velox.UnitYear, at, velox.FiscalYear(time.April)), "2025-04-01 00:00 2025-04-01 00:00 2025-04-01 00:00 2026-04-01 00:00 2026-04-01 00:00"},
 			{"fiscal quarter February", velox.DateTrunc[inv](velox.UnitQuarter, at, velox.FiscalYear(time.February)), "2025-11-01 00:00 2026-02-01 00:00 2026-02-01 00:00 2026-02-01 00:00 2026-05-01 00:00"},
 		} {
@@ -81,6 +83,15 @@ func TestDateTruncOnRealDatabases(t *testing.T) {
 		wantRows(t, "per quarter", rowsOf(t, ctx, tg.db.Query[inv]().
 			Select(velox.CountAll[inv](), I.Total.Sum()).GroupBy(month).OrderBy(month.Asc()).Limit(10), 2),
 			[]string{"2 30", "2 70", "1 50"})
+
+		// A time outside TIMESTAMP's range: MySQL's CONVERT_TZ left it
+		// unconverted, so its day began at UTC's midnight.
+		if _, err := tg.db.Exec(ctx, "test", rebind(tg.d, "UPDATE invoices SET created_at = ? WHERE id = ?"), time.Date(1960, 6, 1, 3, 0, 0, 0, time.UTC), 1); err != nil {
+			t.Fatal(err)
+		}
+		if got := truncated(t, tg, velox.DateTrunc[inv](velox.UnitDay, at, velox.InZone("+08:00")))[0]; got != "1960-05-31 16:00" {
+			t.Errorf("day +08:00 in 1960: got %s, want 1960-05-31 16:00", got)
+		}
 	})
 }
 
