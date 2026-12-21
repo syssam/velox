@@ -48,6 +48,15 @@ func TestLinkTable(t *testing.T) {
 			t.Errorf("entity %q: %v %v", name, in, err)
 		}
 	}
+	// A Rewrite hook may set the statement's Entity to a copy of it, which
+	// is the same entity: it has the same kit.
+	kit := &Kit{}
+	owner.kit = kit
+	t.Cleanup(func() { owner.kit = nil })
+	cp := *owner
+	if in, err := lookupEntity(&cp, "Target"); err != nil || in.Name != "Target" {
+		t.Errorf("a copy of the entity: %v %v", in, err)
+	}
 	if _, err := lookupEntity(owner, "nope"); err == nil || !strings.Contains(err.Error(), `no entity or table "nope"`) {
 		t.Errorf("nope: %v", err)
 	}
