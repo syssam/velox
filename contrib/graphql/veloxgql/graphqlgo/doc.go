@@ -43,6 +43,8 @@
 // needs, and the first edge field resolved on any row of a page reads that
 // edge for every row of it, in one statement. On a DB with
 // veloxgql.WithoutNarrowing, reads keep every column and edges still batch.
+// A RedactRow or ObjectAuthorizer that reads a column the client did not
+// select needs WithoutNarrowing: it is given the row as it was read.
 // A field's occurrence is its
 // parent type, its name and its sub-selection (graphql.Selection), so two
 // aliases batch apart. graphql-go resolves an object's Resolve fields

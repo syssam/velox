@@ -11,8 +11,11 @@ type noNarrowingKey struct{}
 // that edge for every row of it.
 //
 // It is for an application whose own code reads columns a client may not
-// select, such as a field resolver, a directive or an audit hook. Narrowing
-// gives that code the zero value of each column left out (decision 0189).
+// select, such as a field resolver, a directive, an audit hook, or an
+// authorizer that judges the row: graphql-go's RedactRow and
+// ObjectAuthorizer get the row as generated code read it. Narrowing gives
+// that code the zero value of each column left out (decision 0189), so an
+// owner check against a column left out sees 0.
 // An explicit gqlgraph.Narrow still narrows.
 //
 //	db, err := velox.Connect("postgres", dsn, veloxgql.WithoutNarrowing())

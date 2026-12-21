@@ -31,7 +31,9 @@ func init() { gqlcore.Register(source{}) }
 // selection on a type is Selection.ForType(typ).Fields(), whose fragments,
 // abstract ones too, and @skip and @include graphql-go has folded: On's ok
 // is always true. SelectedField.Withheld is not consulted: a column read
-// for a field authorization withholds costs bytes, not correctness.
+// for a field authorization withholds costs bytes, not correctness, and an
+// ObjectAuthorizer may read it. A withheld field is never resolved, so no
+// edge is read for it.
 //
 // Wait parks the waiting goroutine in the operation's wave coordinator
 // (OperationContext.Waves), so that a resolver waiting on velox's batch never

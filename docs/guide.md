@@ -3355,6 +3355,15 @@ Under gqlgen, `gqlgenx.Transactioner` runs a mutation on the primary
 already; without it, `srv.AroundOperations` does the same as the
 interceptor above.
 
+Generated code reads only the columns the client's selection needs. Code
+that judges a row by a column the client may not select, such as a
+graphql-go `RedactRow` that compares the parent's `OwnerID` with the
+caller, an `ObjectAuthorizer`, a gqlgen directive or a field resolver,
+sees that column's zero value. Give the DB `veloxgql.WithoutNarrowing()`
+so such code reads every column, or have the schema always select the
+column it reads. A field that graphql-go's authorizer withholds is never
+resolved, so no edge is read for it; its own columns are still read.
+
 ### Testing GraphQL code
 
 A test of a resolver or a service runs on `veloxtest.Open`'s DB with no
