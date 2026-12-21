@@ -54,12 +54,14 @@ import (
 // checked when its type is not an interface: it must be of the column's
 // kind, integers of any size being one kind and floats another, as velox's
 // conversion at run time requires, and a constant must fit the column's
-// type. nil fits only a Set or Fill of a nullable column. A refusal is a
-// *FileError at the call's line that names the entity and the method; all
-// are joined. A column named by a value velox-gen cannot read is a warning,
-// returned with any refusal, by file and line; the statement checks it
-// when it runs. So is a relation or an entity named by such a value, whose
-// conditions are not checked. A call in another package is not seen: velox
+// type. A constant string that a Set or Fill gives an enum column must be
+// one of its values, or the empty string, as velox's validation requires;
+// a comparison may name any. nil fits only a Set or Fill of a nullable
+// column. A refusal is a *FileError at the call's line that names the
+// entity and the method; all are joined. A column named by a value
+// velox-gen cannot read is a warning, returned with any refusal, by file
+// and line; the statement checks it when it runs. So is a relation or an
+// entity named by such a value, whose conditions are not checked. A call in another package is not seen: velox
 // checks it when its statement runs, against the entity's EntityTable.
 //
 // It also returns the EntityTables: the entities each entity's EntityTable

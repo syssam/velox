@@ -1,6 +1,7 @@
 package apitest
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"path/filepath"
@@ -154,5 +155,29 @@ func TestEnumSchemaDefaultZeroDefaultCell(t *testing.T) {
 		if err := openFake(c.d, e).InsertAll([]dEnum{{Name: "b"}, {Name: "c", Status: "lost"}}).Exec(ctx); !isInvalidStatus(err) || len(e.Log) != 0 {
 			t.Errorf("%s: an invalid second row: %v, sent %q; want a ValidationError and nothing sent", c.d, err, e.Log)
 		}
+	}
+}
+
+// TestEnumHookValue: a value a hook's Set or Fill gives an enum column is
+// validated as one the caller gives: Set's on insert and on update, and
+// Fill's, which sets an insert's rows only, on insert.
+func TestEnumHookValue(t *testing.T) {
+	_, raw := enumDB(t)
+	E := dEnums
+	hooked := func(set func(*velox.Mutation) error) *velox.DB {
+		return velox.Open(velox.SQLite, raw, velox.WithHooks[dEnum](velox.Before(func(_ context.Context, m *velox.Mutation) error {
+			return set(m)
+		}, velox.OpInsert, velox.OpUpdate)))
+	}
+	db := hooked(func(m *velox.Mutation) error { return m.Set("status", "lost") })
+	if err := db.Insert(&dEnum{Name: "a"}).Exec(ctx); !isInvalidStatus(err) {
+		t.Errorf("Set on insert: %v, want a ValidationError", err)
+	}
+	if _, err := db.Update[dEnum]().Set(E.Name.Set("b")).Where(E.ID.EQ(1)).Exec(ctx); !isInvalidStatus(err) {
+		t.Errorf("Set on update: %v, want a ValidationError", err)
+	}
+	db = hooked(func(m *velox.Mutation) error { return m.Fill("status", "lost") })
+	if err := db.Insert(&dEnum{Name: "a"}).Exec(ctx); !isInvalidStatus(err) {
+		t.Errorf("Fill on insert: %v, want a ValidationError", err)
 	}
 }

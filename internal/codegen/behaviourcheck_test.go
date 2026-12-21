@@ -45,7 +45,7 @@ type Doc struct{ schema.Schema }
 func (Doc) Mixin() []schema.Mixin { return []schema.Mixin{InOrg{}} }
 
 func (Doc) Fields() []schema.Field {
-	return []schema.Field{field.Int64("owner_id"), field.String("title")}
+	return []schema.Field{field.Int64("owner_id"), field.String("title"), field.Enum("kind").Values("note", "page").Default("note")}
 }
 
 func (Doc) Edges() []schema.Edge {
@@ -285,6 +285,26 @@ func TestCheckColumnsValueKind(t *testing.T) {
 		{"Fill out of range", hook("User", `return m.Fill("level", 1000)`), `"level"`, `column "level" of User is an int8, which cannot hold 1000`},
 		{"Row.Set", insert("User", `return r.Set("rank", 1.5)`), `"rank"`, `r.Set("rank", 1.5): column "rank" of User is an int64, not a float64`},
 		{"a mixin's", hook("InOrg", `return m.Fill("org_id", "7")`), `"org_id"`, `m.Fill("org_id", "7"): column "org_id" of Comment, which lists InOrg, is an int64, not a string (InOrg.Hooks)`},
+	})
+}
+
+// A Set or a Fill of an enum column with a constant that is not one of its
+// values is refused, as velox's validation of the column refuses it
+// (TestEnumHookValue in internal/apitest). The empty string is not: a
+// column with a database default leaves its zero to the database,
+// unvalidated. A comparison is not either: it runs, and rows the enum no
+// longer lists may hold the value.
+func TestCheckColumnsEnumValue(t *testing.T) {
+	c := newCheckEnv(t)
+	c.refuses(t, []checkRefusal{
+		{"Set", hook("Doc", `return m.Set("kind", "memo")`), `"kind"`, `m.Set("kind", "memo"): column "kind" of Doc is a DocKind, which cannot hold "memo": its values are note, page (Doc.Hooks)`},
+		{"Fill", hook("Doc", `return m.Fill("kind", "me"+"mo")`), `"kind"`, `column "kind" of Doc is a DocKind, which cannot hold "memo": its values are note, page`},
+	})
+	c.accepts(t, map[string]string{
+		"a value":      hook("Doc", `return m.Set("kind", "page")`),
+		"the zero":     hook("Doc", `return m.Fill("kind", "")`),
+		"not constant": "var kind = \"memo\"\n\n" + hook("Doc", `return m.Set("kind", kind)`),
+		"comparison":   read("Doc", `velox.And(velox.FieldEQ("kind", "memo"), velox.FieldIn("kind", "note", "gone"))`),
 	})
 }
 

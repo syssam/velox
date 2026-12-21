@@ -403,7 +403,30 @@ func (ck *behaviourCheck) value(c namedColumn, x ast.Expr, set bool) string {
 	if tv.Value != nil && !constFits(tv.Value, want) {
 		return fmt.Sprintf("is %s, which cannot hold %s", article(c.typeName()), tv.Value)
 	}
+	if set {
+		return c.enumValue(tv.Value)
+	}
 	return ""
+}
+
+// enumValue returns why the constant v, a Set or Fill value, does not fit
+// the column c, an enum: it is not one of its values, which velox's
+// validation refuses. It returns "" for another column, a value that is not
+// a constant string, and the empty string, which a column with a database
+// default leaves to the database.
+func (c namedColumn) enumValue(v constant.Value) string {
+	f := c.f
+	if f.Type != "enum" || v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
+		return ""
+	}
+	vals := make([]string, len(f.Enums))
+	for i, en := range f.Enums {
+		if en.Value == constant.StringVal(v) {
+			return ""
+		}
+		vals[i] = en.Value
+	}
+	return fmt.Sprintf("is %s, which cannot hold %s: its values are %s", article(c.typeName()), v, strings.Join(vals, ", "))
 }
 
 // typeKind is the reflect kind of a value of type t, "" for one velox-gen
