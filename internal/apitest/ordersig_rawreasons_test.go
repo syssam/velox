@@ -59,3 +59,30 @@ func TestRawReasonsInTerms(t *testing.T) {
 		}
 	}
 }
+
+// TestOrderSigJoinedRelations: orderings by the same column of two different
+// relations to one entity have different signatures. The signature wrote
+// each relation's join under its first alias and hashed nothing else of it,
+// so a cursor taken ordered by one relation's name paged the other.
+func TestOrderSigJoinedRelations(t *testing.T) {
+	db := openFake(velox.SQLite, &fakeconn.Exec{})
+	tbl := untyped.TableOf[testmodel.Deployment]()
+	D, E := testmodel.Deployments, testmodel.Environments
+	sig := func(o velox.Order[testmodel.Deployment]) string {
+		q := db.Query[testmodel.Deployment]().Join(D.Environment).Join(D.LiveEnvironment).OrderBy(o)
+		return tbl.OrderSig(untyped.FromQuery(q).Order()[0])
+	}
+	for name, pair := range map[string][2]velox.Order[testmodel.Deployment]{
+		"Joined":     {velox.Joined(D.Environment, E.Name).Asc(), velox.Joined(D.LiveEnvironment, E.Name).Asc()},
+		"Rel.By":     {D.Environment.By(E.Name.Asc()), D.LiveEnvironment.By(E.Name.Asc())},
+		"Rel.By key": {D.Environment.By(E.ID.Asc()), D.LiveEnvironment.By(E.ID.Asc())},
+	} {
+		if a, b := sig(pair[0]), sig(pair[1]); a == b {
+			t.Errorf("%s: orderings by two relations' column share signature %s", name, a)
+		}
+	}
+	// And the same relation and column still sign alike.
+	if a, b := sig(D.Environment.By(E.Name.Asc())), sig(D.Environment.By(E.Name.Asc())); a != b {
+		t.Errorf("one ordering signs as %s and %s", a, b)
+	}
+}

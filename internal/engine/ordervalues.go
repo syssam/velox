@@ -64,6 +64,14 @@ func OrderSig(in *EntityInfo, o OrderTerm) string {
 		// in for the query's.
 		sigJoins(t, &w.joins)
 	}
+	if o.Expr == nil && o.Rel != 0 {
+		// A column of a joined relation's target, as Rel.By orders. Writing
+		// it needs the query's join, which the term alone cannot resolve, so
+		// the relation, the column and the order are hashed as they are.
+		h := fnv.New64a()
+		_, _ = fmt.Fprintf(h, "rel %d %s col %d desc %t nulls %d", o.Rel-1, relName(in, o.Rel-1), o.Column, o.Desc, o.Nulls)
+		return strconv.FormatUint(h.Sum64(), 16)
+	}
 	if o.Expr != nil {
 		w.orderTerm(o)
 	} else {
@@ -71,6 +79,11 @@ func OrderSig(in *EntityInfo, o OrderTerm) string {
 	}
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(w.b.String()))
+	// The text names each join by an alias numbered from one, which is the
+	// same for every relation, so the relations themselves are hashed too.
+	for _, j := range w.joins {
+		_, _ = fmt.Fprintf(h, "\x00join %d %s", j.Ref.I, j.Link.Target.Name)
+	}
 	for _, a := range w.args {
 		_, _ = fmt.Fprintf(h, "\x00%T\x00%v", a, a)
 	}
@@ -78,6 +91,14 @@ func OrderSig(in *EntityInfo, o OrderTerm) string {
 		_, _ = fmt.Fprintf(h, "\x00%v", w.err)
 	}
 	return strconv.FormatUint(h.Sum64(), 16)
+}
+
+// relName is the name of in's relation rel, or "" when it has none.
+func relName(in *EntityInfo, rel int32) string {
+	if rel < 0 || int(rel) >= len(in.rels) {
+		return ""
+	}
+	return in.rels[rel].Name
 }
 
 // sigJoins appends to joins a join of each relation t's joined terms name,
