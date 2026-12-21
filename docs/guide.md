@@ -3195,6 +3195,14 @@ the entity sets the key's direction instead: a connection with no
 `orderBy` lists the newest first, and `orderBy: {field: STATUS, direction:
 ASC}` the newest first within each status.
 
+A `Sensitive()` field is write-only. No type, where input or order has
+it, so a client never reads it back, but the create and update inputs do,
+and the inputs' `String` and `GoString` leave it out of logs. A field
+whose value the client must not choose, such as a password's hash, also
+takes `graphql.Skip(graphql.SkipMutationCreateInput,
+graphql.SkipMutationUpdateInput)`. The resolver then sets it, as
+examples/graphql's `createUser` hashes a `password` argument.
+
 Then generate with the plugin and run gqlgen:
 
 ```sh

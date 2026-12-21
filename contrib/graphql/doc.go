@@ -22,7 +22,7 @@
 //			field.Time("created_at").Default(time.Now).Annotations(
 //				graphql.OrderField("CREATED_AT"),
 //			),
-//			field.String("password_hash").Sensitive(), // in no type, where or order
+//			field.String("password_hash").Sensitive(), // write-only: in the inputs, in no type, where or order
 //		}
 //	}
 //
