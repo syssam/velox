@@ -31,8 +31,11 @@ read it back by the old key, found nothing, and rolled back with
   hooks do.
 - The count decides the rest. One row: read back by key without the Read
   policy, as before. None: a hook skipped the write, or no row matched or
-  the policies hid it. One then reads the row under the conditions and
-  both policies and returns it, or `ErrNotFound`. A hook that skips next
+  the policies hid it. One then reads the row under the conditions, as
+  the hooks left them (a hook's `Mutation.Where` included, since
+  2026-12-21), and both policies and returns it, or `ErrNotFound`. A
+  One that reads the key first and affects no row returns `ErrNotFound`
+  too when those conditions leave the row out. A hook that skips next
   still gets the row, and MySQL without `clientFoundRows=true` still finds
   a row the update leaves unchanged. More than one, which only a hook's
   `SetAffected` or the driver can report: `ErrNotSingular`, rolled back.

@@ -478,7 +478,20 @@ func updateOne(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (un
 				return err
 			}
 		}
-		if n > 0 || assigns {
+		matched := n > 0
+		if !matched && assigns {
+			// None affected: MySQL without CLIENT_FOUND_ROWS reports a row
+			// whose values the update left as they were so, and a hook's
+			// Mutation.Where may have left the row out. The UPDATE's own
+			// conditions, as the hooks and the scope left st, tell which.
+			if matched, err = matches(ctx, tx, t, st.Where); err != nil {
+				return err
+			}
+			if !matched {
+				return fmt.Errorf("velox: %s: a hook's conditions leave out the row: %w", in.Name, ErrNotFound)
+			}
+		}
+		if matched {
 			read = tx.WithoutPolicy("velox: the row UpdateQuery.One wrote")
 		}
 		if p.Writes() {
@@ -523,7 +536,6 @@ func updateOne(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (un
 // transaction rolls back.
 func updateByKey(ctx context.Context, db *DB, t Table, st *Statement, vals []any) (unsafe.Pointer, error) {
 	in := t.Info()
-	where := slices.Clone(st.Where)
 	var out unsafe.Pointer
 	run := func(ctx context.Context, tx *DB) error {
 		st.InTx = true
@@ -534,7 +546,11 @@ func updateByKey(ctx context.Context, db *DB, t Table, st *Statement, vals []any
 		case n > 1:
 			return fmt.Errorf("velox: %s: the update affected %d rows: %w", in.Name, n, ErrNotSingular)
 		case n == 0:
-			out, err = QueryTable(tx, t).Where(where...).Writable().one(ctx)
+			// Under st's conditions as the hooks left them: a hook's
+			// Mutation.Where that leaves the row out is a row the update
+			// does not change, so it is not found, as the caller's own
+			// conditions would make it.
+			out, err = QueryTable(tx, t).Where(st.Where...).Writable().one(ctx)
 			return err
 		}
 		key, err := writtenKey(t, st, vals)
@@ -555,6 +571,15 @@ func updateByKey(ctx context.Context, db *DB, t Table, st *Statement, vals []any
 		return nil, err
 	}
 	return out, nil
+}
+
+// matches reports whether a row of t meets where, read past the policies and
+// interceptors: where is an UPDATE's conditions as the scope left them, which
+// hold them already.
+func matches(ctx context.Context, db *DB, t Table, where []Predicate) (bool, error) {
+	q := QueryTable(db.WithoutPolicy("velox: whether UpdateQuery.One's row matched"), t).Where(where...)
+	q.st.unscoped = true
+	return q.Exists(ctx)
 }
 
 // pinnedWhere returns the value of each primary-key column when where
