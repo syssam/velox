@@ -852,8 +852,9 @@ replacement.
   `[]int64`, `[]float64` or `[]bool` (`field.Strings` and the like) is
   `[String!]` and so on, as in entgql, in the type and in the inputs. Other JSON
   is the `JSON` scalar.
-- `CreateDefault` stands in for a non-zero `Default` on a bool or number, as
-  shown above.
+- `graphql.CreateDefault` gives a bool or number field with no schema
+  `Default` a GraphQL default in the create input. A schema `Default`,
+  `Default(true)` included, already makes the field optional there (ADR 0082).
 - **Nullable order fields sort NULL last.** An `OrderField`, or an `OrderVia`
   of a to-one edge's target, may be on a `Nillable` field. NULL sorts after
   every value ascending and before every value descending, on PostgreSQL,

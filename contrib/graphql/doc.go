@@ -305,8 +305,10 @@
 // mutation runs in a transaction begun on that DB, and a statement on it
 // under the resolver's ctx runs in that transaction.
 //
-// The query may hold the application's own filters and With loads. It must
-// not be ordered, and must select the key and the order columns. The example
+// The query may hold the application's own filters and With loads, and may
+// be ordered by expressions and by the node's own columns, which come before
+// orderBy (velox decision 0166). It must select the key and the order
+// columns. The example
 // in examples/graphql in the velox repository is a whole server: a schema,
 // its gqlgen.yml and its resolvers.
 //
@@ -441,8 +443,9 @@
 // CreateInput(false): that says the application or a hook sets it. A foreign
 // key whose edge's create input is skipped is named. An update's resolver
 // appends its own setters to the input's, such as an updated_by the client
-// must not choose; where both set a column, the UPDATE fails, so the
-// resolver drops the input's setter of that column first.
+// must not choose; where both set a column, the later setter wins, as in
+// ent, so the resolver's replaces the input's. Two Add or Sub setters of one
+// column are an error.
 //
 // A field with a Default is optional in the create input and stays non-null
 // in the type. The input sets it only when the client gives it, and an insert

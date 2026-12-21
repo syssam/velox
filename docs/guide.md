@@ -721,7 +721,8 @@ for x, err := range db.Query[veloxgen.Invoice]().OrderBy(I.ID.Asc()).AllowUnboun
 ```
 
 `Count` and `Exists` need no `Limit`, as they return one value. A DB can also
-cap every read with `velox.WithMaxLimit` and `velox.WithMaxRows`.
+refuse a `Limit` over n with `velox.WithMaxLimit`, and fail a read that
+returns more than n rows with `velox.WithMaxRows`.
 
 ### Catch unbounded reads and replaced zeros at build time
 

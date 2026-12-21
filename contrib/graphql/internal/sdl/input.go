@@ -284,8 +284,8 @@ type edgeInput struct {
 //     edge is required and holds its key on o's row, the create input could never
 //     succeed: an error.
 //
-// Each input carries the edge's directives, after those of its key when the
-// key is on o's row.
+// No input carries a directive, as in entgql: the mutation that takes the
+// input guards the write.
 func (g *graph) edgeInputs(o *object, i int, create bool) ([]edgeInput, error) {
 	ed := o.ent.Edges[i]
 	t := g.byName[ed.Target]

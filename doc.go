@@ -336,8 +336,8 @@ package velox
 
 // GeneratedCodeIsVersion36 is referenced by every file velox-gen writes from a
 // schema package, so that generated code and this library fail to compile
-// together when they disagree. For generated code. It is replaced by
-// GeneratedCodeIsVersion36 when generated code must change.
+// together when they disagree. For generated code. It is replaced by the
+// next number when generated code must change.
 const GeneratedCodeIsVersion36 = true
 
 // Lazy is the constraint of the type parameter that every method of a generic

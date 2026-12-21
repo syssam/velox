@@ -233,7 +233,8 @@ them.
   `veloxtype` and `cmd/velox-gen`.
 - `github.com/syssam/velox/contrib/graphql`: the GraphQL generator, which
   writes the types, connections, where and order inputs and, as entgql does,
-  the mutation inputs with their `Create` and `Update`, and `veloxgql`.
+  the mutation inputs, whose `Setters()` a resolver writes with, and
+  `veloxgql`.
 - `github.com/syssam/velox/contrib/veloxotel`: OpenTelemetry tracing and
   metrics.
 - `github.com/syssam/velox/veloxvet`: static checks of code that uses velox,
@@ -294,7 +295,8 @@ adopting an existing database.
 - Each module's API is on pkg.go.dev, with runnable examples:
   [velox](https://pkg.go.dev/github.com/syssam/velox),
   [contrib/graphql](https://pkg.go.dev/github.com/syssam/velox/contrib/graphql),
-  [contrib/veloxotel](https://pkg.go.dev/github.com/syssam/velox/contrib/veloxotel).
+  [contrib/veloxotel](https://pkg.go.dev/github.com/syssam/velox/contrib/veloxotel),
+  [veloxvet](https://pkg.go.dev/github.com/syssam/velox/veloxvet).
 - [CHANGELOG.md](CHANGELOG.md) lists the changes.
 - [CONTRIBUTING.md](CONTRIBUTING.md) explains how to work on velox.
 - [SECURITY.md](SECURITY.md) explains how to report a vulnerability.
