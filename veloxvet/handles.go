@@ -520,9 +520,9 @@ func typeparamsBase(x ast.Expr) ast.Expr {
 }
 
 // refusals are the setters velox refuses for e, an edge of d, with its
-// errors, as velox's internal/engine/edgeset.go words them. A condition
-// that needs the target's Descriptor counts only when the package holds
-// it.
+// errors, as velox's internal/engine/edgeset.go and validate.go word
+// them. A condition that needs the target's Descriptor counts only when
+// the package holds it.
 func (d *entityDesc) refusals(e *edgeDesc, descs map[*types.TypeName]*entityDesc) []refusal {
 	if e == nil {
 		return nil

@@ -60,9 +60,12 @@ builds its own (`[unbounded.go:sharedSSA]`).
   literal of a struct of the package, every field of which is a velox
   handle literal; a `Rel` field's refusals come from the `Descriptor`
   literal of its owner, `I` indexing `Edges` (`[handles.go:handlesOf]`,
-  `[handles.go:readDescriptor]`, `[handles.go:readEdge]`).
+  `[handles.go:readDescriptor]`, `[handles.go:readEdge]`). A literal in a
+  test file counts only for an entity the package's other files do not
+  describe (`[handles.go:descriptors]`).
 - Handles reports a setter only for refusals velox's
-  `internal/engine/edgeset.go` makes for the edge, with its error text;
+  `internal/engine/edgeset.go` makes for the edge, or its validation of a
+  Required edge's key in `internal/engine/validate.go`, with its error text;
   a condition on the target needs the target's Descriptor in the same
   package, and an unreadable Descriptor or edge gives none
   (`[handles.go:entityDesc.refusals]`, `[handles.go:entityDesc.linkRefusal]`).
