@@ -30,6 +30,12 @@ type PersonSkill struct {
 	Level             int
 }
 
+// Leaf holds a nullable key of a Required edge to its Person.
+type Leaf struct {
+	ID       int64
+	PersonID *int64
+}
+
 // Badge's Descriptor is not a literal the check reads.
 type Badge struct {
 	ID      int64
@@ -52,10 +58,11 @@ type PersonHandles struct {
 	Twin   velox.Rel[Person, Twice]
 	Ghost  velox.Rel[Person, Team]
 	Far    velox.Rel[Person, Team]
+	Leaves velox.Rel[Person, Leaf]
 }
 
 // Persons holds Person's handles.
-var Persons = PersonHandles{ // want Persons:"Handles\\(Spouse:Add,Remove,Clear Team:Add,Remove,Clear Skills:Set,Add\\+keys Pets:Set Badges:Set Leader:Set,Add,Remove,Clear Far:Set\\)"
+var Persons = PersonHandles{ // want Persons:"Handles\\(Spouse:Add,Remove,Clear Team:Add,Remove,Clear Skills:Set,Add\\+keys Pets:Set Badges:Set Leader:Set,Add,Remove,Clear Far:Set Leaves:Set,Remove\\+keys,Clear\\)"
 	ID:     velox.NumberCol[Person, int64]{I: 0},
 	Spouse: velox.Rel[Person, Person]{I: 0},
 	Team:   velox.Rel[Person, Team]{I: 1},
@@ -67,6 +74,7 @@ var Persons = PersonHandles{ // want Persons:"Handles\\(Spouse:Add,Remove,Clear 
 	Twin:   velox.Rel[Person, Twice]{I: 7},
 	Ghost:  velox.Rel[Person, Team]{I: 10},
 	Far:    velox.Rel[Person, Team]{I: 8},
+	Leaves: velox.Rel[Person, Leaf]{I: 9},
 }
 
 // TeamHandles is the type of Teams.
@@ -108,6 +116,7 @@ var (
 	personSkillMeta velox.MetaOnce[PersonSkill]
 	badgeMeta       velox.MetaOnce[Badge]
 	twiceMeta       velox.MetaOnce[Twice]
+	leafMeta        velox.MetaOnce[Leaf]
 )
 
 // VeloxMeta is called by velox.
@@ -132,6 +141,12 @@ func (*Badge) VeloxMeta() *velox.Meta[Badge] { return badgeMeta.Load(badgeDescri
 
 // VeloxMeta is called by velox.
 func (*Twice) VeloxMeta() *velox.Meta[Twice] { return twiceMeta.Load(twiceDescriptor) }
+
+// VeloxMeta is called by velox.
+func (*Leaf) VeloxMeta() *velox.Meta[Leaf] { return leafMeta.Load(leafDescriptor) }
+
+// VeloxKey names the key's type.
+func (*Leaf) VeloxKey(int64) {}
 
 // VeloxKey names the key's type.
 func (*Person) VeloxKey(int64) {}
@@ -170,6 +185,7 @@ func personDescriptor() velox.Descriptor[Person] {
 			velox.EdgeTo[Team]("leader", 0, 0),
 			velox.EdgeTo[Twice]("twin", 7, 0),
 			velox.EdgeTo[Team]("far", 0, 5),
+			velox.EdgeTo[Leaf]("leaves", 0, 1),
 		},
 	}
 }
@@ -182,6 +198,14 @@ func petDescriptor() velox.Descriptor[Pet] {
 	return velox.Descriptor[Pet]{
 		Table:      "pets",
 		Columns:    []velox.ColumnDescriptor{{Field: "ID", Name: "id"}, {Field: "OwnerID", Name: "owner_id", Nullable: false}},
+		PrimaryKey: []int{0},
+	}
+}
+
+func leafDescriptor() velox.Descriptor[Leaf] {
+	return velox.Descriptor[Leaf]{
+		Table:      "leaves",
+		Columns:    []velox.ColumnDescriptor{{Field: "ID", Name: "id"}, {Field: "PersonID", Name: "person_id", RequiredEdge: "person"}},
 		PrimaryKey: []int{0},
 	}
 }
@@ -281,6 +305,7 @@ type (
 	loose6 struct{ ID int64 }
 	loose7 struct{ ID int64 }
 	loose8 struct{ ID int64 }
+	loose9 struct{ ID int64 }
 )
 
 var pk = []int{0}
@@ -292,6 +317,7 @@ func looseDescriptors() []any {
 		velox.Descriptor[loose3]{Columns: []velox.ColumnDescriptor{badgeColumns[0]}},
 		velox.Descriptor[loose5]{Columns: []velox.ColumnDescriptor{{Field: "ID", Nullable: odd > 0}}},
 		velox.Descriptor[loose6]{Columns: []velox.ColumnDescriptor{{Name: "id"}}},
+		velox.Descriptor[loose9]{Columns: []velox.ColumnDescriptor{{Field: "ID", RequiredEdge: Defaults.Name}}},
 		velox.Descriptor[loose7]{
 			Columns: []velox.ColumnDescriptor{{Field: "ID", Name: "id", Nullable: true}},
 			Edges: []velox.EdgeDescriptor{

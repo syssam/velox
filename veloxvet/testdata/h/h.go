@@ -57,6 +57,10 @@ func generated(ids []int64) []velox.Setter[hgen.Person] {
 	return []velox.Setter[hgen.Person]{
 		hgen.Persons.Spouse.Add(1), // want `Add fails at run time: velox: hgen.Person: edge spouse: a bidirectional one-to-one edge is set by Set, or its key's column handle, SpouseID, not by Add, Remove or Clear`
 		hgen.Persons.Spouse.Set(1),
+		hgen.Persons.Leaves.Clear(),   // want `Clear fails at run time: velox: hgen.Leaf: PersonID: missing required edge "Leaf.person"`
+		hgen.Persons.Leaves.Remove(1), // want `Remove fails at run time: velox: hgen.Leaf: PersonID: missing required edge "Leaf.person"`
+		hgen.Persons.Leaves.Remove(),
+		hgen.Persons.Leaves.Add(1),
 		hgen.Persons.Skills.Set(1), // want `Set fails at run time`
 		hgen.Persons.Skills.Add(1), // want `Add fails at run time: velox: hgen.Person: edge skills: Add cannot fill the columns of hgen.PersonSkill that have no default; insert hgen.PersonSkill rows`
 		hgen.Persons.Skills.Add(),

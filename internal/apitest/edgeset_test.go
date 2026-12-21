@@ -607,6 +607,15 @@ func TestEdgeSetterRequiredOneChild(t *testing.T) {
 		t.Errorf("replace: %v", err)
 	}
 	want64(t, "after the refused replace", owners(t, raw, "s_spines"), p.ID, -1)
+
+	// Remove and Clear set the key NULL, which is refused for every row.
+	for _, set := range []velox.Setter[sPost]{sPosts.Spine.Remove(1), sPosts.Spine.Clear()} {
+		_, err := db.Update[sPost]().Set(set).Where(sPosts.ID.EQ(p.ID)).Exec(user)
+		if want := `velox: apitest.sSpine: PostID: missing required edge "sSpine.post"`; err == nil || err.Error() != want {
+			t.Errorf("unlink = %v, want %s", err, want)
+		}
+	}
+	want64(t, "after the refused unlinks", owners(t, raw, "s_spines"), p.ID, -1)
 }
 
 // TestEdgeSetterOneChild: a one-to-one edge's Add lets go of the child the

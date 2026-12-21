@@ -36,7 +36,9 @@ edge's kind:
   - Add, Remove and Clear of an edge whose foreign key is on the owner's
     row, or of a bidirectional one-to-one edge, and of an edge whose key
     on the target is not nullable: veloxgen.Posts.Author.Add(id);
-  - Add of keys through an edge schema with a column Add cannot fill.
+  - Add of keys through an edge schema with a column Add cannot fill;
+  - Remove of keys, and Clear, of an edge whose key on the target is a
+    Required edge's, which velox refuses to set NULL.
 
 The edge's kind is read from the Descriptor velox-gen writes, while the
 check runs on the generated package. A setter is checked when it is
@@ -150,7 +152,8 @@ type entityDesc struct {
 // descCol is a column of an entityDesc.
 type descCol struct {
 	field    string
-	nullable int8 // 1 nullable, -1 not, 0 unknown
+	nullable int8   // 1 nullable, -1 not, 0 unknown
+	required string // the Required edge whose key the column holds, or ""
 }
 
 // edgeKind is the function that made an edge's EdgeDescriptor.
@@ -366,9 +369,10 @@ func readDescriptor(info *types.Info, e *types.Named, lit *ast.CompositeLit) *en
 // String.
 func veloxName(t *types.TypeName) string { return t.Pkg().Name() + "." + t.Name() }
 
-// readColumn reads x, a ColumnDescriptor literal of entity e: its field
-// and, when e has the field, whether the column is nullable, as velox
-// decides: its field is a pointer, or the literal says Nullable.
+// readColumn reads x, a ColumnDescriptor literal of entity e: its field,
+// its RequiredEdge and, when e has the field, whether the column is
+// nullable, as velox decides: its field is a pointer, or the literal says
+// Nullable.
 func readColumn(info *types.Info, e *types.Named, x ast.Expr) (descCol, bool) {
 	lit, ok := x.(*ast.CompositeLit)
 	if !ok {
@@ -388,6 +392,13 @@ func readColumn(info *types.Info, e *types.Named, x ast.Expr) (descCol, bool) {
 		nullable = constant.BoolVal(v)
 	}
 	c := descCol{field: constant.StringVal(name)}
+	if x := field(fs, "RequiredEdge"); x != nil {
+		v := info.Types[x].Value
+		if v == nil {
+			return descCol{}, false
+		}
+		c.required = constant.StringVal(v)
+	}
 	if s, ok := e.Underlying().(*types.Struct); ok {
 		for f := range s.Fields() {
 			if f.Name() == c.field && !f.Embedded() {
@@ -536,6 +547,12 @@ func (d *entityDesc) refusals(e *edgeDesc, descs map[*types.TypeName]*entityDesc
 		for _, m := range relSetters[1:] {
 			out = append(out, refusal{Method: m, Err: prefix + msg})
 		}
+	} else if t != nil && t.cols[e.targetCol].required != "" {
+		// Remove and Clear set the target's key NULL, which velox's
+		// validation refuses for the key of a Required edge.
+		c := t.cols[e.targetCol]
+		msg := fmt.Sprintf("velox: %s: %s: missing required edge %q", t.name, c.field, t.name[strings.LastIndexByte(t.name, '.')+1:]+"."+c.required)
+		out = append(out, refusal{Method: "Remove", Keys: true, Err: msg}, refusal{Method: "Clear", Err: msg})
 	}
 	return out
 }
