@@ -259,6 +259,19 @@ func TestCheckColumnsFollowsHelpers(t *testing.T) {
 	})
 }
 
+// Functions that call each other reach each other's calls, whichever a
+// behaviour names first: a cycle does not cut what one of them reaches.
+func TestCheckColumnsMutualRecursion(t *testing.T) {
+	c := newCheckEnv(t)
+	const pair = "func titled(n int) velox.Predicate {\n\tif n == 0 {\n\t\treturn velox.FieldEQ(\"title\", \"x\")\n\t}\n\treturn other(n - 1)\n}\n\n" +
+		"func other(n int) velox.Predicate { return titled(n) }\n\n"
+	const want = `velox.FieldEQ("title", "x"): User has no column "title" (User.Policy)`
+	c.refuses(t, []checkRefusal{
+		{"one root", pair + read("User", "other(1)"), `velox.FieldEQ("title"`, want},
+		{"another root first", pair + read("Doc", "titled(1)") + read("User", "other(1)"), `velox.FieldEQ("title"`, want},
+	})
+}
+
 // A column named by a constant is checked as one named by a literal.
 func TestCheckColumnsConstName(t *testing.T) {
 	c := newCheckEnv(t)

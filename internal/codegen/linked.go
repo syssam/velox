@@ -12,6 +12,7 @@ import (
 	"go/types"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -267,7 +268,12 @@ type sources struct {
 	pkgs  map[string]*types.Package
 	info  *types.Info
 	decls map[string]ast.Node // a package-level function, method or variable by objKey
-	memo  map[string]walked
+	memo  map[string]walked   // what a walk found, once it is complete
+	// active are the walks under way, by key: their depth in the stack of
+	// walks. low is the least depth of one that the current walk reached
+	// again, through a cycle.
+	active map[string]int
+	low    int
 	// std and usesVelox say, by import path, that a package is of the
 	// standard library, and that it imports velox, at any depth.
 	std, usesVelox map[string]bool
@@ -375,6 +381,7 @@ func (c *Cache) checkSources(ctx context.Context, dir, schemaPath, pattern strin
 		},
 		decls:     map[string]ast.Node{},
 		memo:      map[string]walked{},
+		active:    map[string]int{},
 		std:       map[string]bool{},
 		usesVelox: map[string]bool{},
 	}
@@ -517,16 +524,31 @@ func (sc *sources) methodKey(r edgeRoot) (string, error) {
 // walk returns the calls the body of the object at key makes that name
 // relations and columns, and those of the package-level objects it names:
 // a call in a function the body names counts as the body's.
+//
+// A cycle ends at a walk under way, which adds what the rest of the cycle
+// reaches itself. What the walks inside the cycle found lacks it, so only
+// the walk that the cycle returns to keeps its result for later.
 func (sc *sources) walk(key string) walked {
 	if w, ok := sc.memo[key]; ok {
 		return w
 	}
-	sc.memo[key] = walked{} // a cycle ends here
+	if d, ok := sc.active[key]; ok {
+		sc.low = min(sc.low, d)
+		return walked{}
+	}
+	d := len(sc.active)
+	sc.active[key] = d
+	outer := sc.low
+	sc.low = math.MaxInt
 	var w walked
 	if n := sc.decls[key]; n != nil {
 		sc.inspect(n, nil, &w)
 	}
-	sc.memo[key] = w
+	delete(sc.active, key)
+	if sc.low >= d {
+		sc.memo[key] = w
+	}
+	sc.low = min(outer, sc.low)
 	return w
 }
 
