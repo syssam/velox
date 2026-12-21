@@ -357,24 +357,26 @@ func resolverMethods(src string) []string {
 	return out
 }
 
-// withGqlc makes gqlc a tool of the module in dir, at the version of
-// graphql-go contrib/graphql requires, with graphql-go's go.sum, which holds
-// gqlc's own dependencies.
+// withGqlc makes gqlc a tool of the module in dir, at the version
+// testdata/gqlc pins, with the pin's go.sum, which holds gqlc's own
+// dependencies. gqlc is in graphql-go's codegen module, released with
+// graphql-go at one version: the pin's graphql-go must be the one
+// contrib/graphql requires.
 func withGqlc(t *testing.T, dir string, run func(args ...string) (string, error)) {
 	t.Helper()
-	cmd := exec.Command("go", "list", "-m", "-f", "{{.Version}} {{.Dir}}", "github.com/syssam/graphql-go")
-	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOTOOLCHAIN=local", "GOWORK=off")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list -m: %v\n%s%s", err, out, tempmod.Hint(string(out)))
+	const root, codegen = "github.com/syssam/graphql-go", "github.com/syssam/graphql-go/codegen"
+	pin := filepath.Join("testdata", "gqlc")
+	want := moduleVersions(t, ".", root)[root]
+	got := moduleVersions(t, pin, root, codegen)
+	if got[root] != want || got[codegen] != want {
+		t.Fatalf("testdata/gqlc pins graphql-go %s and codegen %s; contrib/graphql requires graphql-go %s: run go get -tool %s/cmd/gqlc@%s there", got[root], got[codegen], want, codegen, want)
 	}
-	version, modDir, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
-	sum, err := os.ReadFile(filepath.Join(modDir, "go.sum"))
+	sum, err := os.ReadFile(filepath.Join(pin, "go.sum"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, add := range map[string]string{
-		"go.mod": "\ntool github.com/syssam/graphql-go/cmd/gqlc\n\nrequire github.com/syssam/graphql-go " + version + "\n",
+		"go.mod": "\ntool " + codegen + "/cmd/gqlc\n\nrequire (\n\t" + root + " " + want + "\n\t" + codegen + " " + want + "\n)\n",
 		"go.sum": string(sum),
 	} {
 		f, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_WRONLY, 0)
@@ -391,6 +393,25 @@ func withGqlc(t *testing.T, dir string, run func(args ...string) (string, error)
 	if out, err := run("mod", "tidy", "-e"); err != nil {
 		t.Fatalf("go mod tidy: %v\n%s", err, out)
 	}
+}
+
+// moduleVersions is the version of each module of paths that the module in
+// dir requires, read offline.
+func moduleVersions(t *testing.T, dir string, paths ...string) map[string]string {
+	t.Helper()
+	cmd := exec.Command("go", append([]string{"list", "-m", "-f", "{{.Path}} {{.Version}}"}, paths...)...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOTOOLCHAIN=local", "GOWORK=off")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list -m in %s: %v\n%s%s", dir, err, out, tempmod.Hint(string(out)))
+	}
+	vs := map[string]string{}
+	for line := range strings.Lines(string(out)) {
+		path, v, _ := strings.Cut(strings.TrimSpace(line), " ")
+		vs[path] = v
+	}
+	return vs
 }
 
 // inputNamesTest is a test of the application's module in which graphql-go

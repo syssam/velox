@@ -5,7 +5,7 @@ a change has to keep true. Go 1.27 is required. The database tests need Docker.
 
 ## Layout
 
-There are six Go modules, and one more that only pins a tool. A change
+There are six Go modules, and two more that only pin a tool. A change
 that touches more than one is checked in each.
 
 - The root, `github.com/syssam/velox`: the runtime, with `schema`, `migrate`,
@@ -45,6 +45,10 @@ that touches more than one is checked in each.
   it, but does not run the measurements. `bench/compare/veloxe`
   is a small module beside it that pins veloxe, whose `go.mod` declares this
   module's path. It is not tidied, and a test keeps it at the harness's versions.
+- `contrib/graphql/cmd/velox-graphql/testdata/gqlc` pins gqlc, graphql-go's
+  generator, for the test that builds an application with it offline. It is
+  tidy and never published; the test fails when its graphql-go is not the
+  one `contrib/graphql` requires, and CI downloads its graph.
 
 `docs/decisions` records why the code is as it is. `docs/history` holds the specs,
 plans and reviews that built it, as written. It is a historical record: nothing

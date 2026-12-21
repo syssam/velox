@@ -92,10 +92,10 @@ no selection source for veloxe, so projection and batching never ran.
   is not wrapped as graphql-go's default presenter does (graphql-go's own
   errors, a timeout among them), and anything else as `veloxgql.Present`
   does, logging internal errors. A panic graphql-go recovered, which it has
-  logged with the stack, is not logged again, wrapped or not; graphql-go
-  does not export its type, so it is known by its name,
-  `*graphql.panicError`, anywhere in the error's chain
-  (`TestPresenterPanic` fails if that changes).
+  logged with the stack, is not logged again, wrapped or not. It is known
+  by `graphql.ErrPanic`, which graphql-go v1.0.0 exports and which matches
+  it anywhere in the error's chain; before, by its type's name,
+  `*graphql.panicError` (`TestRecoveredPanicIsErrPanic`).
 
 - A subscription source function's error reaches a client as its text.
   graphql-go's subscribe makes it `Errorf("%v", serr)`, a `*graphql.Error`

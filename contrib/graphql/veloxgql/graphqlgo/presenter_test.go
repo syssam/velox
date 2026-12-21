@@ -254,16 +254,34 @@ func TestPresenterPanic(t *testing.T) {
 	}
 }
 
-// TestPanicErrorTypeName: the error graphql-go presents for a recovered
-// panic is of the Go type the presenter knows it by, *graphql.panicError.
-// graphql-go exports no way to tell it, so the presenter compares the type's
-// name: when graphql-go renames the type, this fails, and the presenter's
-// name must follow.
-func TestPanicErrorTypeName(t *testing.T) {
-	if got := fmt.Sprintf("%T", recoveredPanic(t)); got != "*graphql.panicError" {
-		t.Errorf("graphql-go's recovered panic is a %s; recoveredPanic in presenter.go looks for *graphql.panicError", got)
+// TestRecoveredPanicIsErrPanic: the error graphql-go presents for a
+// recovered panic matches graphql.ErrPanic, wrapped or joined, which is how
+// the presenter tells it. A typed nil beside it in the tree, whose Is would
+// panic under errors.Is, is passed over: the panic is still presented as
+// "internal error" and not logged again.
+func TestRecoveredPanicIsErrPanic(t *testing.T) {
+	rp := recoveredPanic(t)
+	for _, err := range []error{rp, fmt.Errorf("field: %w", rp), errors.Join(errors.New("other"), rp)} {
+		if !errors.Is(err, graphql.ErrPanic) {
+			t.Errorf("%v does not match graphql.ErrPanic", err)
+		}
+	}
+	var logged []error
+	p := graphqlgo.ErrorPresenter(func(_ context.Context, err error) { logged = append(logged, err) })
+	if out := p(context.Background(), errors.Join(nilErr(), rp)); out.Message != "internal error" || len(logged) != 0 {
+		t.Errorf("a panic beside a typed nil: %q, logged %v", out.Message, logged)
 	}
 }
+
+// nilPtrError is an error whose methods panic on a nil receiver.
+type nilPtrError struct{ msg string }
+
+func (e *nilPtrError) Error() string { return e.msg }
+
+func (e *nilPtrError) Is(error) bool { return e.msg == "" }
+
+// nilErr is a typed nil, as a driver may put in an error's tree.
+func nilErr() error { return (*nilPtrError)(nil) }
 
 // recoveredPanic is the error graphql-go gives the presenter for a panic
 // it recovered.

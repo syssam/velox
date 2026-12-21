@@ -143,10 +143,13 @@ go mod tidy -diff
 go mod download all
 go mod tidy # download all adds to go.sum what tidy leaves out
 # internal/tempmod's tests build a module of the root and contrib/graphql
-# offline, so the cache holds contrib/graphql's graph too, before any lane.
+# offline, so the cache holds contrib/graphql's graph too, before any lane,
+# and that of the gqlc TestGqlcBinds's testdata pins.
 (cd contrib/graphql && go mod tidy -diff)
 (cd contrib/graphql && go mod download all)
 (cd contrib/graphql && go mod tidy)
+(cd contrib/graphql && go -C cmd/velox-graphql/testdata/gqlc mod tidy -diff)
+(cd contrib/graphql && go -C cmd/velox-graphql/testdata/gqlc mod download all)
 (cd examples && go mod tidy -diff)
 
 # The lanes. Each is a function, run in the background with its output in

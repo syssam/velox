@@ -3,9 +3,7 @@ package graphqlgo
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
-	"slices"
 
 	"github.com/syssam/graphql-go"
 	"github.com/vektah/gqlparser/v2/gqlerror"
@@ -131,24 +129,10 @@ func shown(err error) bool {
 
 // recoveredPanic reports whether err, or an error it wraps, is the error
 // graphql-go presents for a panic it recovered, which it has logged with
-// the stack. graphql-go does not export its type, so it is known by its
-// name; TestPanicErrorTypeName fails when graphql-go renames it. It walks
-// the chain as errors.Is does, passing over a nil pointer as gqlcore.Walk
-// does.
+// the stack: graphql.ErrPanic matches it. A nil pointer in err's tree is
+// passed over, as gqlcore.Walk does.
 func recoveredPanic(err error) bool {
-	if err == nil || gqlcore.NilPointer(err) {
-		return false
-	}
-	if fmt.Sprintf("%T", err) == "*graphql.panicError" {
-		return true
-	}
-	switch u := err.(type) { //nolint:errorlint // the walk descends through each wrapper itself
-	case interface{ Unwrap() error }:
-		return recoveredPanic(u.Unwrap())
-	case interface{ Unwrap() []error }:
-		return slices.ContainsFunc(u.Unwrap(), recoveredPanic)
-	}
-	return false
+	return gqlcore.Is(err, graphql.ErrPanic)
 }
 
 // slogInternal is ErrorPresenter's log when it is given none.

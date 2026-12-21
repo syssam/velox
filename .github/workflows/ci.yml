@@ -186,13 +186,16 @@ jobs:
           go mod download all
           go mod tidy # download all adds to go.sum what tidy leaves out
       # internal/tempmod's tests build a module of the root and
-      # contrib/graphql offline: the cache needs contrib/graphql's graph too.
+      # contrib/graphql offline: the cache needs contrib/graphql's graph too,
+      # and TestGqlcBinds needs the graph of the gqlc its testdata pins.
       - name: contrib/graphql's modules
         working-directory: contrib/graphql
         run: |
           go mod tidy -diff
           go mod download all
           go mod tidy # download all adds to go.sum what tidy leaves out
+          go -C cmd/velox-graphql/testdata/gqlc mod tidy -diff
+          go -C cmd/velox-graphql/testdata/gqlc mod download all
       - name: root
         if: github.event_name == 'pull_request'
         run: go test -race -count=1 -timeout ${{ matrix.test-timeout }} -skip '^(TestGraphQLServiceLinksOnlyItsEntities|TestScaleHarnessSmallGraphQL)$' ./...

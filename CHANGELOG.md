@@ -1061,6 +1061,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ### Changed
 
+- contrib/graphql requires `github.com/syssam/graphql-go` v1.0.0, its first
+  release. graphql-go's generator gqlc moved to its own module:
+  `go install github.com/syssam/graphql-go/codegen/cmd/gqlc@v1.0.0`, or
+  `go get -tool` of that path. `graphqlgo.ErrorPresenter` knows a panic
+  graphql-go recovered by `graphql.ErrPanic`, not by its type's name.
 - A GraphQL connection reads a cursor an entgql server wrote (a
   msgpack cursor) only on a DB with `veloxgql.WithEntgqlCursors()`. Without
   it such a cursor fails with `ErrBadCursor`. An application moving from
