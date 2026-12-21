@@ -478,18 +478,9 @@ func updateOne(ctx context.Context, db *DB, st *Statement, edges []*EdgeSet) (un
 				return err
 			}
 		}
-		matched := n > 0
-		if !matched && assigns {
-			// None affected: MySQL without CLIENT_FOUND_ROWS reports a row
-			// whose values the update left as they were so, and a hook's
-			// Mutation.Where may have left the row out. The UPDATE's own
-			// conditions, as the hooks and the scope left st, tell which.
-			if matched, err = matches(ctx, tx, t, st.Where); err != nil {
-				return err
-			}
-			if !matched {
-				return fmt.Errorf("velox: %s: a hook's conditions leave out the row: %w", in.Name, ErrNotFound)
-			}
+		matched, err := oneMatched(ctx, tx, t, st, n, assigns)
+		if err != nil {
+			return err
 		}
 		if matched {
 			read = tx.WithoutPolicy("velox: the row UpdateQuery.One wrote")
@@ -576,6 +567,23 @@ func updateByKey(ctx context.Context, db *DB, t Table, st *Statement, vals []any
 // matches reports whether a row of t meets where, read past the policies and
 // interceptors: where is an UPDATE's conditions as the scope left them, which
 // hold them already.
+// oneMatched reports whether updateOne's UPDATE, which affected n rows and
+// assigned a column when assigns, met its row. None affected: MySQL without
+// CLIENT_FOUND_ROWS reports a row whose values the update left as they were
+// so, and a hook's Mutation.Where may have left the row out. The UPDATE's
+// own conditions, as the hooks and the scope left st, tell which; the row
+// left out is ErrNotFound.
+func oneMatched(ctx context.Context, tx *DB, t Table, st *Statement, n int64, assigns bool) (bool, error) {
+	if n > 0 || !assigns {
+		return n > 0, nil
+	}
+	ok, err := matches(ctx, tx, t, st.Where)
+	if err == nil && !ok {
+		err = fmt.Errorf("velox: %s: a hook's conditions leave out the row: %w", st.Entity.Name, ErrNotFound)
+	}
+	return ok, err
+}
+
 func matches(ctx context.Context, db *DB, t Table, where []Predicate) (bool, error) {
 	q := QueryTable(db.WithoutPolicy("velox: whether UpdateQuery.One's row matched"), t).Where(where...)
 	q.st.unscoped = true
