@@ -46,7 +46,8 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	// The first read takes p's values before the hooks. A key column one of
 	// them fills, as a scope fills org_id, may hold NULL until then, and
 	// NULL matches no row: the insert and the read after it, which take the
-	// values as the hooks left them, decide.
+	// values as the hooks left them, decide. A NULL the hooks leave fails
+	// before the insert is sent.
 	if ps, err := keyConds(infoTable(in), in, p, cf); err == nil {
 		if found, err := lookup(ctx, tx, in, p, ps, false); err != nil || found {
 			return false, err
@@ -58,6 +59,9 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	var n int64
 	err := Insert(ctx, tx, in, s, []unsafe.Pointer{p}, GetOrCreateConflict(tx, cf), false, func(ctx context.Context, db *DB, mu *MutationState) error {
 		sent = true
+		if _, err := keyConds(infoTable(in), in, p, cf); err != nil {
+			return err
+		}
 		err := send(ctx, db, mu)
 		n = mu.Affected
 		return err
@@ -118,7 +122,7 @@ var errHiddenGetOrCreate = errors.New("the existing row is hidden from this GetO
 // conflict target, with edge setters, or whose columns are no unique key.
 func checkGetOrCreate(in *EntityInfo, d Dialect, p unsafe.Pointer, s Setters, cf *ConflictClause) error {
 	switch {
-	case isBulk(s):
+	case IsBulk(s):
 		return fmt.Errorf("velox: %s: GetOrCreate reads one row: InsertBulk has several", in.Name)
 	case p == nil:
 		return fmt.Errorf("velox: %s: GetOrCreate reads one row: start it with Insert, not InsertAll", in.Name)

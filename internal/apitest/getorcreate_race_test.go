@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/syssam/velox"
@@ -81,5 +82,19 @@ func TestGetOrCreateKeyFilledByAHook(t *testing.T) {
 	created, err = db.Insert(&c).OnConflict(gcCodes.OrgID, gcCodes.Name).GetOrCreate(ctx)
 	if err != nil || !created || c.OrgID == nil || *c.OrgID != 7 {
 		t.Fatalf("a new row: GetOrCreate() = %v, %v, row %+v; want it inserted in org 7", created, err, c)
+	}
+}
+
+// TestGetOrCreateKeyLeftNullByTheHooks: a key column that holds NULL once
+// the hooks have run fails before the insert is sent, as it does with no
+// hook: NULL matches no row, so the insert would add one every time.
+func TestGetOrCreateKeyLeftNullByTheHooks(t *testing.T) {
+	e := &fakeconn.Exec{}
+	pass := velox.Before(func(context.Context, *velox.Mutation) error { return nil }, velox.OpInsert)
+	db := openFake(velox.SQLite, e, velox.WithHooks[gcCode](pass))
+	c := gcCode{Name: "a"}
+	created, err := db.Insert(&c).OnConflict(gcCodes.OrgID, gcCodes.Name).GetOrCreate(ctx)
+	if err == nil || created || !strings.Contains(err.Error(), "holds NULL") || e.Calls != 0 {
+		t.Fatalf("GetOrCreate() = %v, %v, sent %q; want the NULL error and nothing sent", created, err, e.Log)
 	}
 }
