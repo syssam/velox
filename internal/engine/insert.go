@@ -48,6 +48,12 @@ func checkUpsertClause(in *EntityInfo, cf *ConflictClause, one unsafe.Pointer) e
 	if (cf.updates() || cf.ignores()) && in.bidi {
 		return errBidiUpdate(in)
 	}
+	return checkUpsertSet(in, cf)
+}
+
+// checkUpsertWrites refuses an upsert whose update branch writes an
+// Immutable column, by Update, or in's Version column, by Update or Set.
+func checkUpsertWrites(in *EntityInfo, cf *ConflictClause) error {
 	if in.immutable {
 		for _, c := range cf.Update {
 			if col := &in.Columns[c]; col.Immutable {
@@ -58,16 +64,20 @@ func checkUpsertClause(in *EntityInfo, cf *ConflictClause, one unsafe.Pointer) e
 	if v, ok := in.VersionColumn(); ok && cf.writes(v) {
 		return fmt.Errorf("velox: %s: %s: %w", in.Name, in.Columns[v].Field, ErrVersionSet)
 	}
-	return checkUpsertSet(in, cf)
+	return nil
 }
 
-// checkUpsertSet checks the assignments of cf's update branch (Set): each
-// is Set, Add, Sub or an expression of a column of in that Update does not
-// copy and no other assignment writes; ValidateSetters' checks hold, an
+// checkUpsertSet checks cf's update branch: checkUpsertWrites' checks hold,
+// and each of its assignments (Set) is Set, Add, Sub or an expression of a
+// column of in that Update does not copy and no other assignment writes;
+// ValidateSetters' checks hold, an
 // Add or an expression refuses an encoded column, and an expression names
 // only in's columns and holds no aggregate or window function. The
 // conflict target's condition holds no relation or subquery.
 func checkUpsertSet(in *EntityInfo, cf *ConflictClause) error {
+	if err := checkUpsertWrites(in, cf); err != nil {
+		return err
+	}
 	for i, a := range cf.Set {
 		if err := checkCol(in, a.Column); err != nil {
 			return err
