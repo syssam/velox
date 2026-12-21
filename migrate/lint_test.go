@@ -296,6 +296,22 @@ func TestLintWidenType(t *testing.T) {
 		{lite, "integer", "real", alter, migrate.Destructive},
 		{lite, "text", "integer", alter, migrate.Destructive},
 		{lite, "text", "varchar(10)", "", migrate.Safe},
+		// NUMERIC affinity holds velox's boolean, datetime(9) and decimal
+		// columns: one affinity, three Go fields that read each other's
+		// values not at all.
+		{lite, "datetime(9)", "decimal(10,2)", alter, migrate.Destructive},
+		{lite, "datetime(9)", "boolean", alter, migrate.Destructive},
+		{lite, "decimal(10,2)", "datetime(9)", alter, migrate.Destructive},
+		{lite, "decimal(10,2)", "boolean", alter, migrate.Destructive},
+		{lite, "boolean", "decimal(10,2)", alter, migrate.Destructive},
+		{lite, "integer", "boolean", alter, migrate.Destructive},
+		{lite, "real", "datetime(9)", alter, migrate.Destructive},
+		{lite, "decimal(10,2)", "decimal(12,4)", "", migrate.Safe},
+		{lite, "decimal(10,2)", "numeric", "", migrate.Safe},
+		{lite, "integer", "decimal(20,0)", "", migrate.Safe},
+		{lite, "real", "numeric(10,2)", "", migrate.Safe},
+		{lite, "datetime", "datetime(9)", "", migrate.Safe},
+		{lite, "boolean", "blob", "", migrate.Safe},
 	} {
 		t.Run(fmt.Sprintf("%v/%s/%s", r.d, r.from, r.to), func(t *testing.T) {
 			ref := migrate.TableRef{Name: "t"}
@@ -860,7 +876,10 @@ func TestLintSQLiteTypeAffinity(t *testing.T) {
 		{"varchar(10)", "clob", false},       //
 		{"integer", "bigint", false},         // INTEGER and INTEGER
 		{"real", "double precision", false},  // REAL and REAL
-		{"decimal(10,2)", "boolean", false},  // NUMERIC and NUMERIC
+		{"decimal(10,2)", "numeric", false},  // NUMERIC and NUMERIC, both numbers
+		{"decimal(10,2)", "boolean", true},   // NUMERIC and NUMERIC, 2.5 no bool
+		{"datetime", "decimal(10,2)", true},  // datetime text no number
+		{"integer", "boolean", true},         // 5 no bool
 		{"real", "integer", true},            // 1.5 stays REAL, which an int cannot scan
 		{"numeric", "integer", true},         // so does a decimal 1.5
 		{"decimal(10,2)", "bigint", true},    //

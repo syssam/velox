@@ -894,14 +894,43 @@ func sqliteAffinity(typ string) string {
 // sqliteKeepsValues reports whether a row copied from a column of type from
 // into one of type to keeps a value the new column's Go field reads: the
 // same affinity; BLOB, which converts nothing; or an INTEGER or REAL going to
-// NUMERIC, which keeps a number (2.0 becomes 2, which a float reads). TEXT to
-// a number turns '007' into 7, a number to TEXT 7 into '7', INTEGER to REAL
-// rounds above 2^53, and REAL or NUMERIC to INTEGER keeps 1.5 as a REAL,
-// which an integer field cannot read; BLOB to anything converts what the
-// column stored as text or a number.
+// a NUMERIC number type, which keeps a number (2.0 becomes 2, which a float
+// reads). NUMERIC affinity holds unlike columns, velox's boolean,
+// datetime(9) and decimal among them, so within it only the same family
+// keeps values: datetime text in a decimal column is no number its field
+// reads, and 5 in a boolean column is no bool. TEXT to a number turns '007'
+// into 7, a number to TEXT 7 into '7', INTEGER to REAL rounds above 2^53,
+// and REAL or NUMERIC to INTEGER keeps 1.5 as a REAL, which an integer field
+// cannot read; BLOB to anything converts what the column stored as text or a
+// number.
 func sqliteKeepsValues(from, to string) bool {
 	a, b := sqliteAffinity(from), sqliteAffinity(to)
-	return a == b || b == "BLOB" || (a == "INTEGER" || a == "REAL") && b == "NUMERIC"
+	switch {
+	case b == "BLOB":
+		return true
+	case a == "NUMERIC" && b == "NUMERIC":
+		return sqliteNumericFamily(from) == sqliteNumericFamily(to)
+	case b == "NUMERIC":
+		return (a == "INTEGER" || a == "REAL") && sqliteNumericFamily(to) == "number"
+	}
+	return a == b
+}
+
+// sqliteNumericFamily is the kind of Go value a column of type typ, of
+// NUMERIC affinity, holds: "number" for numeric and decimal, "bool" for
+// boolean, "time" for the date and time types, else the type's name before
+// its parenthesis.
+func sqliteNumericFamily(typ string) string {
+	w, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(typ)), "(")
+	switch w = strings.TrimSpace(w); w {
+	case "numeric", "decimal":
+		return "number"
+	case "boolean", "bool":
+		return "bool"
+	case "datetime", "timestamp", "date", "time":
+		return "time"
+	}
+	return w
 }
 
 // widening says whether changing a column from type from to type to only

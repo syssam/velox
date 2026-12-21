@@ -186,6 +186,10 @@ Beside this, in the same spirit, each found by running it:
   new column's affinity, so `text` to `integer` turned `'007'` into `7`.
   `real` or `numeric` to `integer` kept `1.5` as a REAL, which the field's
   Go integer then failed to read on every row (amended 2026-12-20).
+  NUMERIC affinity holds velox's `boolean`, `datetime(9)` and `decimal`
+  columns alike, so within it only one family keeps values: `datetime` to
+  `decimal`, `decimal` to `boolean` or `integer` to `boolean` is destructive
+  (amended 2026-12-21).
 - PostgreSQL leaves narrowing to a string or bit type of limited length to the
   assignment cast. `USING c::varchar(5)` cut the row silently. Other changes keep
   `USING`: where an assignment cast also exists, both read a value alike.

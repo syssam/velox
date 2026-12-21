@@ -9,7 +9,7 @@ import (
 
 // TestJSONArrayHasFieldKey: HasFieldKey finds an object element with a
 // member whose value is not a JSON null alike on every dialect (ADR 0160):
-// a null member is absent, but 0, "" and false are present; a scalar or
+// a null member is absent, but 0, "", false, [] and [null] are present; a scalar or
 // array element, an object without the member, a document that is no
 // array, an empty array and a missing path match the negation; a NULL
 // column matches neither.
@@ -30,6 +30,7 @@ func TestJSONArrayHasFieldKey(t *testing.T) {
 			11: `[{"employee_id": {"x": 1}}]`,
 			12: `[{"employee_id": []}]`,
 			13: `[{"EMPLOYEE_ID": 7}]`,
+			14: `[{"employee_id": [null]}]`,
 		}
 		attrs := map[int]string{
 			1: `{"t": {"a": [{"employee_id": 7}]}}`,
@@ -69,11 +70,11 @@ func TestJSONArrayHasFieldKey(t *testing.T) {
 			return out
 		}
 		T := JR.Tags.Array()
-		has, hasNot := []int64{1, 7, 8, 9, 10, 11, 12}, []int64{2, 3, 4, 5, 6, 13}
+		has, hasNot := []int64{1, 7, 8, 9, 10, 11, 12, 14}, []int64{2, 3, 4, 5, 6, 13}
 		wantIDs(t, ids(T.HasFieldKey("employee_id")), has)
 		wantIDs(t, ids(velox.Not(T.HasFieldKey("employee_id"))), hasNot)
 		wantIDs(t, ids(T.HasFieldKey("team_id")), []int64{1, 2})
-		wantIDs(t, ids(velox.Not(T.HasFieldKey("team_id"))), []int64{3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13})
+		wantIDs(t, ids(velox.Not(T.HasFieldKey("team_id"))), []int64{3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14})
 		wantIDs(t, ids(T.HasFieldKey("EMPLOYEE_ID")), []int64{13})
 		wantIDs(t, ids(T.HasFieldKey("missing")), nil)
 		wantIDs(t, ids(velox.And(T.HasFieldKey("employee_id"), T.HasFieldKey("team_id"))), []int64{1})
@@ -83,11 +84,11 @@ func TestJSONArrayHasFieldKey(t *testing.T) {
 		// missing, row 6's is an object, row 7's array is empty.
 		A := JR.Attrs.Array("t", "a")
 		wantIDs(t, ids(A.HasFieldKey("employee_id")), []int64{1, 5})
-		wantIDs(t, ids(velox.Not(A.HasFieldKey("employee_id"))), []int64{2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13})
+		wantIDs(t, ids(velox.Not(A.HasFieldKey("employee_id"))), []int64{2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14})
 
 		// A nullable column: row 2's is NULL, row 1's holds [{"k": null}].
 		N := JR.Nums.Array()
 		wantIDs(t, ids(N.HasFieldKey("k")), []int64{3})
-		wantIDs(t, ids(velox.Not(N.HasFieldKey("k"))), []int64{1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13})
+		wantIDs(t, ids(velox.Not(N.HasFieldKey("k"))), []int64{1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14})
 	})
 }
