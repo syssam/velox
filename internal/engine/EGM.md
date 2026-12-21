@@ -56,7 +56,7 @@ directory. The package has no subdirectories.
 - Sends `SHOW server_version_num` (PostgreSQL) and `SELECT @@auto_increment_increment` (MySQL) straight to the executor, and caches them in atomics on the config or shard [pgversion.go:loadVersion].
 - `Run`/`Plain` mutate the Statement (SQL, Args, Fingerprint, Route, Result) and use the shared render cache; `fallBack` backs off the failed replica and resets `st.Route` [pipeline.go:Run] [route.go:DB.fallBack].
 - Per-DB caches behind locks: the callers PC cache (4096 entries) is made per config, the comment cache (4096 entries, 4 MiB, oldest evicted first) per `WithSQLComment`; both limits are package vars. A `StatementCounter` is per context and sits under a mutex [callers.go:WithCallers] [comment.go:newCommenter] [count.go:StatementCounter].
-- `WithLog` panics on a nil logger and installs an Around hook that logs `velox: statement` at Debug with timing and rows; args are masked before next, and error text is shown only with `LogArgs` and every arg shown [log.go:WithLog] [log.go:RedactedError].
+- `WithLog` panics on a nil logger and installs an Around hook that logs `velox: statement` at Debug with timing and rows; args are masked before next, and error text is shown only with `LogArgs` and every arg shown [log.go:WithLog] [log.go:redactedError].
 - Round-robin and back-off use atomics (`shardConn.next`, `replica.DownUntil`); `WithShardFor`'s function may run concurrently and several times per write [route.go:shardConn.Pick] [route.go:WithShardFor].
 - A pool-of-one guard refuses a statement issued under a holding `Iter` loop or `Tx` context; `watchHeld` starts a timer that logs `slog.Warn` after 5 s [iterconn.go:holdConn] [iterconn.go:watchHeld].
 
@@ -233,7 +233,7 @@ directory. The package has no subdirectories.
 
 **Interface**
 
-- `BuildDescriptor`, `DescriptorFields`, `DescriptorView`, `Through`, `NewEdgeDescriptor`, `SetEdgeBidi`, `SetEdgeThrough`, `EdgeThroughOf` [descriptor.go:BuildDescriptor]; `EntityInfo` (`Column`, `VersionColumn`), `ColumnInfo`, `EntityPolicy`, `GoType`, `ElemType`, `Elem`, `IsRelation`, and the accessors `SetInfoKit`, `SetInfoCheck`, `InfoHooks`, `InfoBidi`, `InfoPolicy`, `SetInfoPolicy`, `InfoFilters`, `SetInfoFilters`, `HasRowFilter`, `InfoRels` [meta.go:EntityInfo]; `EntityLink`, `EntityTable.Load`, `TypeKey`, `PackageEntities` [entities.go:EntityTable]; `QuoteIdent` [dialect.go:QuoteIdent].
+- `BuildDescriptor`, `DescriptorFields`, `DescriptorView`, `Through`, `NewEdgeDescriptor`, `SetEdgeBidi`, `SetEdgeThrough`, `EdgeThroughOf` [descriptor.go:BuildDescriptor]; `EntityInfo` (`Column`, `VersionColumn`), `ColumnInfo`, `EntityPolicy`, `GoType`, `ElemType`, `Elem`, `IsRelation`, and the accessors `SetInfoKit`, `SetInfoCheck`, `InfoHooks`, `InfoBidi`, `InfoPolicy`, `SetInfoPolicy`, `InfoFilters`, `SetInfoFilters`, `HasRowFilter`, `InfoRels` [meta.go:EntityInfo]; `EntityLink`, `EntityTable.Load`, `TypeKey`, `PackageEntities` [entities.go:EntityTable].
 - Errors: `ErrNotFound`, `ErrNotSingular`, `ErrLinked`, `ErrUnbounded`, `ErrNoWhere`, `ErrLimitTooLarge`, `ErrTooManyRows`, `ErrOutOfRange`, `ErrLocked`, `ErrTimeout`, `ErrPolicyUpsert`, `ErrImmutable`, `ErrStale`, `ErrVersionSet`, `ErrNoShard`, `ErrOutsideTx`, `ErrNoTx`, `ErrAdoptedTx`, `ErrTxEnded`, `ErrCommitUnknown`, `ErrTxControl`, `ErrDryRun`, `IsNotFound` [errors.go:ErrNotFound].
 - `veloxtype` aliases and constants (Op, Dialect, Lock, Assign*, Constraint*, `ErrDenied`) re-exported for the root [veloxtype.go:ErrDenied].
 

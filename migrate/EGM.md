@@ -102,7 +102,7 @@ Purity and model:
 
 - `Diff`, `Lint`, `Render`, `NewPlan`, `ParseFile`, `LintFile`, `Dir.Add`
   and `Rebase` open no connection. No function writes through a `*Schema`
-  it is given: the planners work on clones [doc.go:package]
+  it is given: the planners work on clones [doc.go:package doc]
   [diff.go:Diff] [render.go:Render]
 - `validate` refuses a duplicate table, enum, column, named index or named
   constraint with Code `"schema"`. It also refuses a name over PostgreSQL's
@@ -279,7 +279,7 @@ Applying:
   discards it afterwards rather than returning it to the pool, because
   session settings change. The one exception is Create on a SQLite pool of
   one connection in memory. Verify uses three connections in turn
-  [session.go:session.close] [inspect.go:inspectWith] [doc.go:package]
+  [session.go:session.close] [inspect.go:inspectWith] [doc.go:package doc]
 - Session settings: PostgreSQL and MySQL run in UTC. MySQL adds
   `STRICT_ALL_TABLES` and restores it afterwards. Between files, `reset`
   puts back PostgreSQL settings and role, and MySQL's database and

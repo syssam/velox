@@ -113,6 +113,9 @@ gate, full suite before release):
   (`TestCILocalMirrorsCI`); a new fuzz target goes in both, anchored `'^FuzzX$'`.
 - Docs tests: every exported method has a doc comment; godoc cites no spec, plan or
   wave; README's quick start is executed by `TestReadmeQuickStart`.
+- Each directory's `EGM.md` contract cites code as `[file.go:Name]`; repocheck's
+  `TestEGM*` fail on a citation, `GeneratedCodeIsVersionN` or contract link that
+  no longer exists. A rename, move or version bump updates the EGM.md citing it.
 
 ## Semantics that differ from intuition
 

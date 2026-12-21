@@ -66,6 +66,16 @@ with `go test ./internal/repocheck -run TestPublicAPISnapshot -update-api`. Read
 the diff first: after 1.0, a removed line or a changed signature breaks users.
 Before 1.0 nothing is released, so nothing is kept for compatibility.
 
+## Package contracts
+
+Each directory's `EGM.md` is its contract for agents: what it does, its
+interface and invariants, each claim citing the code it rests on as
+`[file.go:Name]`, and links to its subdirectories' contracts. repocheck keeps
+them current: `TestEGMCitations` fails on a cited file or declaration that
+no longer exists, `TestEGMVersions` on a `GeneratedCodeIsVersionN` that is
+not the declared one, and `TestEGMLinks` on a link to a missing `EGM.md`. A
+rename, a move or a version bump updates the contracts that cite it.
+
 ## Checks
 
 `scripts/ci-local.sh` is the local mirror of CI. It needs Docker. It has two

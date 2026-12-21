@@ -42,10 +42,10 @@ helpers. It imports only the standard library.
   (`[main.go:Run]`).
 - File path rules (relative slash path, `.go`/`.graphql`/`.proto`, no hidden,
   `testdata` or `vendor` directories, no collisions) are enforced by
-  velox-gen, not here (`[doc.go:The response]`).
+  velox-gen, not here (the package doc's "The response" [doc.go:package doc]).
 - The naming helpers are frozen within a major version; `Plural` and
   `Singular` replay go-openapi/inflect v0.19.0's default rules, pinned by
-  golden tables (`[doc.go:Naming]`, `[inflect.go:newRuleset]`).
+  golden tables (the package doc's "Naming" [doc.go:package doc], [inflect.go:newRuleset]).
 
 ## Side Effects
 - `Main` reads `os.Stdin`, writes `os.Stdout`, and on failure prints

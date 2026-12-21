@@ -8,7 +8,7 @@ where filters, and input validation and decoding. An application does not
 call it, except for [node.go:LoadNode] with the generated `NodeTypes`, and
 [fake.go:ConnectionFromRows] in test fakes. The generated `noder_gql.go`
 wraps the node options. Compatibility follows
-`veloxgql.GeneratedCodeIsVersion31`, not
+`veloxgql.GeneratedCodeIsVersion35`, not
 semantic versioning ([doc.go:package gqlgraph]).
 
 ## Interface

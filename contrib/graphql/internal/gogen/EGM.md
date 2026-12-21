@@ -51,7 +51,7 @@ calls [`veloxgql`](../../veloxgql/EGM.md) and
   with another generated name, or with a name velox-gen reserves
   ([render.go:reserve]), is an error.
 - [file.go:finish] Imports are sorted. Two imports that would share one name
-  are an error. Every file references `veloxgql.GeneratedCodeIsVersion31`.
+  are an error. Every file references `veloxgql.GeneratedCodeIsVersion35`.
 - [file.go:formatFiles] A gofmt failure is reported as a generator bug,
   first in file order. [render.go:RenderSurface] Files are formatted before
   the render error is returned.

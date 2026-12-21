@@ -53,7 +53,7 @@ for `apitest/` and `cmd/`.
 - tempmod: [./tempmod/EGM.md](./tempmod/EGM.md): offline temporary modules that build against this repo.
 
 ## Cross-Package Invariants
-- `codegen` and `migrate` must spell names, types and enums identically. Both go through `ddl` [ddl/name.go:Cap] [ddl/types.go:NormalizeType].
+- `codegen` and `migrate` must spell names, types and enums identically. Both go through `ddl` [ddl/name.go:capName] [ddl/types.go:NormalizeType].
 - The loader's JSON model version must match on both sides: `schema/load` writes `loadjson.Version`, and `codegen` refuses any other [codegen/load.go:decodeModel].
 - `testmodel`, `testbind` and the root `handles.go` are generated and committed. Regenerate them after generator or schema changes; repo tests check for staleness [handlegen/handlegen.go:Generate].
 - A change to generated code's shape bumps `codegen.GeneratedCodeVersion` [codegen/out.go:GeneratedCodeVersion].
