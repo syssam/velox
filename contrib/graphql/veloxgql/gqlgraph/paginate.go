@@ -924,7 +924,7 @@ func (c *Connection) row(cur veloxgql.Cursor) (any, []any, error) {
 // never held, is refused as a cursor
 // taken under another order. A term on the key's own column, as
 // orderBy ID, whose value is nil takes the key: such a cursor holds the key
-// alone for it.
+// alone for it. Its value, when not nil, must be the key.
 func (c *Connection) msgpack(l *gqlcore.MsgpackCursor) (veloxgql.Cursor, error) {
 	last := len(c.terms) - 1
 	n := c.key
@@ -933,6 +933,11 @@ func (c *Connection) msgpack(l *gqlcore.MsgpackCursor) (veloxgql.Cursor, error) 
 	}
 	vs, ok := l.Values(n)
 	if !ok || c.key != last || c.exprs > 0 {
+		return veloxgql.Cursor{}, errOtherOrder(c.typ)
+	}
+	// The order's key term's value is the key, or nil, which stands for it:
+	// another is a value of another order's term, such as NAME's.
+	if c.keyed && vs[c.key] != nil && !reflect.DeepEqual(vs[c.key], l.Key) {
 		return veloxgql.Cursor{}, errOtherOrder(c.typ)
 	}
 	vs = vs[:c.key]

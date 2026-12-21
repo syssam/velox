@@ -183,6 +183,10 @@ func TestMsgpackCursor(t *testing.T) {
 		why   string
 	}{
 		{"a name cursor under the key", "gqFpAqF2plVzZXItNA", nil, "taken under another order"},
+		// orderBy ID: the cursor's one value is the ID term's, which must be
+		// the key or nil; "User-4" is NAME's. It was dropped, and the
+		// cursor read as id 2's.
+		{"a name cursor under ID", "gqFpAqF2plVzZXItNA", []gqlgraph.OrderTerm[user]{userID(asc)}, "taken under another order"},
 		{"a name cursor under name and age", "gqFpAqF2plVzZXItNA", []gqlgraph.OrderTerm[user]{userName(asc), userAge(asc)}, "taken under another order"},
 		{"a key cursor under name and age", "gqFpAqF2wA", []gqlgraph.OrderTerm[user]{userName(asc), userAge(asc)}, "taken under another order"},
 		{"two values under name", "gqFp0wAAAAAAAAAJoXaSoWLTAAAAAAAAAB4", []gqlgraph.OrderTerm[user]{userName(asc)}, "taken under another order"},
