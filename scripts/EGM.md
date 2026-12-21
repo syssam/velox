@@ -51,7 +51,9 @@ CI-database compose file and a revive config.
 - `release.sh` needs a clean tree and a semver version, and refuses every
   `v0` version before its step runs: the checksum database holds another
   project's v0.1.0 to v0.3.0 of the module path (`[release.sh]`,
-  [../internal/repocheck/release_test.go:TestReleaseRefusesV0]).
+  [../internal/repocheck/release_test.go:TestReleaseRefusesV0]). A failed
+  `contrib` or `dev` step puts contrib and examples back as they were
+  ([../internal/repocheck/release_test.go:TestReleaseFailedStepLeavesTreeClean]).
 
 ## Side Effects
 - `ci-local.sh` starts PostgreSQL 18 (127.0.0.1:55432) and MySQL 8.4

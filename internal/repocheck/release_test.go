@@ -2,6 +2,7 @@ package repocheck
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -27,5 +28,48 @@ func TestReleaseRefusesV0(t *testing.T) {
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), "usage") {
 		t.Errorf("release.sh v1.0.0: %v, %q; want the usage, exit 2", err, out)
+	}
+}
+
+// TestReleaseFailedStepLeavesTreeClean: when the contrib step fails part way,
+// release.sh puts contrib and examples back as they were. It runs on a clone
+// with a local tag that no proxy holds, so the first tidy fails. A failed
+// subshell under set -e exits without running the ERR trap, which left the
+// first module's go.mod edited.
+func TestReleaseFailedStepLeavesTreeClean(t *testing.T) {
+	if testing.Short() {
+		t.Skip("clones the repository")
+	}
+	dir := filepath.Join(t.TempDir(), "velox")
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	if out, err := exec.Command("git", "clone", "-q", "--local", repoRoot(), dir).CombinedOutput(); err != nil {
+		t.Fatalf("git clone: %v\n%s", err, out)
+	}
+	// The clone holds the committed script; the one under test is the tree's.
+	script, err := os.ReadFile(filepath.Join(repoRoot(), "scripts", "release.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "scripts", "release.sh"), script, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	id := []string{"-c", "user.name=t", "-c", "user.email=t@t"}
+	git(append(id, "commit", "-q", "--allow-empty", "-am", "the tree's release.sh")...)
+	git(append(id, "tag", "v1.0.0")...)
+	cmd := exec.Command("bash", filepath.Join(dir, "scripts", "release.sh"), "contrib", "v1.0.0")
+	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOFLAGS=-mod=mod", "GOWORK=off")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("release.sh contrib v1.0.0 succeeded with no proxy:\n%s", out)
+	}
+	if st := git("status", "--porcelain"); st != "" {
+		t.Errorf("release.sh failed and left the tree changed:\n%s\noutput:\n%s", st, out)
 	}
 }

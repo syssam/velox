@@ -37,6 +37,8 @@ clean() {
   [ -z "$(git status --porcelain)" ] || { echo "release: the tree is not clean" >&2; exit 1; }
 }
 
+# The steps run go with -C, not in a subshell: a failed subshell under set -e
+# exits without running the ERR trap that puts the tree back.
 case $step in
 root)
   clean
@@ -51,15 +53,12 @@ contrib)
   trap 'git checkout -- contrib examples' ERR
   tags=()
   for m in "${contribs[@]}"; do
-    (
-      cd "$m"
-      go mod edit -dropreplace="$root" -require="$root@$version"
-      GOWORK=off go mod tidy
-    )
+    go -C "$m" mod edit -dropreplace="$root" -require="$root@$version"
+    GOWORK=off go -C "$m" mod tidy
     git add "$m/go.mod" "$m/go.sum"
     tags+=("$m/$version")
   done
-  (cd examples && GOWORK=off go mod tidy)
+  GOWORK=off go -C examples mod tidy
   git add examples/go.mod examples/go.sum
   trap - ERR
   git commit -q -m "release: contrib requires the root's $version"
@@ -68,12 +67,16 @@ contrib)
   ;;
 dev)
   clean
+  trap 'git checkout -- contrib examples' ERR
   for m in "${contribs[@]}"; do
-    (cd "$m" && go mod edit -require="$root@$placeholder" -replace="$root=../.." && GOWORK=off go mod tidy)
+    go -C "$m" mod edit -require="$root@$placeholder" -replace="$root=../.."
+    GOWORK=off go -C "$m" mod tidy
     git add "$m/go.mod" "$m/go.sum"
   done
-  (cd examples && go mod edit -require="$root@$placeholder" && GOWORK=off go mod tidy)
+  go -C examples mod edit -require="$root@$placeholder"
+  GOWORK=off go -C examples mod tidy
   git add examples/go.mod examples/go.sum
+  trap - ERR
   git commit -q -m "release: contrib builds against the tree again, after $version"
   echo "Next: git push origin HEAD"
   ;;
