@@ -1,7 +1,6 @@
 package veloxotel
 
 import (
-	"maps"
 	"sync"
 	"sync/atomic"
 
@@ -21,41 +20,36 @@ const (
 )
 
 // cache is a bounded map from string keys whose reads take no lock and
-// allocate nothing: an insert copies the map, which happens once per key.
+// allocate nothing. An insert adds one entry: filling the cache costs
+// memory in proportion to its entries.
 type cache[V any] struct {
-	m   atomic.Pointer[map[string]V]
-	mu  sync.Mutex // serializes inserts
+	m   sync.Map     // string to V
+	n   atomic.Int64 // the entries in m
+	mu  sync.Mutex   // serializes inserts, so that n stays within max
 	max int
 }
 
 // get is k's value and whether there is one, and whether the cache is full.
 func (c *cache[V]) get(k string) (v V, ok, full bool) {
-	m := c.m.Load()
-	if m == nil {
-		return v, false, c.max == 0
+	if x, hit := c.m.Load(k); hit {
+		v, ok = x.(V)
 	}
-	v, ok = (*m)[k]
-	return v, ok, len(*m) >= c.max
+	return v, ok, c.len() >= c.max
 }
+
+// len is the number of entries.
+func (c *cache[V]) len() int { return int(c.n.Load()) }
 
 // put sets k's value, unless the cache is full.
 func (c *cache[V]) put(k string, v V) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	old := c.m.Load()
-	n := 0
-	if old != nil {
-		n = len(*old)
-	}
-	if n >= c.max {
+	if c.len() >= c.max {
 		return
 	}
-	next := make(map[string]V, n+1)
-	if old != nil {
-		maps.Copy(next, *old)
+	if _, loaded := c.m.Swap(k, v); !loaded {
+		c.n.Add(1)
 	}
-	next[k] = v
-	c.m.Store(&next)
 }
 
 // shape is what every execution of one builder statement's shape shares:

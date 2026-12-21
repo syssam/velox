@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -80,7 +81,7 @@ func TestShapeCache(t *testing.T) {
 			s.Fingerprint = fmt.Sprint(i)
 			a.shapeOf(&s)
 		}
-		if n := len(*a.shapes.m.Load()); n != maxShapes {
+		if n := a.shapes.len(); n != maxShapes {
 			t.Errorf("%d shapes cached, want %d", n, maxShapes)
 		}
 		s := *st
@@ -104,8 +105,71 @@ func TestShapeCache(t *testing.T) {
 			})
 		}
 		wg.Wait()
-		if n := len(*a.shapes.m.Load()); n != 20 {
+		if n := a.shapes.len(); n != 20 {
 			t.Errorf("%d shapes cached, want 20", n)
+		}
+	})
+}
+
+// TestCacheFillLinear: filling the cache costs memory in proportion to its
+// entries, so twice the entries allocate about twice the bytes, not four
+// times, as a copy of every entry per insert would.
+func TestCacheFillLinear(t *testing.T) {
+	keys := make([]string, maxShapes)
+	for i := range keys {
+		keys[i] = fmt.Sprint("SELECT invoices ", i)
+	}
+	fill := func(n int) uint64 {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		c := &cache[int]{max: n}
+		for i, k := range keys[:n] {
+			c.put(k, i)
+		}
+		runtime.ReadMemStats(&after)
+		if c.len() != n {
+			t.Fatalf("%d entries, want %d", c.len(), n)
+		}
+		return after.TotalAlloc - before.TotalAlloc
+	}
+	half, full := fill(maxShapes/2), fill(maxShapes)
+	if ratio := float64(full) / float64(half); ratio > 3 {
+		t.Errorf("%d entries allocate %d bytes, %.1f times the %d of half as many, want about 2", maxShapes, full, ratio, half)
+	}
+}
+
+// BenchmarkCacheFill fills a cache to maxShapes entries.
+func BenchmarkCacheFill(b *testing.B) {
+	keys := make([]string, maxShapes)
+	for i := range keys {
+		keys[i] = fmt.Sprint("SELECT invoices ", i)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		c := &cache[int]{max: maxShapes}
+		for i, k := range keys {
+			c.put(k, i)
+		}
+	}
+}
+
+// BenchmarkCacheHit reads a full cache from many goroutines.
+func BenchmarkCacheHit(b *testing.B) {
+	keys := make([]string, maxShapes)
+	c := &cache[int]{max: maxShapes}
+	for i := range keys {
+		keys[i] = fmt.Sprint("SELECT invoices ", i)
+		c.put(keys[i], i)
+	}
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		i := 0
+		for pb.Next() {
+			if _, ok, _ := c.get(keys[i%maxShapes]); !ok {
+				b.Fatal("miss")
+			}
+			i++
 		}
 	})
 }
