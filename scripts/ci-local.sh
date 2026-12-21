@@ -150,6 +150,7 @@ go mod tidy # download all adds to go.sum what tidy leaves out
 (cd contrib/graphql && go mod tidy)
 (cd contrib/graphql && go -C cmd/velox-graphql/testdata/gqlc mod tidy -diff)
 (cd contrib/graphql && go -C cmd/velox-graphql/testdata/gqlc mod download all)
+(cd contrib/graphql && go -C cmd/velox-graphql/testdata/gqlc mod tidy)
 (cd examples && go mod tidy -diff)
 
 # The lanes. Each is a function, run in the background with its output in

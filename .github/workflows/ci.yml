@@ -196,6 +196,7 @@ jobs:
           go mod tidy # download all adds to go.sum what tidy leaves out
           go -C cmd/velox-graphql/testdata/gqlc mod tidy -diff
           go -C cmd/velox-graphql/testdata/gqlc mod download all
+          go -C cmd/velox-graphql/testdata/gqlc mod tidy # download all adds to go.sum what tidy leaves out
       - name: root
         if: github.event_name == 'pull_request'
         run: go test -race -count=1 -timeout ${{ matrix.test-timeout }} -skip '^(TestGraphQLServiceLinksOnlyItsEntities|TestScaleHarnessSmallGraphQL)$' ./...
