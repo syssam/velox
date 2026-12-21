@@ -13,7 +13,8 @@ import (
 )
 
 // TestValueBytesLists: a nullable list, a pointer to a list and a list of
-// Bytes or JSON count their elements; a list of numbers and a nil count 0.
+// Bytes or JSON count their elements, and a byte for each element, its
+// separator; a list of numbers its elements' bytes, and a nil 0.
 func TestValueBytesLists(t *testing.T) {
 	a, b := "ab", `c"`
 	type row struct{ S string }
@@ -22,18 +23,18 @@ func TestValueBytesLists(t *testing.T) {
 		v    any
 		want int64
 	}{
-		{[]*string{&a, nil, &b}, 2 + 3},
-		{&[]string{a, b}, 2 + 3},
-		{[]veloxgql.Bytes{{1, 2, 3}, {4}}, 4 + 4},
-		{[]veloxgql.JSON{veloxgql.JSON(`{"a":1}`), veloxgql.JSON(`[]`)}, 7 + 2},
+		{[]*string{&a, nil, &b}, 2 + 3 + 3},
+		{&[]string{a, b}, 2 + 3 + 2},
+		{[]veloxgql.Bytes{{1, 2, 3}, {4}}, 4 + 4 + 2},
+		{[]veloxgql.JSON{veloxgql.JSON(`{"a":1}`), veloxgql.JSON(`[]`)}, 7 + 2 + 2},
 		{&veloxgql.JSON{'1', '2'}, 2},
-		{[]name{"xyz"}, 3},
+		{[]name{"xyz"}, 3 + 1},
 		{(*[]string)(nil), 0},
-		{[]*row{{S: "abc"}}, 3},
-		{[]int{1, 2}, 0},
+		{[]*row{{S: "abc"}}, 3 + 1},
+		{[]int{1, 2}, 2},
 		{json.RawMessage(`{"a":1}`), 7},
-		{[]json.RawMessage{json.RawMessage(`[]`)}, 2},
-		{selfList{selfList{}}, 0},
+		{[]json.RawMessage{json.RawMessage(`[]`)}, 2 + 1},
+		{selfList{selfList{}}, 1},
 		{selfPtr(nil), 0},
 	} {
 		if got := valueBytes(c.v); got != c.want {
@@ -55,11 +56,11 @@ func TestValueBytesComposites(t *testing.T) {
 		want int64
 	}{
 		{map[string]any{"a": big}, 1 + 1<<20},
-		{[]any{big, 1, nil}, 1 << 20},
+		{[]any{big, 1, nil}, 1<<20 + 3},
 		{struct{ S string }{big}, 1 << 20},
 		{hidden{S: "ab", h: big}, 2},
-		{[2]string{"a", "b"}, 2},
-		{map[string]any{"m": map[string]any{"k": []any{"v"}}}, 3},
+		{[2]string{"a", "b"}, 2 + 2},
+		{map[string]any{"m": map[string]any{"k": []any{"v"}}}, 3 + 1},
 		{map[int]int{1: 2}, 0},
 		{selfAny{}, 0},
 	} {
@@ -71,8 +72,9 @@ func TestValueBytesComposites(t *testing.T) {
 	for range 2 * maxSizedDepth {
 		deep = []any{deep}
 	}
-	if got := valueBytes(deep); got != 0 {
-		t.Errorf("valueBytes past maxSizedDepth = %d, want 0", got)
+	// Past maxSizedDepth the rest is counted as encoding/json writes it.
+	if got := valueBytes(deep); got < int64(len(`"abc"`)) {
+		t.Errorf("valueBytes past maxSizedDepth = %d, want the rest counted", got)
 	}
 }
 

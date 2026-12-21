@@ -65,17 +65,17 @@ func TestResponseBytesBounded(t *testing.T) {
 		{"text", kb, 10},
 		{"text", &kb, 10},
 		{"text", name(kb), 10},
-		{"bytes", veloxgql.Bytes(kb), 7},           // base64 is 4/3: 1336 a value
-		{"bytes", []byte(kb), 7},                   //
-		{"json", veloxgql.JSON(`"` + kb + `"`), 9}, // 1002 a value
-		{"ints", []string{kb}, 10},
-		{"ints", []*string{&kb}, 10},                 // a [String] list of the application's
-		{"ints", &[]string{kb}, 10},                  //
+		{"bytes", veloxgql.Bytes(kb), 7},             // base64 is 4/3: 1336 a value
+		{"bytes", []byte(kb), 7},                     //
+		{"json", veloxgql.JSON(`"` + kb + `"`), 9},   // 1002 a value
+		{"ints", []string{kb}, 9},                    // and a byte an element: 1001 a value
+		{"ints", []*string{&kb}, 9},                  // a [String] list of the application's
+		{"ints", &[]string{kb}, 9},                   //
 		{"json", json.RawMessage(`"` + kb + `"`), 9}, // as it is, as JSON is
 		{"text", strings.Repeat("\x01", 500), 3},     // \u0001 is six bytes: 3000 a value
 		{"text", strings.Repeat(`"`, 500), 10},       // \" is two: 1000 a value
 		{"json", map[string]any{"k": kb}, 9},         // a Map scalar: 1001 a value
-		{"json", []any{kb, 1}, 10},                   //
+		{"json", []any{kb, 1}, 9},                    // 1002 a value
 		{"json", struct{ S string }{kb}, 10},         //
 	} {
 		value := c.value

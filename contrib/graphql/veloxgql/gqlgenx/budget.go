@@ -2,12 +2,14 @@ package gqlgenx
 
 import (
 	"context"
+	"encoding"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"sync/atomic"
+	"time"
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -35,9 +37,13 @@ import (
 // Transactioner rolls back, whichever extension the server uses first.
 //
 // A subscription has no Timeout, and each of its events has its own counts.
-// Only values of a string, bytes or JSON kind are counted, with a pointer to
-// one and a list of them, such as the []*string of a [String] field: a custom
-// scalar of a struct's is not. A deadline of the application's, the
+// Values of a string, bytes or JSON kind are counted, with a pointer to one
+// and a list, map or struct of them, such as the []*string of a [String]
+// field or a Map scalar's map[string]any at any depth; a list's elements
+// are a byte each more, so a list of numbers counts too. A custom scalar of
+// a struct type counts what its MarshalGQL, MarshalJSON or MarshalText
+// writes, but for a time. A lone number or bool is not counted. A deadline
+// of the application's, the
 // request's or a transaction's, is not the Timeout, and its errors are the
 // fields' own. ErrorPresenter drops the errors past MaxErrors as they are
 // made; under another presenter they are made and dropped at the end.
@@ -217,9 +223,11 @@ func (r *response) count(v any) {
 // it can hold more than a fixed few bytes: a string as it is escaped,
 // []byte as base64, and JSON and json.RawMessage as they are. A pointer,
 // list, map or struct counts the strings and bytes it holds, a map's keys
-// and a struct's exported fields, as a Map scalar's map[string]any does.
-// Any other value is 0: a number costs one type switch. It reads a string
-// once more, which gqlgen does in writing it.
+// and a struct's exported fields, as a Map scalar's map[string]any does,
+// and a list a byte for each element. A custom scalar of a struct type
+// counts its own encoding (marshaledBytes). A lone number is 0: it costs
+// one type switch. It reads a string once more, which gqlgen does in
+// writing it.
 func valueBytes(v any) int64 {
 	switch x := v.(type) {
 	case string:
@@ -241,7 +249,7 @@ func valueBytes(v any) int64 {
 	case []byte:
 		return int64(base64.StdEncoding.EncodedLen(len(x)))
 	case []string:
-		var n int64
+		n := int64(len(x))
 		for _, s := range x {
 			n += quotedLen(s)
 		}
@@ -249,20 +257,92 @@ func valueBytes(v any) int64 {
 	case nil, bool, int, int32, int64, float64:
 		return 0
 	}
+	if n, ok := marshaledBytes(v); ok {
+		return n
+	}
 	// A type of the application's whose kind is one of those, a pointer to
 	// one, or a list, map or struct holding them, such as the []*string of
-	// a [String] field.
+	// a [String] field. A list of numbers or bools is a byte an element.
 	if !sized(reflect.TypeOf(v), 0) {
-		return 0
+		return listLen(reflect.ValueOf(v))
 	}
 	return reflectBytes(reflect.ValueOf(v), 0)
 }
 
-// maxSizedDepth bounds the pointers, lists, maps and structs sized and
-// reflectBytes look through. A GraphQL list nests one level per [ ], so no
-// schema comes near it, and a type that holds itself, such as type L []L,
-// ends at it instead of overflowing the stack.
+// listLen is the length of v, a list or a pointer to one; 0 for another
+// value.
+func listLen(v reflect.Value) int64 {
+	for i := 0; v.Kind() == reflect.Pointer && !v.IsNil() && i < maxUnwrap; i++ {
+		v = v.Elem()
+	}
+	if v.Kind() == reflect.Slice || v.Kind() == reflect.Array {
+		return int64(v.Len())
+	}
+	return 0
+}
+
+// marshaledBytes is what v, a custom scalar of a struct type, writes, by its
+// MarshalGQL, MarshalGQLContext, MarshalJSON or MarshalText: its fields may
+// be unexported, so its own encoding is what it costs. A time, of a fixed
+// few bytes and in many responses, is not marshalled; nor is a value of
+// another kind, which reflectBytes reads. ok is false when v is not such a
+// scalar.
+func marshaledBytes(v any) (int64, bool) {
+	t := reflect.TypeOf(v)
+	for i := 0; t.Kind() == reflect.Pointer; i++ {
+		if i >= maxUnwrap { // type P *P
+			return 0, false
+		}
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct || t == reflect.TypeFor[time.Time]() {
+		return 0, false
+	}
+	var w countWriter
+	switch m := v.(type) {
+	case graphql.ContextMarshaler:
+		if err := m.MarshalGQLContext(context.Background(), &w); err != nil {
+			return 0, true
+		}
+	case graphql.Marshaler:
+		m.MarshalGQL(&w)
+	case json.Marshaler:
+		b, err := m.MarshalJSON()
+		if err != nil {
+			return 0, true
+		}
+		return int64(len(b)), true
+	case encoding.TextMarshaler:
+		b, err := m.MarshalText()
+		if err != nil {
+			return 0, true
+		}
+		return int64(len(b)), true
+	default:
+		return 0, false
+	}
+	return w.n, true
+}
+
+// countWriter counts the bytes written to it.
+type countWriter struct{ n int64 }
+
+func (w *countWriter) Write(p []byte) (int, error) {
+	w.n += int64(len(p))
+	return len(p), nil
+}
+
+// maxSizedDepth bounds the lists, maps and structs sized and reflectBytes
+// look through, and the pointers sized does. A GraphQL list nests one level
+// per [ ], so no schema comes near it, and a type that holds itself, such
+// as type L []L, ends at it instead of overflowing the stack. A value
+// deeper, such as a Map scalar's, is counted as encoding/json writes it.
 const maxSizedDepth = 16
+
+// maxUnwrap bounds the pointers and interfaces reflectBytes unwraps between
+// two levels, which do not count as levels: a value that holds itself
+// through them alone, as var p any; p = &p does, ends there.
+const maxUnwrap = 64
 
 // sized reports whether a value of type t can hold more than a fixed few
 // bytes: t is a string, a []byte, a JSON, an interface, or a pointer to,
@@ -297,18 +377,19 @@ func sized(t reflect.Type, depth int) bool {
 	return false
 }
 
-// reflectBytes is valueBytes of v, depth levels down. It ends at
-// maxSizedDepth, as a value that holds itself would not.
+// reflectBytes is valueBytes of v, depth levels down. At maxSizedDepth it
+// counts v as encoding/json writes it, which ends on a value that holds
+// itself, and so does not recurse without end. Each element of a list is a
+// byte more, its separator, whatever it holds.
 func reflectBytes(v reflect.Value, depth int) int64 {
-	for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
-		if v.IsNil() || depth >= maxSizedDepth {
+	for i := 0; v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface; i++ {
+		if v.IsNil() || i >= maxUnwrap {
 			return 0
 		}
 		v = v.Elem()
-		depth++
 	}
 	if depth >= maxSizedDepth {
-		return 0
+		return jsonBytes(v)
 	}
 	var n int64
 	switch v.Kind() {
@@ -321,10 +402,12 @@ func reflectBytes(v reflect.Value, depth int) int64 {
 			}
 			return int64(base64.StdEncoding.EncodedLen(v.Len()))
 		}
+		n = int64(v.Len())
 		for i := range v.Len() {
 			n += reflectBytes(v.Index(i), depth+1)
 		}
 	case reflect.Array:
+		n = int64(v.Len())
 		for i := range v.Len() {
 			n += reflectBytes(v.Index(i), depth+1)
 		}
@@ -341,6 +424,19 @@ func reflectBytes(v reflect.Value, depth int) int64 {
 		}
 	}
 	return n
+}
+
+// jsonBytes is the length of v as encoding/json writes it, or 0 when it
+// cannot: v holds a cycle, a channel or a function, or is unexported.
+func jsonBytes(v reflect.Value) int64 {
+	if !v.CanInterface() {
+		return 0
+	}
+	b, err := json.Marshal(v.Interface())
+	if err != nil {
+		return 0
+	}
+	return int64(len(b))
 }
 
 // quotedLen is the bytes of s as gqlgen quotes it, past the quotes.
