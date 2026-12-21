@@ -31,8 +31,12 @@ type Config struct {
 
 	// What a span or metric carries. The defaults are the safe ones.
 
-	OmitCallers   bool // leave call sites out: no code.* attributes, one SQL comment per shape
-	OmitQueryText bool // leave db.query.text off spans
+	OmitCallers bool // leave call sites out: no code.* attributes, one SQL comment per shape
+	// OmitQueryText leaves db.query.text off spans. A builder statement's
+	// text holds no value, and raw SQL's is recorded only when it has
+	// arguments; set it when raw SQL with arguments may also write a literal,
+	// such as an email, into its text.
+	OmitQueryText bool
 	RecordScope   bool // add velox.scope, the scope values of the context, to spans
 
 	// RecordMetricFingerprint adds velox.fingerprint to the statement
