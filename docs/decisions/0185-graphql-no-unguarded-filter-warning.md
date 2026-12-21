@@ -109,6 +109,17 @@ This replaces the "Kept" refusals in the Decision. Tests:
 `TestOrderFieldUnderDirective`, `TestOrderFieldsAll`, `TestOrderVia`,
 `TestOrderCount`.
 
+## Amendment, 2026-12-21: OrderVia to a guarded field needs its OrderField
+
+`graphql.OrderVia` is the owner's annotation, but the field it orders by
+is the target's. A directive the target puts on that field guards it in
+the target's type; an `OrderVia` from another entity put the field's
+values in the owner's cursors and order past it, without the target's
+choice. Now `OrderVia` to a target field with an application directive is
+refused unless that field has its own `graphql.OrderField`, the target's
+opt-in, as under `orderfields=all`. A directive on the edge stays the
+owner's, and the `OrderVia` opts in. Test: `TestOrderVia`.
+
 ## Consequences
 
 - No output changes: the warning never changed the SDL.

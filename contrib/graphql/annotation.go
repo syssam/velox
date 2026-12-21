@@ -464,9 +464,11 @@ func OrderField(name string) Annotation { return Annotation{OrderField: name} }
 // row whose target is missing, or that the target's Read policy hides from the
 // caller, sorts as NULL. A NULL orders as in an OrderField of a nullable field: after
 // every value ascending, before them descending, and a cursor holds it as null. The plugin refuses it on a to-many edge, and for a sensitive,
-// json or bytes field or one the type leaves out. An application directive on the
-// field or the edge guards neither the cursors nor the order: OrderVia opts in, as
-// OrderField does. Call it once for each field.
+// json or bytes field or one the type leaves out. An application directive guards
+// neither the cursors nor the order. One on the edge is the owner's, and OrderVia
+// opts in, as OrderField does. One on the target's field is the target's: the
+// plugin refuses the OrderVia unless that field has an OrderField of its own.
+// Call it once for each field.
 func OrderVia(field, value string) Annotation {
 	return Annotation{OrderVia: []ViaOrder{{Field: field, Value: value}}}
 }

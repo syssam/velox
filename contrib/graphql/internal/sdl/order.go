@@ -128,9 +128,11 @@ func (w *writer) order(o *object) {
 // orderVia adds to ord the values that order by a column of a to-one edge's
 // target (graphql.OrderVia). A connection reads it with a LEFT JOIN, and a cursor
 // holds the column's value, so everything checkField asks of an OrderField is
-// asked here of the target's field. A directive on the edge or the field
-// guards neither the cursors nor the order: OrderVia opts in, as an
-// OrderField does.
+// asked here of the target's field. A directive guards neither the cursors
+// nor the order. One on the edge is the owner's, and OrderVia opts in, as
+// an OrderField does. One on the target's field is the target's: the
+// field must opt in with an OrderField of its own, or the owner would read
+// it past the directive.
 func (g *graph) orderVia(o *object, ord *order, by map[string]string) error {
 	e := o.ent
 	for i, ed := range e.Edges {
@@ -161,6 +163,9 @@ func (g *graph) orderVia(o *object, ord *order, by map[string]string) error {
 			}
 			if err := viaCheck(t.ent.Fields[fi], t.fanns[fi], where); err != nil {
 				return err
+			}
+			if d := appDirective(t.fanns[fi]); d != "" && t.fanns[fi].OrderField == "" {
+				return fmt.Errorf("%s: %s's field %s has the directive @%s, which guards neither the cursors nor the order: give the field graphql.OrderField to order by it, or order by another field", where, t.ent.Name, v.Field, d)
 			}
 			if !validEnumValue(v.Value) {
 				return fmt.Errorf("%s: %q is not a GraphQL enum value", where, v.Value)

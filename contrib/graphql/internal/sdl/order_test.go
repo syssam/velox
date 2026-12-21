@@ -172,18 +172,25 @@ func TestOrderVia(t *testing.T) {
 		})
 	}
 
-	// A directive on the edge or the target's field guards neither the
-	// cursors nor the order; OrderVia opts in, as entgql's OrderField does.
+	// A directive guards neither the cursors nor the order. On the edge it
+	// is the owner's, and its OrderVia opts in. On the target's field it is
+	// the target's: the target opts in with an OrderField of its own, and
+	// without one the OrderVia is refused, as it would read the field past
+	// the directive.
 	admin := graphql.Directives(graphql.Directive{Name: "admin"})
 	for name, m := range map[string]*plugin.Model{
-		"edge":  build(append(slices.Clone(via), admin), nil),
-		"field": build(via, func(user, _ *plugin.Entity, _ *plugin.Edge) { user.Fields[1].Annotations = ann(t, admin) }),
+		"edge": build(append(slices.Clone(via), admin), nil),
+		"field with its own OrderField": build(via, func(user, _ *plugin.Entity, _ *plugin.Edge) {
+			user.Fields[1].Annotations = ann(t, admin, graphql.OrderField("NAME"))
+		}),
 	} {
 		s, _ := load(t, m, appDirectives)
 		if s.Types["PostOrderField"].EnumValues.ForName("AUTHOR_NAME") == nil {
 			t.Errorf("a directive on the %s: AUTHOR_NAME is not in PostOrderField", name)
 		}
 	}
+	renderErr(t, build(via, func(user, _ *plugin.Entity, _ *plugin.Edge) { user.Fields[1].Annotations = ann(t, admin) }),
+		"schema Post, edge author", "@admin", "graphql.OrderField")
 
 	// The entity's SkipOrderField leaves out the values of its edges too.
 	m = build(via, func(_, post *plugin.Entity, _ *plugin.Edge) {
