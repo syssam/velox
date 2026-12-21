@@ -1921,9 +1921,11 @@ type PresenterOption struct { }
 type Transactioner struct { DB *velox.DB Options []velox.TxOption }
 
 package contrib/graphql/veloxgql/graphqlgo
-func ErrorPresenter(log func(ctx context.Context, err error)) graphql.ErrorPresenter
+func ErrorPresenter(log func(ctx context.Context, err error), opts ...PresenterOption) graphql.ErrorPresenter
+func OnCanceled(f func(ctx context.Context, err error)) PresenterOption
 func Scalars() graphql.SchemaOption
 func ScalarsOnly(names ...string) graphql.SchemaOption
+type PresenterOption struct { }
 
 package contrib/veloxotel
 func Option(cfg Config) velox.Option
