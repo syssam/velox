@@ -458,3 +458,20 @@ func TestPostgresRetypeKeepsCollation(t *testing.T) {
 		}
 	}
 }
+
+// TestMySQLGuardLeavesOutTheHistoryTable: a statement the guard cannot read
+// may lose what any table has, but not what the history table has: the
+// runner writes that table, and a migration does not. It refused CALL for an
+// ON UPDATE column of velox_migrations.
+func TestMySQLGuardLeavesOutTheHistoryTable(t *testing.T) {
+	t.Parallel()
+	d := velox.MySQL
+	db, _ := freshDB(t, d)
+	base := dirOf(t, d, step{to: oneTable(d, migrate.Column{Name: "c", Type: "varchar(10)", Nullable: true}), name: "base"})
+	mustUp(t, db, base)
+	mustExec(t, db, "ALTER TABLE velox_migrations ADD COLUMN touched timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP")
+	mustExec(t, db, "CREATE PROCEDURE p() BEGIN END")
+	if _, err := migrate.Up(context.Background(), db, extend(t, base, d, files("0002_x.sql", "CALL p();"))); err != nil {
+		t.Errorf("Up: %v", err)
+	}
+}

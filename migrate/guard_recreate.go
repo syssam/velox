@@ -405,10 +405,12 @@ func (w *recreates) opaque(l *fileLinter) error {
 		return nil
 	}
 	w.read = true
-	_, notes, err := w.inspect(nil)
+	schema, notes, err := w.inspect(nil)
 	if err != nil {
 		return fmt.Errorf("migrate: %s: inspecting the database: %w", w.f.Path, err)
 	}
+	// The runner writes the history table; a migration does not.
+	_, notes = without(schema, notes, w.s.cfg.Table)
 	for _, n := range notes {
 		w.unreadable(l, n, n.table)
 	}

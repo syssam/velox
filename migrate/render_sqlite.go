@@ -235,9 +235,14 @@ func (r *renderer) rebuild(i int, k, ref TableRef) error {
 		r.emit(fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM %s", r.table(tmp), strings.Join(cols, ", "), strings.Join(src, ", "), r.table(ref)), i)
 	}
 	if autoIncrement(t) {
+		// Each attached database has its own sqlite_sequence.
 		lit := func(s string) string { return ddl.Literal(r.d, s) }
-		r.emit("DELETE FROM sqlite_sequence WHERE name = "+lit(tmp.Name), i)
-		r.emit("INSERT INTO sqlite_sequence (name, seq) SELECT "+lit(tmp.Name)+", seq FROM sqlite_sequence WHERE name = "+lit(ref.Name), i)
+		seq := "sqlite_sequence"
+		if ref.Schema != "" {
+			seq = r.ident(ref.Schema) + "." + seq
+		}
+		r.emit("DELETE FROM "+seq+" WHERE name = "+lit(tmp.Name), i)
+		r.emit("INSERT INTO "+seq+" (name, seq) SELECT "+lit(tmp.Name)+", seq FROM "+seq+" WHERE name = "+lit(ref.Name), i)
 	}
 	r.emit("DROP TABLE "+r.table(ref), i)
 	r.emit("ALTER TABLE "+r.table(tmp)+" RENAME TO "+r.ident(ref.Name), i)
