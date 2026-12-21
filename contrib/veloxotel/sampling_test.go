@@ -76,3 +76,25 @@ func TestAdapterAllocs(t *testing.T) {
 		t.Errorf("the adapter allocates %v times per statement, over its budget of %d", got, budget)
 	}
 }
+
+// TestUnsampledRawNameAllocs: raw SQL on a span that records nothing is not
+// renamed for TargetFor's server, so a server named by address and port,
+// whose name is built, costs no more than one named by a namespace.
+func TestUnsampledRawNameAllocs(t *testing.T) {
+	exec := func(target veloxotel.Target) float64 {
+		db := openLifted(velox.Postgres, (&fakeDB{affected: 1}).open(), veloxotel.Option(veloxotel.Config{
+			TracerProvider: tracenoop.NewTracerProvider(), MeterProvider: metricnoop.NewMeterProvider(), OmitCallers: true,
+			TargetFor: func(velox.Route) veloxotel.Target { return target },
+		}))
+		return testing.AllocsPerRun(200, func() {
+			if _, err := db.Exec(ctx, "cleanup", "DELETE FROM invoices"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	named := exec(veloxotel.Target{Namespace: "billing"})
+	built := exec(veloxotel.Target{Address: "db.internal", Port: 5432})
+	if built != named {
+		t.Errorf("address and port: %v allocations, want %v, as with a namespace", built, named)
+	}
+}

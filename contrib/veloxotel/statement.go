@@ -56,7 +56,9 @@ func (a *adapter) around(ctx context.Context, st *velox.Statement, next func(con
 		// point all share this server.
 		t := a.cfg.TargetFor(st.Route)
 		tkv = t.appendTo(make([]attribute.KeyValue, 0, 3))
-		if sum == "" { // raw SQL: the span is named for the final route's server
+		// Raw SQL: the span is named for the final route's server, unless
+		// it records nothing, when the name is not built.
+		if sum == "" && span.IsRecording() {
 			span.SetName(rawName(st, t))
 		}
 	}
