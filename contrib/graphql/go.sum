@@ -47,6 +47,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/syssam/graphql-go v1.0.0 h1:8IYGkYFjYAjMFE7WixdnnHF/NoH3jEn+vV/GtoOudZ0=
 github.com/syssam/graphql-go v1.0.0/go.mod h1:3s4KVMC6wXJYxQzdZmoR4dR1XhabYCPukiQUT7If9Qg=
+github.com/syssam/velox v1.0.0 h1:3j+Hy5bPCj1rH+RIv7/Y/3UZBLF3xxG22/UD8Kfd9og=
+github.com/syssam/velox v1.0.0/go.mod h1:CRmyMA3W16YJt+RAs3rS2+SosQ+dkU4CxDeU49UuZIw=
 github.com/vektah/gqlparser/v2 v2.5.64 h1:N32yM6hQ6Kd5RdjCCEJsUrbCebVoA9yLLMOIa88Mkk0=
 github.com/vektah/gqlparser/v2 v2.5.64/go.mod h1:nILRSUbsWDTuf8hSmAgFxuYh0SaMZdkvl6JSEbkJX8g=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
