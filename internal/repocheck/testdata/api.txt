@@ -1622,6 +1622,7 @@ Table.Pred(col int, op PredOp, v any) Predicate
 Table.RelAgg(edge int, target Table, agg Term, ps ...Predicate) Term
 Table.ScopedKey(p Predicate, edge int, target Table) Predicate
 Table.SetField(row any, col int, v any) error
+Table.Through(edge int, target Table) (Table, bool)
 Table.Validate(row any, cols ...int) error
 Table.ValidateSet(set ...Assignment) error
 Table.Value(row any, col int) any

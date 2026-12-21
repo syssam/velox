@@ -523,6 +523,23 @@ func (t Table) Has(edge int, target Table, ps ...Predicate) Predicate {
 	return NewPredicate(Node{Op: OpExists, ByName: byName, Col: int32(edge), V: RelRef{Owner: s.target.Get, Target: ts.target, I: int32(edge)}, Kids: kids})
 }
 
+// Through returns the table of the entity relation edge, to target, reads
+// through: a many-to-many edge's join entity or a two-edge Via's middle
+// entity, whose Read policy, interceptors and Rewrite hooks also decide
+// what the edge holds. ok is false for an edge read directly, and for one
+// that does not resolve.
+func (t Table) Through(edge int, target Table) (Table, bool) {
+	s, ts := t.state(), target.state()
+	if s.err != nil || ts.err != nil {
+		return Table{}, false
+	}
+	l, err := RelRef{Owner: s.target.Get, Target: ts.target, I: int32(edge)}.Link()
+	if err != nil || l.Join == nil || l.Join.kit == nil {
+		return Table{}, false
+	}
+	return infoTable(l.Join), true
+}
+
 // RelAgg is agg, an aggregate of target's columns, over each row's
 // entities of relation edge that meet every condition of ps: Rel's Count,
 // Sum, Avg, Min and Max, untyped. The conditions are typed, not by name. As
