@@ -386,3 +386,21 @@ func TestPresenterOnCanceled(t *testing.T) {
 	}()
 	graphqlgo.ErrorPresenter(nil, graphqlgo.PresenterOption{})
 }
+
+// TestPresenterOnCanceledNil: OnCanceled(nil) drops an error that is only the
+// cancellation of the request, from the log as well, and the last
+// OnCanceled given wins. The client still gets the error.
+func TestPresenterOnCanceledNil(t *testing.T) {
+	var canceled, logged int
+	p := graphqlgo.ErrorPresenter(func(context.Context, error) { logged++ },
+		graphqlgo.OnCanceled(func(context.Context, error) { canceled++ }),
+		graphqlgo.OnCanceled(nil))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := p(ctx, fmt.Errorf("select: %w", context.Canceled)); got == nil {
+		t.Error("the canceled error was not presented")
+	}
+	if canceled != 0 || logged != 0 {
+		t.Errorf("canceled %d, logged %d; want 0, 0", canceled, logged)
+	}
+}
