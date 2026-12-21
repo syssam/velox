@@ -304,6 +304,9 @@ type use struct {
 	call  ast.Expr // the call, for errors
 	named ast.Expr // the call that names the column, for the errors of its name
 	name  string   // the name, "" when it is not a constant
+	// unread says the name, a FieldInSelect's entity, is not a constant:
+	// an empty name is one, which names nothing.
+	unread bool
 	// entity and key are a FieldInSelect's target entity and its key column,
 	// key "" when it is not a constant. name is the call's own column.
 	entity, key string
@@ -706,9 +709,9 @@ func (sc *sources) call(c *ast.CallExpr, prefix []string, w *walked) bool {
 	case fn == "HasEdge" || fn == "HasEdgeWith":
 		// A relation named by a value velox-gen cannot read is a warning, and
 		// its conditions, whose entity is not known, are not checked.
-		name := sc.constString(c.Args[0])
-		w.uses = append(w.uses, use{kind: useEdge, chain: prefix, pos: c.Pos(), call: c, name: name})
-		if name != "" {
+		name, ok := sc.constName(c.Args[0])
+		w.uses = append(w.uses, use{kind: useEdge, chain: prefix, pos: c.Pos(), call: c, name: name, unread: !ok})
+		if ok {
 			sc.inspectAll(c.Args[1:], append(slices.Clone(prefix), name), w)
 		}
 		return false
@@ -717,20 +720,17 @@ func (sc *sources) call(c *ast.CallExpr, prefix []string, w *walked) bool {
 		if fn == "FieldInSelectRaw" {
 			args = args[1:] // after the reason, which velox checks
 		}
-		entity := sc.constString(args[1])
-		u := use{kind: useSub, chain: prefix, pos: c.Pos(), call: c, entity: entity,
+		entity, ok := sc.constName(args[1])
+		u := use{kind: useSub, chain: prefix, pos: c.Pos(), call: c, entity: entity, unread: !ok,
 			name: sc.constString(args[0]), key: sc.constString(args[2])}
 		w.uses = append(w.uses, u)
-		if entity != "" {
+		if ok {
 			sc.inspectAll(args[3:], append(slices.Clone(prefix), subStep+entity), w)
 		}
 		return false
 	case fieldOps[fn]:
-		name := ""
-		if tv := sc.info.Types[c.Args[0]]; tv.Value != nil && tv.Value.Kind() == constant.String {
-			name = constant.StringVal(tv.Value)
-		}
-		w.uses = append(w.uses, use{kind: useColumn, chain: prefix, pos: c.Pos(), call: c, named: c, name: name,
+		name, ok := sc.constName(c.Args[0])
+		w.uses = append(w.uses, use{kind: useColumn, chain: prefix, pos: c.Pos(), call: c, named: c, name: name, unread: !ok,
 			op: strings.TrimPrefix(fn, "Field"), args: c.Args[1:], spread: c.Ellipsis.IsValid()})
 		sc.inspectAll(c.Args, prefix, w)
 		return false
@@ -738,7 +738,8 @@ func (sc *sources) call(c *ast.CallExpr, prefix []string, w *walked) bool {
 		// Each name is a column of the entity whose write the condition
 		// sees, as a Mutation's Value names one.
 		for _, a := range c.Args {
-			w.uses = append(w.uses, use{kind: useMutation, pos: a.Pos(), call: c, name: sc.constString(a), op: fn})
+			name, ok := sc.constName(a)
+			w.uses = append(w.uses, use{kind: useMutation, pos: a.Pos(), call: c, name: name, unread: !ok, op: fn})
 		}
 		sc.inspectAll(c.Args, prefix, w)
 		return false
@@ -758,11 +759,8 @@ func (sc *sources) call(c *ast.CallExpr, prefix []string, w *walked) bool {
 		if len(c.Args) == 0 {
 			return true
 		}
-		name := ""
-		if tv := sc.info.Types[c.Args[0]]; tv.Value != nil && tv.Value.Kind() == constant.String {
-			name = constant.StringVal(tv.Value)
-		}
-		w.uses = append(w.uses, use{kind: useMutation, pos: c.Pos(), call: c, name: name, op: fn.Name(), args: c.Args[1:]})
+		name, ok := sc.constName(c.Args[0])
+		w.uses = append(w.uses, use{kind: useMutation, pos: c.Pos(), call: c, name: name, unread: !ok, op: fn.Name(), args: c.Args[1:]})
 		sc.inspectAll([]ast.Expr{sel.X}, prefix, w)
 		sc.inspectAll(c.Args, prefix, w)
 		return false
@@ -822,8 +820,14 @@ func (sc *sources) veloxFunc(c *ast.CallExpr) string {
 
 // constString returns the string x is a constant of, "" when it is not one.
 func (sc *sources) constString(x ast.Expr) string {
+	s, _ := sc.constName(x)
+	return s
+}
+
+// constName returns the string x is a constant of, and whether it is one.
+func (sc *sources) constName(x ast.Expr) (string, bool) {
 	if tv := sc.info.Types[x]; tv.Value != nil && tv.Value.Kind() == constant.String {
-		return constant.StringVal(tv.Value)
+		return constant.StringVal(tv.Value), true
 	}
-	return ""
+	return "", false
 }

@@ -272,6 +272,25 @@ func TestCheckColumnsMutualRecursion(t *testing.T) {
 	})
 }
 
+// An empty name is a constant, which names no column, relation or entity:
+// it is refused, not warned of as a value velox-gen cannot read.
+func TestCheckColumnsEmptyName(t *testing.T) {
+	c := newCheckEnv(t)
+	c.refuses(t, []checkRefusal{
+		{"column", read("User", `velox.FieldEQ("", 1)`), `velox.FieldEQ(""`, `velox.FieldEQ("", 1): User has no column "" (User.Policy)`},
+		{"mutation", hook("User", `return m.Set("", 1)`), `m.Set(""`, `m.Set("", 1): User has no column "" (User.Hooks)`},
+		{"relation", read("User", `velox.HasEdge("")`), `velox.HasEdge(""`, `velox.HasEdge(""): User has no relation "" (User.Policy)`},
+		{"entity", read("Comment", `velox.FieldInSelect("doc_id", "", "id")`), `velox.FieldInSelect(`, `Comment: "" is neither a schema nor a table of this package`},
+	})
+	const empty = "const none = \"\"\n\n"
+	if warnings, err := c.run(t, empty+read("User", `velox.FieldEQ(none, 1)`)); err == nil || len(warnings) > 0 {
+		t.Errorf("a constant empty name: warnings %q, error %v; want a refusal and no warning", warnings, err)
+	}
+	if _, err := c.run(t, empty+read("User", `velox.HasEdge(none)`)); err == nil || c.tables.Open != "" {
+		t.Errorf("a constant empty relation: error %v, tables opened by %q; want a refusal, and the tables closed", err, c.tables.Open)
+	}
+}
+
 // A column named by a constant is checked as one named by a literal.
 func TestCheckColumnsConstName(t *testing.T) {
 	c := newCheckEnv(t)

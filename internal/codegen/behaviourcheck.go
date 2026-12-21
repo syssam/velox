@@ -79,7 +79,7 @@ func (ck *behaviourCheck) check(r edgeRoot, u use) {
 	if e == nil {
 		return
 	}
-	if u.name == "" && u.kind != useSub || u.kind == useSub && u.entity == "" {
+	if u.unread {
 		ck.unread(u)
 		return
 	}
