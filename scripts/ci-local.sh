@@ -30,6 +30,11 @@
 # lanes after a failed one finish, so that a run lists every failure.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# CI's setup-go installs the toolchain go.mod names (go-version-file), so the
+# run uses that one too, not whatever Go this machine has: a newer local Go
+# hid standard-library advisories that govulncheck reports for the pinned one.
+GOTOOLCHAIN=$(sed -n 's/^toolchain //p' go.mod)
+export GOTOOLCHAIN
 root=$PWD
 
 full=

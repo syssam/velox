@@ -36,6 +36,9 @@ trap 'chmod -R u+w "$tmp" 2>/dev/null || true; rm -rf "$tmp"' EXIT
   # TestGqlcBinds and TestAppResolvers fail without it.
   net go mod download all
   net go mod tidy # download all adds to go.sum what tidy leaves out
+  # TestGqlcBinds builds gqlc from the module its testdata pins, offline.
+  net go -C cmd/velox-graphql/testdata/gqlc mod download all
+  net go -C cmd/velox-graphql/testdata/gqlc mod tidy
   # The itests build applications offline that require velox and this
   # module, with velox-gen and velox-graphql as tools: TestThroughTheLoader
   # (annotation_test.go) and app (cmd/velox-graphql/e2e_test.go) write their

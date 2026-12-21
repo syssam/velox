@@ -62,12 +62,14 @@ func TestReleaseFailedStepLeavesTreeClean(t *testing.T) {
 	}
 	id := []string{"-c", "user.name=t", "-c", "user.email=t@t"}
 	git(append(id, "commit", "-q", "--allow-empty", "-am", "the tree's release.sh")...)
-	git(append(id, "tag", "v1.0.0")...)
-	cmd := exec.Command("bash", filepath.Join(dir, "scripts", "release.sh"), "contrib", "v1.0.0")
+	// A version no release has, so the clone holds no such tag already.
+	const version = "v1.0.1-releasetest.0"
+	git(append(id, "tag", version)...)
+	cmd := exec.Command("bash", filepath.Join(dir, "scripts", "release.sh"), "contrib", version)
 	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOFLAGS=-mod=mod", "GOWORK=off")
 	out, err := cmd.CombinedOutput()
 	if err == nil {
-		t.Fatalf("release.sh contrib v1.0.0 succeeded with no proxy:\n%s", out)
+		t.Fatalf("release.sh contrib %s succeeded with no proxy:\n%s", version, out)
 	}
 	if st := git("status", "--porcelain"); st != "" {
 		t.Errorf("release.sh failed and left the tree changed:\n%s\noutput:\n%s", st, out)

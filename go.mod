@@ -2,7 +2,7 @@ module github.com/syssam/velox
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // The earlier project published at this path (decision 0023).
 retract [v0.1.0, v0.3.0]
