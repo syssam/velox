@@ -59,8 +59,7 @@ func JoinRefused(entity string, l Link) error {
 }
 
 // guardJoins checks the joins of a SELECT as the caller built it. A join adds
-// columns to every row, which an aggregate's rows have none to hold, and a
-// per-owner read through a join table puts the owner's key after them; a locking
+// columns to every row, which an aggregate's rows have none to hold; a locking
 // read would lock the joined rows, and PostgreSQL refuses to lock the nullable
 // side of a left join.
 func guardJoins(st *Statement) error {
@@ -71,8 +70,6 @@ func guardJoins(st *Statement) error {
 	switch {
 	case st.Aggregate != 0 || st.GroupBy != 0:
 		return fmt.Errorf("velox: %s: an aggregate reads no joined relation; Count and Exists do", name)
-	case st.Each != nil && st.Each.Join != nil:
-		return fmt.Errorf("velox: %s: a per-owner read through a join table joins no relation", name)
 	case st.Lock != 0 || st.LockWait != 0:
 		return fmt.Errorf("velox: %s: a locking read joins no relation; lock the rows in one query and read the relation in another", name)
 	}

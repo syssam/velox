@@ -820,13 +820,25 @@ func readPart(ctx context.Context, db *DB, pin Target, st *Statement, t *EntityI
 				return err
 			}
 		}
+		joined := joins != nil && len(st.Joins) > 0
 		if ec := st.Each; ec != nil && ec.Join != nil {
+			// A row is the target's columns, the joined relations' and the
+			// owner key last: each wrapper appends its columns after the
+			// ones it is given, so the joins wrap the owner key.
 			or := &ownerRows{Rows: r, Typ: GoType(ec.Join.Columns[ec.JoinOwner])}
-			part, err = infoKit(t).Scan(or, st.Columns)
+			if !joined {
+				part, err = infoKit(t).Scan(or, st.Columns)
+				owners = or.Keys
+				return err
+			}
+			jr := &joinRows{Rows: or, js: joins}
+			if part, err = infoKit(t).Scan(jr, st.Columns); err != nil {
+				return err
+			}
 			owners = or.Keys
-			return err
+			return jr.attachTo(part)
 		}
-		if joins != nil && len(st.Joins) > 0 {
+		if joined {
 			jr := &joinRows{Rows: r, js: joins}
 			if part, err = infoKit(t).Scan(jr, st.Columns); err != nil {
 				return err

@@ -67,7 +67,9 @@ derived table (`vxj1_4`, which MySQL requires, as it refuses duplicate column na
 read by the outer query, and the engine attaches each row's joined entities after its kit has
 made the rows. The join is before the rank, so a row it drops takes none: `LimitEach(n)` is the
 first n rows that have a joined row. `CountEach` counts the joined rows. A per-owner read
-through a join table (many-to-many) still joins no relation.
+through a join table (many-to-many) joins relations too (2026-12-21): its owner key is read
+after the joined columns. It was refused until then, which made every read of a many-to-many
+edge's connection ordered by a related field fail.
 
 ## Not decided here
 

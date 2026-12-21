@@ -182,7 +182,9 @@ func eachPolicied(t *testing.T, opts ...velox.Option) (*velox.DB, *eachLog) {
 		`CREATE TABLE e_posts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, org_id INTEGER NOT NULL, title TEXT NOT NULL, secret BOOLEAN NOT NULL)`,
 		`CREATE TABLE e_links (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, tag_id INTEGER NOT NULL)`,
 		`INSERT INTO e_links (id, user_id, tag_id) VALUES (1, 1, 1), (2, 1, 1), (3, 1, 4), (4, 2, 2), (5, 2, 2)`,
-		`INSERT INTO books (id, author_id, title) VALUES (1, 1, 'b1'), (2, 1, 'b2'), (3, 1, 'b3'), (4, 1, 'b4')`,
+		`CREATE TABLE authors (id INTEGER PRIMARY KEY, org_id INTEGER NOT NULL, name TEXT NOT NULL, email TEXT, created_at DATETIME NOT NULL)`,
+		`INSERT INTO authors (id, org_id, name, created_at) VALUES (1, 1, 'zed', '2026-01-01'), (2, 1, 'amy', '2026-01-01')`,
+		`INSERT INTO books (id, author_id, title) VALUES (1, 1, 'b1'), (2, 2, 'b2'), (3, 1, 'b3'), (4, 2, 'b4')`,
 		`INSERT INTO tags (id, org_id, name) VALUES (1, 1, 'go'), (2, 1, 'db'), (3, 2, 'aa'), (4, 1, 'zz')`,
 		`INSERT INTO book_tags (book_id, tag_id) VALUES (1, 1), (1, 2), (2, 2), (4, 3), (4, 4)`,
 		`INSERT INTO e_users (id, name) VALUES (1, 'u1'), (2, 'u2'), (3, 'u3')`,
@@ -903,5 +905,47 @@ func TestLoadEachJoin(t *testing.T) {
 	inv, _ := got[0][0].Edges.Invoice.Get()
 	if items, ok := inv.Edges.Items.Get(); !ok || len(items) != 1 || items[0].SKU != "D" {
 		t.Errorf("the joined invoice's items: %v %v", items, ok)
+	}
+}
+
+// A many-to-many relation's rows end in the owner key the join entity gives
+// them, and a joined relation's columns come before it. The read scanned the
+// owner key and skipped the joined columns, so every such read failed in Scan.
+func TestLoadEachThroughWithAJoin(t *testing.T) {
+	db, _ := eachDB(t)
+	tags, err := db.Query[fixture.DTag]().OrderBy(fixture.DTags.ID.Asc()).Limit(10).All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := db.Query[fixture.DBook]().LeftJoin(fixture.DBooks.Author).
+		OrderBy(fixture.DBooks.Author.By(fixture.DAuthors.Name.Asc()), fixture.DBooks.ID.Asc())
+	titles := func(lists [][]*fixture.DBook) [][]string {
+		out := [][]string{}
+		for _, bs := range lists {
+			ts := []string{}
+			for _, b := range bs {
+				a, ok := b.Author.Get()
+				if !ok || a == nil {
+					t.Fatalf("book %s: author not joined", b.Title)
+				}
+				ts = append(ts, b.Title+":"+a.Name)
+			}
+			out = append(out, ts)
+		}
+		return out
+	}
+	// Tags go, db, aa, zz; db is on b1 (zed) and b2 (amy).
+	want := [][]string{{"b1:zed"}, {"b2:amy", "b1:zed"}, {"b4:amy"}, {"b4:amy"}}
+	for name, rel := range map[string]velox.Rel[fixture.DTag, fixture.DBook]{
+		"without a window": fixture.DTags.Books,
+		"with a window":    fixture.DTags.Books.LimitEach(5),
+	} {
+		got, err := velox.LoadEach(ctx, q, rel, tags)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !reflect.DeepEqual(titles(got), want) {
+			t.Errorf("%s: got %v, want %v", name, titles(got), want)
+		}
 	}
 }
