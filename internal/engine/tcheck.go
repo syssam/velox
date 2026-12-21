@@ -34,6 +34,14 @@ func (t *table) checkStatement(st *Statement) error {
 		if err := conds(st.Conflict.Where); err != nil {
 			return err
 		}
+		if err := conds(st.Conflict.TargetWhere); err != nil {
+			return err
+		}
+		for _, a := range st.Conflict.Set {
+			if err := t.checkAssign(a); err != nil {
+				return err
+			}
+		}
 	}
 	for _, a := range st.Set {
 		if err := t.checkAssign(a); err != nil {

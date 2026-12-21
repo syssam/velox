@@ -307,7 +307,8 @@ func ResolveStatement(st *Statement) error {
 }
 
 // mapConds replaces each list of conditions st holds by f's result: its
-// Where, its conflict clause's Where and its projection's Having. It is the
+// Where, its conflict clause's Where and TargetWhere, and its projection's
+// Having. It is the
 // one place that lists them, so a step that must see every condition walks
 // them all. A clause f changes is copied first: the caller's may be shared
 // with other runs. f returns its argument when it changes nothing.
@@ -325,6 +326,17 @@ func mapConds(st *Statement, f func([]Predicate) ([]Predicate, error)) error {
 		if &cw[0] != &cf.Where[0] {
 			c := *cf
 			c.Where = cw
+			st.Conflict = &c
+		}
+	}
+	if cf := st.Conflict; cf != nil && len(cf.TargetWhere) > 0 {
+		tw, err := f(cf.TargetWhere)
+		if err != nil {
+			return err
+		}
+		if &tw[0] != &cf.TargetWhere[0] {
+			c := *cf
+			c.TargetWhere = tw
 			st.Conflict = &c
 		}
 	}

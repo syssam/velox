@@ -442,7 +442,8 @@ func swapExprData(d *exprData) *exprData {
 
 // RawReasons returns the reasons of the raw conditions (velox.ExprRaw and
 // velox.FieldInSelectRaw) st holds, in the order they are written: in
-// Where, a join's On, an upsert's conditions and update branch, the
+// Where, a join's On, a per-owner read's join entity conditions
+// (EachClause.JoinOn), an upsert's conditions and update branch, the
 // assignments, the orderings and a projection's terms, keys and Having,
 // at any depth (inside Or, Not, an expression or a relation's condition or
 // aggregate). It is nil when st holds none. An Around hook reads it to
@@ -471,6 +472,9 @@ func (st *Statement) RawReasons() []string {
 	preds(st.Where)
 	for i := range st.Joins {
 		preds(st.Joins[i].On)
+	}
+	if st.Each != nil {
+		preds(st.Each.JoinOn)
 	}
 	sets(st.Set)
 	if st.Project != nil {
