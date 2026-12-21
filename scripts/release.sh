@@ -25,6 +25,13 @@ usage() { echo "usage: $0 root|contrib|dev vMAJOR.MINOR.PATCH" >&2; exit 2; }
 [ $# = 2 ] || usage
 step=$1 version=$2
 [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || usage
+# The checksum database holds another project's contents at v0.1.0, v0.2.0,
+# v0.2.1 and v0.3.0 of this module path, so no v0 tag is ever made: the first
+# is v1.0.0.
+if [[ $version == v0.* ]]; then
+  echo "release: $version is a v0 version; velox's first tag is v1.0.0, as the checksum database holds another project's v0.1.0 to v0.3.0" >&2
+  exit 1
+fi
 
 clean() {
   [ -z "$(git status --porcelain)" ] || { echo "release: the tree is not clean" >&2; exit 1; }
