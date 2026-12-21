@@ -283,3 +283,88 @@ func TestEGMLinks(t *testing.T) {
 		}
 	}
 }
+
+// egmConstValue is a constant's value an EGM.md writes beside a citation of
+// it, as "`Version = 11` [loadjson.go:Version]" or "`[plugin.go:ModelVersion]`
+// = 3": the name, then the value.
+var egmConstValue = regexp.MustCompile("`(\\w+) = (\\d+)`|`\\[[A-Za-z0-9_./-]+\\.go:(\\w+)\\]` = (\\d+)")
+
+// TestEGMConstValues: a number an EGM.md gives as a cited constant's value,
+// on the same line as the citation, is the constant's value in the cited
+// file, as velox-gen's GeneratedCodeVersion and loadjson's Version.
+func TestEGMConstValues(t *testing.T) {
+	root := repoRoot()
+	n := 0
+	for _, egm := range egmFiles(t, root) {
+		data, err := os.ReadFile(egm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rel, _ := filepath.Rel(root, egm)
+		for line := range strings.SplitSeq(string(data), "\n") {
+			for _, v := range egmConstValue.FindAllStringSubmatch(line, -1) {
+				name, val := v[1]+v[3], v[2]+v[4]
+				file := citedFile(line, name)
+				if file == "" {
+					continue // not a cited constant
+				}
+				path := filepath.Join(filepath.Dir(egm), file)
+				if _, err := os.Stat(path); err != nil {
+					path = filepath.Join(root, file)
+				}
+				got, ok := intConst(t, path, name)
+				if !ok {
+					t.Errorf("%s gives %s = %s, but %s declares no integer constant %s", rel, name, val, file, name)
+					continue
+				}
+				n++
+				if got != val {
+					t.Errorf("%s gives %s = %s; %s declares %s", rel, name, val, file, got)
+				}
+			}
+		}
+	}
+	if n < 4 {
+		t.Errorf("checked %d constant values; the EGM.md files give at least 4", n)
+	}
+}
+
+// citedFile is the Go file a citation on line names for name, or "".
+func citedFile(line, name string) string {
+	for _, m := range egmCitation.FindAllStringSubmatch(line, -1) {
+		for sym := range strings.SplitSeq(m[2], ", ") {
+			if strings.TrimSpace(sym) == name {
+				return m[1]
+			}
+		}
+	}
+	return ""
+}
+
+// intConst is the value of the integer constant name the Go file at path
+// declares, as written.
+func intConst(t *testing.T, path, name string) (string, bool) {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, s := range g.Specs {
+			vs := s.(*ast.ValueSpec)
+			for i, id := range vs.Names {
+				if id.Name != name || i >= len(vs.Values) {
+					continue
+				}
+				if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind == token.INT {
+					return lit.Value, true
+				}
+			}
+		}
+	}
+	return "", false
+}

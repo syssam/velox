@@ -6,7 +6,7 @@ inside velox-gen's temporary program and that `internal/codegen` reads back.
 The format is internal and changes with `Version`.
 
 ## Interface
-- `Version = 9` is the JSON format version [loadjson.go:Version].
+- `Version = 11` is the JSON format version [loadjson.go:Version].
 - `SchemaPath = "github.com/syssam/velox/schema"` identifies schemas by their embedding of `schema.Schema` [loadjson.go:SchemaPath].
 - `Model` (`Version`, `Package`, `Schemas`, `Errors`) [loadjson.go:Model].
 - Element types: `Schema`, `Field`, `Edge`, `Index`, `Check`, `Enum`, `GoType`, `FuncRef`, `Mixin`, `OpClass`, `Through`, `Position`, `Error` [loadjson.go:Schema] [loadjson.go:Error].

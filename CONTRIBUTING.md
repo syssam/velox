@@ -73,7 +73,8 @@ interface and invariants, each claim citing the code it rests on as
 `[file.go:Name]`, and links to its subdirectories' contracts. repocheck keeps
 them current: `TestEGMCitations` fails on a cited file or declaration that
 no longer exists, `TestEGMVersions` on a `GeneratedCodeIsVersionN` that is
-not the declared one, and `TestEGMLinks` on a link to a missing `EGM.md`. A
+not the declared one, `TestEGMConstValues` on a cited constant's value
+that is not the code's, and `TestEGMLinks` on a link to a missing `EGM.md`. A
 rename, a move or a version bump updates the contracts that cite it.
 
 ## Checks

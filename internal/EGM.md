@@ -29,7 +29,7 @@ for `apitest/` and `cmd/`.
 
 ### Generator
 - codegen: [./codegen/EGM.md](./codegen/EGM.md): schema package to `Graph` (`Load`, `Build`, rules), behaviour checks, `Lower` to `Out`, `Render` to files, `Tables`, `PluginModel`. Its test fixtures `internal/{errors,other,sch}` are covered there.
-- codegen/loadjson: [./codegen/loadjson/EGM.md](./codegen/loadjson/EGM.md): the versioned JSON model (`Version = 9`) passed from `schema/load` to velox-gen.
+- codegen/loadjson: [./codegen/loadjson/EGM.md](./codegen/loadjson/EGM.md): the versioned JSON model (`Version = 11` [codegen/loadjson/loadjson.go:Version]) passed from `schema/load` to velox-gen.
 - genrun: [./genrun/EGM.md](./genrun/EGM.md): velox-gen's generate. It runs plugins over `go tool` and writes all or nothing with signal holding, and reports stale files.
 - buildinfo: [./buildinfo/EGM.md](./buildinfo/EGM.md): the velox-gen version string.
 
