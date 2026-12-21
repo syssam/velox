@@ -280,6 +280,7 @@ type (
 	loose5 struct{ ID int64 }
 	loose6 struct{ ID int64 }
 	loose7 struct{ ID int64 }
+	loose8 struct{ ID int64 }
 )
 
 var pk = []int{0}
@@ -302,6 +303,21 @@ func looseDescriptors() []any {
 				velox.EdgeThrough[PersonSkill, Skill]("skills", 0, 0, 1, 0, unfilledCols...),
 				velox.Via(velox.EdgeTo[Team]("x", odd, 0), false),
 			},
+		},
+	}
+}
+
+// looseGeneric's Descriptor has edges to type parameters, which the check
+// does not read.
+func looseGeneric[T, J any, PT velox.Entity[T], PJ velox.Entity[J]]() any {
+	return velox.Descriptor[loose8]{
+		Columns:    []velox.ColumnDescriptor{{Field: "ID", Name: "id"}},
+		PrimaryKey: []int{0},
+		Edges: []velox.EdgeDescriptor{
+			velox.EdgeTo[T, PT]("to", 0, 0),
+			velox.EdgeBidi[T, PT]("bidi", 0, 0),
+			velox.EdgeThrough[J, Team, PJ, *Team]("join", 0, 0, 1, 0),
+			velox.EdgeThrough[PersonSkill, T, *PersonSkill, PT]("target", 0, 0, 1, 0),
 		},
 	}
 }

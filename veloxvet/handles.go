@@ -420,32 +420,44 @@ func readEdge(info *types.Info, x ast.Expr) *edgeDesc {
 		}
 		return e
 	case "EdgeTo":
-		return edgeOf(info, edgeTo, call.Args[0], call.Args[1], call.Args[2], targs.At(0))
+		return edgeOf(info, edgeTo, call.Args[0], call.Args[1], call.Args[2], typeArg(targs, 0))
 	case "EdgeBidi":
-		return edgeOf(info, edgeBidi, call.Args[0], call.Args[1], call.Args[2], targs.At(0))
+		return edgeOf(info, edgeBidi, call.Args[0], call.Args[1], call.Args[2], typeArg(targs, 0))
 	case "EdgeThrough":
-		e := edgeOf(info, edgeThrough, call.Args[0], call.Args[1], call.Args[4], targs.At(1))
-		if e == nil || call.Ellipsis.IsValid() {
+		e := edgeOf(info, edgeThrough, call.Args[0], call.Args[1], call.Args[4], typeArg(targs, 1))
+		j := typeArg(targs, 0)
+		if e == nil || j == nil || call.Ellipsis.IsValid() {
 			return nil
 		}
-		j := types.Unalias(targs.At(0)).(*types.Named)
-		e.join, e.unfilled = veloxName(j.Obj()), len(call.Args) > 5
+		e.join, e.unfilled = veloxName(j), len(call.Args) > 5
 		return e
 	}
 	return nil
 }
 
+// typeArg is the named type of a package that targs holds at i, or nil:
+// a type parameter, as a generic helper passes, is not one.
+func typeArg(targs *types.TypeList, i int) *types.TypeName {
+	if targs == nil || i >= targs.Len() {
+		return nil
+	}
+	n, ok := types.Unalias(targs.At(i)).(*types.Named)
+	if !ok || n.Obj().Pkg() == nil {
+		return nil
+	}
+	return n.Obj()
+}
+
 // edgeOf is the edge of kind with the name, columns and target given, or
-// nil when they are not constants.
-func edgeOf(info *types.Info, kind edgeKind, name, owner, target ast.Expr, t types.Type) *edgeDesc {
+// nil when they are not constants or the target is not a named type.
+func edgeOf(info *types.Info, kind edgeKind, name, owner, target ast.Expr, t *types.TypeName) *edgeDesc {
 	v := info.Types[name].Value
 	oc, ok1 := constInt(info, owner)
 	tc, ok2 := constInt(info, target)
-	if v == nil || !ok1 || !ok2 {
+	if v == nil || !ok1 || !ok2 || t == nil {
 		return nil
 	}
-	tn := types.Unalias(t).(*types.Named)
-	return &edgeDesc{name: constant.StringVal(v), kind: kind, ownerCol: oc, targetCol: tc, target: tn.Obj()}
+	return &edgeDesc{name: constant.StringVal(v), kind: kind, ownerCol: oc, targetCol: tc, target: t}
 }
 
 // veloxCall is the name and type arguments of the velox function that fun
