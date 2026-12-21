@@ -211,7 +211,7 @@ func (q TableInsert) exec(ctx context.Context) error {
 	if err := q.check(); err != nil {
 		return err
 	}
-	if isBulk(q.bulk) {
+	if IsBulk(q.bulk) {
 		return InsertBulk(ctx, q.e, q.t.info, q.bulk, q.conflict)
 	}
 	if q.one == nil && q.many.n == 0 {
@@ -247,7 +247,7 @@ func (q TableInsert) SQL(ctx context.Context) (string, []any, error) {
 	if err := q.check(); err != nil {
 		return "", nil, err
 	}
-	if isBulk(q.bulk) {
+	if IsBulk(q.bulk) {
 		return insertBulkSQL(ctx, q.e, q.t.info, q.bulk, q.conflict)
 	}
 	if q.one == nil && q.many.n == 0 {

@@ -509,7 +509,13 @@ func (q InsertQuery[E]) SQL[_ Lazy[E]](ctx context.Context) (string, []any, erro
 // A zero field means unset. On a pointer field (velox-gen's Nillable) that is
 // nil, so any value can be stored from the struct. On any other field it is
 // the zero value itself: a struct's false, 0 or "" gets the Default.
+//
+// An InsertBulk's rows get theirs from engine.Insert, once every row's query
+// has passed its checks: a refused bulk leaves its rows as they were given.
 func (q InsertQuery[E]) fillDefaults[_ Lazy[E]]() {
+	if engine.IsBulk(q.set) {
+		return
+	}
 	if q.one != nil {
 		engine.FillDefaults(q.meta.Info, unsafe.Pointer(q.one))
 		return

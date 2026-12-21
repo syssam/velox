@@ -21,8 +21,9 @@ type bulkRows struct{ rows []BulkRow }
 // BulkSetters is the Setters of an InsertBulk of rows.
 func BulkSetters(rows []BulkRow) Setters { return Setters{bulk: &bulkRows{rows: rows}} }
 
-// isBulk reports whether s is an InsertBulk's (BulkSetters).
-func isBulk(s Setters) bool { return s.bulk != nil }
+// IsBulk reports whether s is an InsertBulk's (BulkSetters), whose rows get
+// their defaults once every row's query has passed its checks.
+func IsBulk(s Setters) bool { return s.bulk != nil }
 
 // BulkRow is one row of an InsertBulk: the row, the setters of the Insert
 // it came from, and why that Insert cannot be one of a bulk.
