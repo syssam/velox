@@ -18,17 +18,6 @@ Coming from ent? Most schemas port by changing imports.
 `Optional` stays NOT NULL, the implicit ID is int64, bool and number Defaults,
 foreign keys, many-to-many links and GraphQL nulls.
 
-## Not released yet
-
-<!-- Remove this section when v1.0.0 is tagged. -->
-
-v1.0.0 will be the first release from this repository, and until then the API
-can still change. Today `go get github.com/syssam/velox` and pkg.go.dev reach an
-older, different project that held this path. To try this code, check out this
-repository, and in the quick start run
-`go mod edit -replace github.com/syssam/velox=/path/to/checkout` straight after
-`go mod init`.
-
 ## Why velox
 
 - **Small generated code, fast builds.** The query builders are generic
@@ -284,7 +273,7 @@ adopting an existing database.
 - [docs/for-agents.md](docs/for-agents.md): the rules a coding agent needs.
   Copy [skills/velox](skills/velox/SKILL.md) into your project's
   `.claude/skills/`, and the agent reads this page from the module cache.
-- [docs/stability.md](docs/stability.md): what may change before 1.0, and
+- [docs/stability.md](docs/stability.md): what may change in a release, and
   what 1.0 will promise.
 - [examples/](examples/README.md): runnable programs, one topic each, and a
   whole service.

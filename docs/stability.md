@@ -1,34 +1,14 @@
 # API stability
 
-This page says what you can rely on when you build on velox, today and after
-the first release. It summarizes the decision records that set the rules,
+This page says what you can rely on when you build on velox. It summarizes the decision records that set the rules,
 mainly [0004 Versioning](decisions/0004-versioning.md) and
 [0005 Deprecation](decisions/0005-deprecation.md). Where this page and a
 record disagree, the record wins. Where the records say nothing, this page
 says so rather than guess.
 
-## Today: before 1.0, anything can change
+## What is guarded
 
-Nothing has been released from this repository yet. The first tag will be
-`v1.0.0` ([0023](decisions/0023-module-path.md)). Until then:
-
-- **Any API can change or disappear**, in the root package, the `schema`
-  packages, `migrate`, `contrib/graphql`, `contrib/veloxotel` and
-  `veloxvet` alike.
-- **Nothing is deprecated first.** An identifier is changed or removed
-  outright, without a `// Deprecated:` period
-  ([0005](decisions/0005-deprecation.md)). An upgrade may not compile.
-- **The changelog tells you what to do.** [CHANGELOG.md](../CHANGELOG.md)
-  lists every change under "Unreleased", and its "Changed" and "Removed"
-  lists say what to change in your code.
-
-If you try velox before 1.0, pin a commit and read the changelog when you
-move to a newer one.
-
-## What is already guarded
-
-A few rules are enforced today, so that changes are deliberate and visible
-even before 1.0.
+A few rules are enforced by CI, so that changes are deliberate and visible.
 
 ### The public API is snapshotted
 
@@ -36,8 +16,7 @@ even before 1.0.
 package, including the members of the root's aliases of engine types.
 `TestPublicAPISnapshot` fails on any difference, so a change to the API is a
 diff that someone reviews, and an accidental change fails CI
-([0024](decisions/0024-public-surface.md)). This makes changes visible; it
-does not stop them before 1.0.
+([0024](decisions/0024-public-surface.md)).
 
 ### Generated code is versioned
 
@@ -86,10 +65,11 @@ and where each decision is enforced: a test, the code, or the spec it came
 from. When a later decision changes an earlier one, the index marks the
 earlier record as revised or superseded.
 
-## From 1.0
+## The 1.0 promise
 
-When `v1.0.0` is tagged, the root module, `contrib/graphql`,
-`contrib/veloxotel` and `veloxvet` are released together, at one version. From then on:
+The root module, `contrib/graphql`, `contrib/veloxotel` and `veloxvet` are
+released together, at one version, from `v1.0.0`
+([0023](decisions/0023-module-path.md)). Within a major version:
 
 - **Semantic versioning.** velox follows semantic versioning
   ([0004](decisions/0004-versioning.md)): no breaking change to the public

@@ -133,9 +133,9 @@ gate, full suite before release):
   `Predicate` fails the statement. Names are strings, checked by velox-gen
   and again when the statement runs; a hook that needs gen's types is a run-time
   `velox.WithHooks[gen.X]`.
-- Nothing is released. Never tag `v0.1.0`, `v0.2.0`, `v0.2.1` or `v0.3.0` (another
-  project's contents sit in the checksum DB at those versions); the first tag is
-  `v1.0.0`. Before 1.0 nothing is kept for compatibility.
+- v1.0.0 is the first release. Never tag a `v0` version (another project's
+  contents sit in the checksum DB at v0.1.0–v0.3.0; `release.sh` refuses
+  one). The public API is now kept compatible: `docs/stability.md`.
 
 ## Style
 

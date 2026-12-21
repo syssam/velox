@@ -3,7 +3,8 @@
 All notable changes are listed here, in the shape of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-velox is before 1.0, and its API can still change. Two rules hold already:
+velox follows semantic versioning ([docs/stability.md](docs/stability.md)).
+Two rules hold besides:
 
 - A change to the generated code replaces `velox.GeneratedCodeIsVersionN` (and
   `veloxgql.GeneratedCodeIsVersionN`) with the next number, in a minor release,
@@ -12,12 +13,15 @@ velox is before 1.0, and its API can still change. Two rules hold already:
 - `schema.json` and `velox.json` are both version 1. A newer velox reads every
   older version and refuses a newer one, with an error that names both versions.
 
-After 1.0, a deprecated identifier carries a `// Deprecated:` comment until the
-next major version. Before 1.0, nothing is deprecated: it changes or goes.
+A deprecated identifier carries a `// Deprecated:` comment until the next major
+version.
 
 ## Unreleased
 
-1.0.0 will be the first release from this repository.
+## [1.0.0] - 2026-12-21
+
+The first release from this repository. The entries below are the changes
+made in it before the release, the v1.0.0-rc.1 tag of 2026-11-27 among them.
 
 ### Added
 
@@ -2522,3 +2526,5 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   cursor that cannot be written on its field.
 - In GraphQL, re-pointing a one-to-one edge checks the new child first, and is refused
   over a child the caller cannot see.
+
+[1.0.0]: https://github.com/syssam/velox/releases/tag/v1.0.0

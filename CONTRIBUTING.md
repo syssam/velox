@@ -67,8 +67,8 @@ velox-gen writes `<entity>_velox.go` instead (decision 0042).
 `internal/repocheck/testdata/api.txt` lists every exported name of the public
 packages. If `TestPublicAPISnapshot` fails and the change is meant, regenerate it
 with `go test ./internal/repocheck -run TestPublicAPISnapshot -update-api`. Read
-the diff first: after 1.0, a removed line or a changed signature breaks users.
-Before 1.0 nothing is released, so nothing is kept for compatibility.
+the diff first: a removed line or a changed signature breaks users, and needs
+a new major version (`docs/stability.md`).
 
 ## Package contracts
 
@@ -514,15 +514,11 @@ release, so that the check compares the API:
 go run golang.org/x/exp/cmd/gorelease@latest -base=none -version=v1.0.0
 ```
 
-Nothing is released yet. The first tag is `v1.0.0`. Never tag `v0.1.0`, `v0.2.0`,
-`v0.2.1` or `v0.3.0`: the Go checksum database holds another project's contents for
-those versions at this path (`docs/decisions/0023-module-path.md`). `go.mod`
-retracts them, so `go get` warns a module that requires one once `v1.0.0`
-is published.
-
-For the first release, the repository must first be published as `syssam/velox`,
-with private vulnerability reporting turned on. Then remove the "Not released yet"
-section of `README.md` and the marked paragraph of `SECURITY.md`.
+The first release is `v1.0.0`. Never tag a `v0` version, which `release.sh`
+refuses: the Go checksum database holds another project's contents for
+`v0.1.0`, `v0.2.0`, `v0.2.1` and `v0.3.0` at this path
+(`docs/decisions/0023-module-path.md`). `go.mod` retracts them, so `go get`
+warns a module that requires one.
 
 ## License
 
