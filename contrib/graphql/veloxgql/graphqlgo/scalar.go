@@ -17,13 +17,14 @@ import (
 // Scalars binds velox's scalars to the Go types velox entities hold, as
 // veloxgql's scalar types read and write them: Time to time.Time
 // (graphql.Time, an RFC 3339 string), UUID to uuid.UUID (the hyphenated
-// lower-case string), Bytes to []byte (standard base64 with padding; nil,
+// lower-case string; ID too, for a UUID-keyed entity), Bytes to []byte (standard base64 with padding; nil,
 // a NULL column, is null, as under gqlgen) and
 // Uint64 to uint64 and uint (a decimal string both ways). It binds GraphQL's
 // Int to int8, int16, uint8, uint16 and uint32 too, beside graphql-go's own
 // int, int32 and int64, so that the generated inputs' fields of those types
 // bind: a value outside the Go type's range, or Int's, is the client's
-// error. A pointer to each binds with it, nil being null. The schema must
+// error, and a whole float, as 5.0, is an integer, as graphql-go's Int
+// reads it. A pointer to each binds with it, nil being null. The schema must
 // declare Time, UUID, Bytes and Uint64, as the vocabulary velox-graphql
 // writes does; NewSchema fails on one it lacks, and ScalarsOnly binds some
 // of them. gqlc binds Cursor, JSON, OrderDirection and PageInfo from their
@@ -54,7 +55,7 @@ func ScalarsOnly(names ...string) graphql.SchemaOption {
 		case "Time":
 			opts = append(opts, graphql.Time("Time"))
 		case "UUID":
-			opts = append(opts, uuidScalar())
+			opts = append(opts, uuidScalar("UUID"), uuidScalar("ID"))
 		case "Bytes":
 			opts = append(opts, bytesScalar())
 		case "Uint64":
@@ -69,9 +70,10 @@ func ScalarsOnly(names ...string) graphql.SchemaOption {
 // scalarNames are the scalars Scalars binds, which ScalarsOnly takes.
 var scalarNames = []string{"Time", "UUID", "Bytes", "Uint64"}
 
-// uuidScalar binds UUID to uuid.UUID.
-func uuidScalar() graphql.SchemaOption {
-	return graphql.Scalar("UUID", func(w *graphql.Writer, u uuid.UUID) error {
+// uuidScalar binds the scalar name, UUID or the ID of a UUID-keyed entity,
+// to uuid.UUID.
+func uuidScalar(name string) graphql.SchemaOption {
+	return graphql.Scalar(name, func(w *graphql.Writer, u uuid.UUID) error {
 		w.String(veloxgql.UUID(u).String())
 		return nil
 	}, func(v any) (uuid.UUID, error) {
@@ -153,20 +155,38 @@ func writeInt[T smallInt](w *graphql.Writer, v T) error {
 // unmarshal (a json.Number, or an integer), as a T: it must be an integer
 // within both T's range and Int's.
 func decodeInt[T smallInt](raw any) (T, error) {
-	var n int64
+	var f float64
 	switch v := raw.(type) {
 	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return fitInt[T](n)
+		}
 		var err error
-		if n, err = v.Int64(); err != nil {
+		if f, err = v.Float64(); err != nil {
 			return 0, fmt.Errorf("graphqlgo: an Int must be an integer, not %v", raw)
 		}
 	case int64:
-		n = v
+		return fitInt[T](v)
 	case int:
-		n = int64(v)
+		return fitInt[T](int64(v))
+	case int32:
+		return fitInt[T](int64(v))
+	case float64:
+		f = v
 	default:
 		return 0, fmt.Errorf("graphqlgo: an Int must be an integer, not %v", raw)
 	}
+	// A whole float, as 5.0 or 1e2, is an integer, as graphql-go's Int
+	// takes it. Past Int's 32 bits fitInt refuses it, so no conversion
+	// here is out of int64's range.
+	if f != math.Trunc(f) || f < math.MinInt32 || f > math.MaxInt32 {
+		return 0, fmt.Errorf("graphqlgo: the Int %v does not fit a %T", raw, T(0))
+	}
+	return fitInt[T](int64(f))
+}
+
+// fitInt is n as a T, if it is within both T's range and Int's.
+func fitInt[T smallInt](n int64) (T, error) {
 	if n < math.MinInt32 || n > math.MaxInt32 || int64(T(n)) != n {
 		return 0, fmt.Errorf("graphqlgo: the Int %d does not fit a %T", n, T(0))
 	}

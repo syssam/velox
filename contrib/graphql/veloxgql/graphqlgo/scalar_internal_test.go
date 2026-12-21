@@ -23,7 +23,14 @@ func TestDecodeInt(t *testing.T) {
 		{int64(-1), 0, false},
 		{int64(1) << 40, 0, false},
 		{"3", 0, false},
-		{3.0, 0, false},
+		// As graphql-go's own Int reads them: an int32, and a float or
+		// json.Number that is a whole number.
+		{int32(5), 5, true},
+		{5.0, 5, true},
+		{json.Number("5.0"), 5, true},
+		{json.Number("1e2"), 100, true},
+		{2.5, 0, false},
+		{json.Number("1e400"), 0, false},
 	} {
 		got, err := decodeInt[uint8](c.raw)
 		if (err == nil) != c.ok || got != c.want {

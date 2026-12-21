@@ -68,12 +68,14 @@
 // what veloxgql.Present gives, and graphql-go's own errors as graphql-go
 // shows them. It logs each internal error, except a panic graphql-go
 // recovered, which graphql-go has logged, and a canceled request, which
-// it records at level debug.
+// it records at level debug, or gives to OnCanceled's function. It presents
+// an error as gqlgenx.ErrorPresenter does.
 //
 // # Scalars
 //
 // Scalars binds Time, UUID, Bytes and Uint64 to time.Time, uuid.UUID,
-// []byte and uint64, the Go types velox entities hold. A schema that does not
+// []byte and uint64, the Go types velox entities hold, and ID to uuid.UUID
+// for a UUID-keyed entity, as gqlgen binds it. A schema that does not
 // declare all four, as under apptypes= or served in slices, binds the
 // ones it declares with ScalarsOnly: graphql-go's NewSchema refuses a binding
 // of a scalar the schema does not declare.
