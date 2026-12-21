@@ -17,11 +17,11 @@ import (
 
 // mixedUsers opens users with ties in their names' first letters, NULL
 // ages and ties in the ages.
-func mixedUsers(t *testing.T) (*velox.DB, []user) {
+func mixedUsers(t *testing.T, opts ...velox.Option) (*velox.DB, []user) {
 	t.Helper()
 	names := []string{"bo", "Al", "cy", "ann", "Bea", "abe", "Cal", "bob", "amy", "cid", "Ben", "ada"}
 	ages := []any{30, nil, 20, 30, nil, 20, 40, 30, nil, 20, 30, nil}
-	db := usersDB(t, names, ages)
+	db := usersDB(t, names, ages, opts...)
 	us := make([]user, len(names))
 	for i := range names {
 		us[i] = user{ID: int64(i + 1), Name: names[i]}
@@ -212,7 +212,7 @@ func ptrs(us []user) []*user {
 // pages.
 func TestConnectionMixedOrderMsgpack(t *testing.T) {
 	ctx := context.Background()
-	db, _ := mixedUsers(t)
+	db, _ := mixedUsers(t, veloxgql.WithEntgqlCursors())
 	for name, q := range map[string]velox.Query[user]{
 		"a column":                   db.Query[user]().OrderBy(users.Age.Asc()),
 		"a column and an expression": db.Query[user]().OrderBy(users.Age.Asc().NullsLast(), velox.Text(velox.Calc[user]("lower(?)", users.Name)).Desc()),

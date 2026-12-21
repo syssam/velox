@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/syssam/velox/contrib/graphql/veloxgql"
 )
 
 // parityCase is a request both servers answer.
@@ -41,8 +43,8 @@ var parityCases = []parityCase{
 		stmts: 1,
 	},
 	{
-		// A msgpack cursor, entgql's format: the connection reads it as
-		// entgql does, through either engine.
+		// A msgpack cursor, entgql's format: under WithEntgqlCursors the
+		// connection reads it as entgql does, through either engine.
 		name:  "a msgpack cursor",
 		query: `query($after: Cursor) { authors(first: 1, after: $after) { edges { node { name } } } }`,
 		vars:  map[string]any{"after": "gqFpAaF2wA"},
@@ -87,8 +89,8 @@ var parityCases = []parityCase{
 // the same in number and in SQL.
 func TestParity(t *testing.T) {
 	ctx := context.Background()
-	gdb, glog := modelDB(t)
-	qdb, qlog := modelDB(t)
+	gdb, glog := modelDB(t, veloxgql.WithEntgqlCursors()) // for "a msgpack cursor"
+	qdb, qlog := modelDB(t, veloxgql.WithEntgqlCursors())
 	servers := []struct {
 		name string
 		srv  server

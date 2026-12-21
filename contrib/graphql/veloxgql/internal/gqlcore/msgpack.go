@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 	"unicode/utf8"
+
+	"github.com/syssam/velox"
 )
 
 // MsgpackCursor is a msgpack cursor, entgql's format: standard base64
@@ -403,4 +405,18 @@ func binaryTime(p []byte) (time.Time, bool) {
 		return t, false
 	}
 	return t, true
+}
+
+// EntgqlCursorsKey is the velox.WithValue key of veloxgql.WithEntgqlCursors.
+type EntgqlCursorsKey struct{}
+
+// EntgqlCursors reports whether a connection on db reads a MsgpackCursor:
+// false unless veloxgql.WithEntgqlCursors was given to db, and false for a
+// nil db.
+func EntgqlCursors(db *velox.DB) bool {
+	if db == nil {
+		return false
+	}
+	on, _ := velox.Value(db, EntgqlCursorsKey{}).(bool)
+	return on
 }

@@ -2,7 +2,8 @@
 
 - Status: accepted, 2026-11-24. Supersedes the GraphQL parts of 0087,
   0088, 0108, 0150 and 0152. Amends 0027 and 0103 for GraphQL foreign-key
-  predicates.
+  predicates. Amended by 0202: msgpack cursors are read only on a DB with
+  `veloxgql.WithEntgqlCursors()`.
 
 ## Context
 

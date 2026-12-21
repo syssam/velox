@@ -230,7 +230,7 @@ func TestOldNames(t *testing.T) {
 			t.Fatalf("%s: %v", s, err)
 		}
 	}
-	veloxDB := velox.Open(velox.SQLite, db, veloxgql.WithLimits(veloxgql.Limits{MaxList: 10}))
+	veloxDB := velox.Open(velox.SQLite, db, veloxgql.WithLimits(veloxgql.Limits{MaxList: 10}), veloxgql.WithEntgqlCursors())
 	srv := handler.New(graph.NewExecutableSchema(graph.Config{Resolvers: &graph.Resolver{DB: veloxDB}}))
 	// The cost charges a list of objects MaxList rows for each parent: the root
 	// list and the json list of Assignee are lists of objects.

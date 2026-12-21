@@ -74,6 +74,7 @@ var publicAPI = []string{
 	"Uint64",
 	"Uint64.MarshalGQL",
 	"Uint64.UnmarshalGQL",
+	"WithEntgqlCursors",
 	"WithLimits",
 	"WithoutNarrowing",
 }

@@ -507,7 +507,7 @@ a table rebuild on SQLite.
 | `cmp.Diff(want, got)` of two entities | `veloxtest.Equal(want, got)`, or go-cmp with `cmpopts.IgnoreUnexported`: an entity's unexported field holds its DB |
 | `e.Unwrap()` | none: an entity read in a transaction reads its edges on the transaction's parent once it ends, and one read `WithoutPolicy` reads them under the policy ([guide](guide.md#reading-an-edge-from-an-entity-queryx), [ADR 0171](decisions/0171-entities-carry-their-source.md)) |
 | a `softdelete` mixin of your own, with `deleted_by_*` | `softdelete.Mixin{Assign: …}`, and `Reads: softdelete.Unfiltered` for unfiltered reads ([guide](guide.md#soft-delete)) |
-| `entgql.Cursor` | `veloxgql.Cursor{Type, Terms, Key}`, bound to a type and an order |
+| `entgql.Cursor` | `veloxgql.Cursor{Type, Terms, Key}`, bound to a type and an order. A cursor entgql wrote is read only on a DB with `veloxgql.WithEntgqlCursors()` ([ADR 0202](decisions/0202-entgql-cursors-opt-in.md)) |
 | `entgql.PageInfo` | `veloxgql.PageInfo` |
 | a where input's `AddPredicates(p)` | none: `q.Where(p)` before `Paginate` |
 | `w.UnmarshalGQL(doc)` of a kept filter (an access policy's `{"ownerId": "123"}`) | `veloxgql.DecodeWhere(doc, &w)`, then `w.Pred(ctx)`. An unknown key or a value of the wrong type is an error naming its path, such as `not.idIn[0]` ([ADR 0146](decisions/0146-decode-where.md)) |

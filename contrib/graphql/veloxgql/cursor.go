@@ -10,6 +10,7 @@ import (
 	"io"
 	"strconv"
 
+	"github.com/syssam/velox"
 	"github.com/syssam/velox/contrib/graphql/veloxgql/internal/gqlcore"
 )
 
@@ -277,8 +278,9 @@ func (c Cursor) MarshalGQLContext(_ context.Context, w io.Writer) error {
 // UnmarshalGQLContext decodes a cursor from v, a string; see DecodeCursor.
 //
 // It also takes a msgpack cursor, entgql's format, which DecodeCursor
-// refuses: a Cursor whose Key holds the msgpack cursor. A connection reads
-// it as a cursor of its own order, as entgql does. Text that is neither
+// refuses: a Cursor whose Key holds the msgpack cursor. A connection on a
+// DB with WithEntgqlCursors reads it as a cursor of its own order, as
+// entgql does; any other refuses it. Text that is neither
 // fails with DecodeCursor's error.
 func (c *Cursor) UnmarshalGQLContext(_ context.Context, v any) error {
 	s, ok := v.(string)
@@ -297,6 +299,19 @@ func (c *Cursor) UnmarshalGQLContext(_ context.Context, v any) error {
 	*c = d
 	return nil
 }
+
+// WithEntgqlCursors makes the connections of generated code read a cursor
+// an entgql server wrote, a msgpack cursor, as entgql reads one, so that a
+// client paging when an application moves from entgql to velox goes on.
+// Without it such a cursor fails with ErrBadCursor, as any text that is not
+// velox's cursor does: a server that never served entgql takes no second
+// cursor format from clients. A connection writes velox's own cursors
+// either way.
+//
+//	db, err := velox.Connect("postgres", dsn, veloxgql.WithEntgqlCursors())
+//
+// Every DB derived from it has it, as WithLimits says of limits.
+func WithEntgqlCursors() velox.Option { return velox.WithValue(gqlcore.EntgqlCursorsKey{}, true) }
 
 // MarshalGQL writes c as MarshalGQLContext does, for graphql-go, whose
 // scalar marshaler takes no context. gqlgen calls MarshalGQLContext, which

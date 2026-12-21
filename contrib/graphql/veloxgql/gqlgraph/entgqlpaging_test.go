@@ -73,7 +73,7 @@ func userKey() []gqlgraph.OrderTerm[user] {
 
 // usersDB opens an in-memory SQLite database with the users of names and
 // ages, of the keys 1, 2, …
-func usersDB(t *testing.T, names []string, ages []any) *velox.DB {
+func usersDB(t *testing.T, names []string, ages []any, opts ...velox.Option) *velox.DB {
 	t.Helper()
 	sqlDB, err := sql.Open("sqlite", "file::memory:")
 	if err != nil {
@@ -89,14 +89,15 @@ func usersDB(t *testing.T, names []string, ages []any) *velox.DB {
 			t.Fatal(err)
 		}
 	}
-	return velox.Open(velox.SQLite, sqlDB)
+	return velox.Open(velox.SQLite, sqlDB, opts...)
 }
 
 // probeUsers opens the database of the probe's P cases: User-5 to User-1,
 // with the ages 30, NULL, 20, NULL and 40.
 func probeUsers(t *testing.T) *velox.DB {
 	t.Helper()
-	return usersDB(t, []string{"User-5", "User-4", "User-3", "User-2", "User-1"}, []any{30, nil, 20, nil, 40})
+	return usersDB(t, []string{"User-5", "User-4", "User-3", "User-2", "User-1"}, []any{30, nil, 20, nil, 40},
+		veloxgql.WithEntgqlCursors())
 }
 
 // msgpackCursor is s, a msgpack cursor, as the client sends it back.
@@ -198,6 +199,13 @@ func TestMsgpackCursor(t *testing.T) {
 		if !errors.Is(err, veloxgql.ErrBadCursor) || !strings.Contains(err.Error(), c.why) {
 			t.Errorf("%s: %v, want ErrBadCursor, %s", c.name, err, c.why)
 		}
+	}
+
+	// Without WithEntgqlCursors a msgpack cursor is refused, as any text
+	// that is not velox's cursor is, and nothing is read.
+	plain := usersDB(t, []string{"User-1"}, []any{nil})
+	if _, err := gqlgraph.PageWith(ctx, plain.Query[user](), "User", gqlgraph.Args{First: new(2), After: msgpackCursor(t, "gqFpAqF2wA")}, nil, userKey()); !errors.Is(err, veloxgql.ErrBadCursor) || !strings.Contains(err.Error(), "entgql") {
+		t.Errorf("a msgpack cursor without WithEntgqlCursors: %v, want ErrBadCursor", err)
 	}
 
 	// A key of two columns: a msgpack cursor holds one, so none is read.
@@ -306,7 +314,7 @@ func TestTieOrder(t *testing.T) {
 // key term too, pages from where it was taken.
 func TestOrderEndingOnKey(t *testing.T) {
 	ctx := context.Background()
-	db := usersDB(t, []string{"B", "A", "B", "A", "B"}, []any{1, 1, 1, 1, 1})
+	db := usersDB(t, []string{"B", "A", "B", "A", "B"}, []any{1, 1, 1, 1, 1}, veloxgql.WithEntgqlCursors())
 	asc, desc := veloxgql.OrderDirectionAsc, veloxgql.OrderDirectionDesc
 	order := []gqlgraph.OrderTerm[user]{userName(asc), userID(desc)}
 	p, err := gqlgraph.PageWith(ctx, db.Query[user](), "User", gqlgraph.Args{First: new(2)}, order, userKey())

@@ -564,9 +564,11 @@ type Connection struct {
 // whose values are not of the order's types.
 //
 // A msgpack cursor, entgql's format, which veloxgql.Cursor's UnmarshalGQL
-// keeps, is read as entgql reads one: its key as the key, and its values
-// as the order's, whatever order it was taken under. One whose number of
-// values is not the order's number of terms fails with ErrBadCursor.
+// keeps, fails with ErrBadCursor unless the query's DB has
+// veloxgql.WithEntgqlCursors. With it, it is read as entgql reads one: its
+// key as the key, and its values as the order's, whatever order it was
+// taken under. One whose number of values is not the order's number of
+// terms fails with ErrBadCursor.
 //
 // The connection's reads, run later, take their context values from ctx
 // and their cancellation and deadline from the context of the read (see
@@ -878,6 +880,9 @@ func (c *Connection) field(i int) string {
 // an expression.
 func (c *Connection) row(cur veloxgql.Cursor) (any, []any, error) {
 	if m, ok := cur.Key.(*gqlcore.MsgpackCursor); ok {
+		if !gqlcore.EntgqlCursors(untyped.QueryDB(c.query)) {
+			return nil, nil, InputErrorf("%s cursor: %w: an entgql cursor, which this server does not read", c.typ, veloxgql.ErrBadCursor)
+		}
 		var err error
 		if cur, err = c.msgpack(m); err != nil {
 			return nil, nil, err

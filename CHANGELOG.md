@@ -17,6 +17,10 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
+- Changed: a GraphQL connection reads a cursor an entgql server wrote (a
+  msgpack cursor) only on a DB with `veloxgql.WithEntgqlCursors()`. Without
+  it such a cursor fails with `ErrBadCursor`. An application moving from
+  entgql gives its DB the option while its clients may hold one (ADR 0202).
 - Changed: on SQLite, velox writes names in backquotes, as on MySQL, not in
   double quotes. SQLite read a double-quoted name that named no column as a
   string, so a statement against a table without the column, as on a

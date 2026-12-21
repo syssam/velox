@@ -1,11 +1,15 @@
 package gqlcore
 
 import (
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"reflect"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/syssam/velox"
+	_ "modernc.org/sqlite"
 )
 
 // msgpackVectors are msgpack cursors, with their key and their values for
@@ -267,4 +271,20 @@ func FuzzMsgpackCursor(f *testing.F) {
 			}
 		}
 	})
+}
+
+// TestEntgqlCursors: a connection reads entgql's cursors only on a DB
+// given the option, and on every DB derived from it; never on a nil DB.
+func TestEntgqlCursors(t *testing.T) {
+	sqlDB, err := sql.Open("sqlite", "file::memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	plain := velox.Open(velox.SQLite, sqlDB)
+	on := velox.Open(velox.SQLite, sqlDB, velox.WithValue(EntgqlCursorsKey{}, true))
+	if EntgqlCursors(nil) || EntgqlCursors(plain) || !EntgqlCursors(on) || !EntgqlCursors(on.WithoutPolicy("derived")) {
+		t.Errorf("nil %v, plain %v, on %v, derived %v; want false, false, true, true",
+			EntgqlCursors(nil), EntgqlCursors(plain), EntgqlCursors(on), EntgqlCursors(on.WithoutPolicy("derived")))
+	}
 }
