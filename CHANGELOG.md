@@ -18,6 +18,16 @@ version.
 
 ## Unreleased
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+
+- Each module's go.mod names toolchain go1.27.5, which fixes GO-2026-7038
+  (encoding/json) and GO-2026-7052 (net/http's HTTP/2) in the standard
+  library; go1.27.4 has both. It matters when velox is the main module: a
+  program that requires velox builds with its own Go, whose version it
+  chooses.
+
 ## [1.0.0] - 2026-12-21
 
 The first release from this repository. The entries below are the changes
@@ -2527,4 +2537,5 @@ made in it before the release, the v1.0.0-rc.1 tag of 2026-11-27 among them.
 - In GraphQL, re-pointing a one-to-one edge checks the new child first, and is refused
   over a child the caller cannot see.
 
+[1.0.1]: https://github.com/syssam/velox/releases/tag/v1.0.1
 [1.0.0]: https://github.com/syssam/velox/releases/tag/v1.0.0
