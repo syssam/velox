@@ -336,7 +336,7 @@ func batchOf(ctx context.Context, target untyped.Table, e Edge, most int, args a
 		return nil, nil, 0
 	}
 	key := batchKey{typ: typ, field: name, rel: e.rel, target: target.Info(), db: db, most: most, scope: velox.RowScopeFromContext(ctx)}
-	read, ok := readOf(ctx, db, target)
+	read, ok := edgeRead(ctx, db, e.owner.table(), e.rel, target)
 	if !ok {
 		return nil, nil, 0
 	}
@@ -346,6 +346,27 @@ func batchOf(ctx context.Context, target untyped.Table, e Edge, most int, args a
 		return nil, nil, 0
 	}
 	return b, ps, i
+}
+
+// edgeRead is what a caller may see of relation rel of owner, to target, as
+// readOf gives it: target's read, and that of the entity the relation reads
+// through, a join entity or a Via's middle entity, whose Read policy,
+// interceptors and Rewrite hooks also decide which targets each owner
+// holds. Two callers whose middle reads differ do not share a batch.
+func edgeRead(ctx context.Context, db *velox.DB, owner untyped.Table, rel int, target untyped.Table) (string, bool) {
+	read, ok := readOf(ctx, db, target)
+	if !ok {
+		return "", false
+	}
+	mid, through := owner.Through(rel, target)
+	if !through {
+		return read, true
+	}
+	m, ok := readOf(ctx, db, mid)
+	if !ok {
+		return "", false
+	}
+	return read + "\x01" + m, true
 }
 
 // readOf returns the SQL and arguments of a read of target on db under ctx,
@@ -360,12 +381,20 @@ func readOf(ctx context.Context, db *velox.DB, target untyped.Table) (string, bo
 	if err != nil {
 		return "", false
 	}
-	// The text holds LIMIT, as a parameter or, on SQLite, a literal.
+	// The text holds LIMIT, as a parameter or, on SQLite, a literal. Each
+	// argument is written in Go syntax, which quotes a string, also inside
+	// a slice, so two arguments that differ never print alike; a time has
+	// no monotonic reading there. An argument whose Value fails has no key.
 	var b strings.Builder
 	b.WriteString(text)
 	for _, a := range args {
+		if _, ok := a.(driver.Valuer); ok {
+			if _, err := driver.DefaultParameterConverter.ConvertValue(a); err != nil {
+				return "", false
+			}
+		}
 		a = argValue(a)
-		fmt.Fprintf(&b, "\x00%T:%v", a, a)
+		fmt.Fprintf(&b, "\x00%T:%#v", a, a)
 	}
 	return b.String(), true
 }

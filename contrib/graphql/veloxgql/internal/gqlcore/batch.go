@@ -22,9 +22,9 @@ import (
 // waits on its sync.Once alone, inside its source's Wait, and the batch's
 // load may add groups. A
 // waiter does not watch its own context's cancellation: it waits for the
-// load, which runs under the first caller's context. Every resolver of a
-// response shares the request's context, so the load ends when theirs
-// would.
+// load, which runs under the first caller's context. When that context
+// ends first, as a resolver's own timeout can make it, the load's error is
+// not a live caller's: such a caller reads again (Batch).
 type Table struct {
 	mu sync.Mutex
 	// rows maps a row, a *E in an any, to its group and its place in the
@@ -65,13 +65,16 @@ type Group struct {
 }
 
 // Batch is one edge field's read for a group: its rows, read once, and its
-// counts, read once, each with its error, which is every row's.
+// counts, read once, each with its error, which is every row's. A read that
+// ended with its caller's context is read again by a caller whose context
+// is live (live).
 type Batch struct {
 	key  any // what its callers share: the edge, their row scope…; comparable
 	args any // its first caller's arguments
 
-	rows  load[any]
-	count load[[]int64]
+	mu    sync.Mutex // guards rows and count, which live makes and replaces
+	rows  *load[any]
+	count *load[[]int64]
 }
 
 // load is a value read once: the first caller reads it, and the others
@@ -224,14 +227,39 @@ func (g *Group) Batch(field, key, args any) *Batch {
 // other calls wait for it, inside the Wait of ctx's source, and get its
 // result.
 func (b *Batch) Rows(ctx context.Context, load func() (any, error)) (any, error) {
-	return b.rows.get(ctx, load)
+	return live(ctx, &b.mu, &b.rows, load)
 }
 
 // Counts returns the batch's counts, which count reads on the first call;
 // the other calls wait for it, inside the Wait of ctx's source, and get its
 // result.
 func (b *Batch) Counts(ctx context.Context, count func() ([]int64, error)) ([]int64, error) {
-	return b.count.get(ctx, count)
+	return live(ctx, &b.mu, &b.count, count)
+}
+
+// live returns *slot's value, read by read on the first call. When the read
+// failed with its reader's context, canceled or past its deadline, and
+// ctx is live, the reader was another caller, whose context ended first:
+// *slot is replaced by a new load, which this caller reads, once, and
+// which later callers share. A nil *slot is made on the first call.
+func live[T any](ctx context.Context, mu *sync.Mutex, slot **load[T], read func() (T, error)) (T, error) {
+	mu.Lock()
+	if *slot == nil {
+		*slot = &load[T]{}
+	}
+	l := *slot
+	mu.Unlock()
+	v, err := l.get(ctx, read)
+	if err == nil || ctx.Err() != nil || !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		return v, err
+	}
+	mu.Lock()
+	if *slot == l {
+		*slot = &load[T]{}
+	}
+	l = *slot
+	mu.Unlock()
+	return l.get(ctx, read)
 }
 
 // Selected returns compute's result for the field occurrence field (a

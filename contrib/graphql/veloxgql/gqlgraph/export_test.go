@@ -224,3 +224,8 @@ func WithFilterLimits(ctx context.Context, l veloxgql.Limits) context.Context {
 	}
 	return withFilterLimits(ctx, l)
 }
+
+// EdgeRead is edgeRead, what keys an edge's batch.
+func EdgeRead(ctx context.Context, db *velox.DB, owner untyped.Table, rel int, target untyped.Table) (string, bool) {
+	return edgeRead(ctx, db, owner, rel, target)
+}
