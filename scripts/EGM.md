@@ -48,8 +48,10 @@ CI-database compose file and a revive config.
 - `scale-check.sh` builds at `-p=2` unless set; an over-threshold result fails
   on a platform with thresholds (darwin/arm64, linux/amd64) and a platform
   with none is a warning (`[scale-check.sh]`).
-- `release.sh` needs a clean tree and a semver version; it does not itself
-  refuse the forbidden `v0.x` tags (`[release.sh]`).
+- `release.sh` needs a clean tree and a semver version, and refuses every
+  `v0` version before its step runs: the checksum database holds another
+  project's v0.1.0 to v0.3.0 of the module path (`[release.sh]`,
+  [../internal/repocheck/release_test.go:TestReleaseRefusesV0]).
 
 ## Side Effects
 - `ci-local.sh` starts PostgreSQL 18 (127.0.0.1:55432) and MySQL 8.4
