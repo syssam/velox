@@ -636,6 +636,23 @@ func (mu *MutationState) AssignsAll(what string, names []string) bool {
 	return true
 }
 
+// ClearsAll reports whether an update sets every column of names to NULL,
+// as ClearedByName reports it. Every name is checked first: one the entity
+// has no column of is a misuse, recorded as what's, whatever the others.
+func (mu *MutationState) ClearsAll(what string, names []string) bool {
+	for _, n := range names {
+		if _, err := mu.column(what, n); err != nil {
+			return false
+		}
+	}
+	for _, n := range names {
+		if !mu.ClearedByName(n) {
+			return false
+		}
+	}
+	return true
+}
+
 // ClearedByName reports whether an update sets the column of the given name
 // to NULL: a SetNull, a Set of nil, or a Save of a nil field. It is false on
 // an insert and a delete. A name the entity has no column of is a misuse.

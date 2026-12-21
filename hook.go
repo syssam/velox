@@ -177,14 +177,7 @@ func HasColumns(names ...string) Condition {
 // hook.HasClearedFields is. A name the entity has no column of is a
 // misuse that fails the write.
 func HasCleared(names ...string) Condition {
-	return func(_ context.Context, m *Mutation) bool {
-		for _, n := range names {
-			if !m.Cleared(n) {
-				return false
-			}
-		}
-		return true
-	}
+	return func(_ context.Context, m *Mutation) bool { return m.mu.ClearsAll("HasCleared", names) }
 }
 
 // Reject returns the hook that refuses the given kinds of write, as ent's

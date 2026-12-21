@@ -66,7 +66,7 @@ func JSONNode(col int32, p JSONPath, leaf Node) Node {
 // check refuses an empty path but a length's, and a key that is empty or
 // holds a double quote, a backslash or a control character: MySQL's and
 // SQLite's paths quote each key in double quotes, and SQLite's has no escape
-// inside them.
+// inside them. A key that is not valid UTF-8 names no JSON member.
 func (p JSONPath) check() error {
 	if len(p.Keys) == 0 && p.Kind != JSONKindLen {
 		return fmt.Errorf("velox: a JSON path needs at least one key")
@@ -74,6 +74,9 @@ func (p JSONPath) check() error {
 	for _, k := range p.Keys {
 		if k == "" || strings.ContainsAny(k, `"\`) || strings.IndexFunc(k, unicode.IsControl) >= 0 {
 			return fmt.Errorf("velox: JSON path key %q: a key may not be empty or hold a double quote, a backslash or a control character", k)
+		}
+		if !utf8.ValidString(k) {
+			return fmt.Errorf("velox: JSON path key %q is not valid UTF-8", k)
 		}
 	}
 	return nil
@@ -232,12 +235,8 @@ func (w *writer) containDoc(col int32, p JSONPath, v any) {
 	var b strings.Builder
 	b.Grow(len(leaf) + 6*len(p.Keys))
 	for _, k := range p.Keys {
-		// check refused a key holding a quote, a backslash or a control
-		// character, so the rest is written as it is.
-		if !utf8.ValidString(k) {
-			w.fail(fmt.Errorf("velox: %s: JSON path key %q is not valid UTF-8", w.in.Name, k))
-			return
-		}
+		// check refused a key holding a quote, a backslash, a control
+		// character or bytes that are not UTF-8, so it is written as it is.
 		b.WriteString(`{"`)
 		b.WriteString(k)
 		b.WriteString(`":`)

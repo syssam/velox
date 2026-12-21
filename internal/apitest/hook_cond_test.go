@@ -110,6 +110,8 @@ func TestHookConditionUnknownColumn(t *testing.T) {
 	}{
 		{"HasColumns", `HasColumns("totl"): no column "totl"`, velox.HasColumns("total", "totl")},
 		{"HasCleared", `Cleared("totl"): no column "totl"`, velox.HasCleared("totl")},
+		// A name after one the write does not clear is still checked.
+		{"HasCleared after an uncleared name", `HasCleared("totl"): no column "totl"`, velox.HasCleared("paid_at", "totl")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := &fakeconn.Exec{}

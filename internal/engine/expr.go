@@ -196,6 +196,15 @@ func newExprText(text string, slots []ExprSlot, args []any, raw bool) (*exprData
 		}
 		return nil, fmt.Errorf("velox: Expr %q has %d ?, and %d arguments", text, n, len(slots))
 	}
+	values := 0
+	for _, s := range slots {
+		if s.Term == nil && s.Col < 0 {
+			values++
+		}
+	}
+	if values != len(args) {
+		return nil, fmt.Errorf("velox: Expr %q has %d places for values, and %d values", text, values, len(args))
+	}
 	d := &exprData{parts: strings.Split(text, "?"), slots: slots, args: args, window: window}
 	for _, s := range slots {
 		d.rel = d.rel || s.Term != nil && hasRel(*s.Term)
