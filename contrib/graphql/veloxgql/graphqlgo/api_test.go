@@ -15,6 +15,8 @@ import (
 // the API edits this list.
 var publicAPI = []string{
 	"ErrorPresenter",
+	"OnCanceled",
+	"PresenterOption",
 	"Scalars",
 	"ScalarsOnly",
 }

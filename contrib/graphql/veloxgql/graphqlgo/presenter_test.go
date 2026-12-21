@@ -40,6 +40,13 @@ func TestErrorPresenter(t *testing.T) {
 		{"engine's", graphql.Errorf("Cannot query field \"x\"").WithCode(graphql.CodeValidationFailed), graphql.CodeValidationFailed, "Cannot query field \"x\"", false},
 		{"engine's wrapping", &graphql.Error{Message: "operation exceeded its timeout", Err: driver, Extensions: map[string]any{"code": graphql.CodeOperationTimeout}}, graphql.CodeOperationTimeout, "operation exceeded its timeout", false},
 		{"gqlparser's", gqlerror.Errorf("Syntax Error"), "", "Syntax Error", false},
+		// As gqlgenx: a coded error joined with a driver's is shown, and the
+		// driver's logged; an application's GraphQL error wrapped is still
+		// its message; and a gqlerror that wraps an error is that error, not
+		// its message.
+		{"joined", errors.Join(gqlgraph.InputErrorf("bad"), driver), "BAD_USER_INPUT", "bad", true},
+		{"wrapped graphql error", fmt.Errorf("create: %w", graphql.Errorf("bad title").WithCode("BAD_USER_INPUT")), "BAD_USER_INPUT", "bad title", false},
+		{"gqlerror wrapping", &gqlerror.Error{Message: "secret", Err: driver}, "INTERNAL_SERVER_ERROR", "internal error", true},
 	} {
 		logged = nil
 		out := p(context.Background(), c.err)
@@ -357,4 +364,25 @@ func TestCodedErrorDefaultPresenter(t *testing.T) {
 			t.Errorf("DefaultErrorPresenter(%v) extensions = %v, want code BAD_USER_INPUT", err, got.Extensions)
 		}
 	}
+}
+
+// TestPresenterOnCanceled: OnCanceled sends an error that is only the
+// cancellation of the request to its function, as gqlgenx's does; the zero
+// PresenterOption panics.
+func TestPresenterOnCanceled(t *testing.T) {
+	var canceled, logged int
+	p := graphqlgo.ErrorPresenter(func(context.Context, error) { logged++ },
+		graphqlgo.OnCanceled(func(context.Context, error) { canceled++ }))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = p(ctx, fmt.Errorf("select: %w", context.Canceled))
+	if canceled != 1 || logged != 0 {
+		t.Errorf("canceled %d, logged %d; want 1, 0", canceled, logged)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("the zero PresenterOption did not panic")
+		}
+	}()
+	graphqlgo.ErrorPresenter(nil, graphqlgo.PresenterOption{})
 }
