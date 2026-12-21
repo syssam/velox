@@ -129,6 +129,14 @@ GetOrCreate", as an upsert fails when its conditions hide the conflicting
 row ([0111](0111-upsert-setters-hook-conditions-tx-hooks.md)). It is not
 `ErrNotFound`: the row is there, and an insert of it cannot succeed.
 
+Since 2026-12-21 a read past the policies tells that row from one this
+transaction cannot see at all: deleted after the insert met it, or, under
+PostgreSQL's REPEATABLE READ or SERIALIZABLE, committed after the
+snapshot. That fails with an error matching `ErrNotFound` that says to run
+it again; it was a `*PolicyError` too, a denial with no policy behind it.
+And a key column that holds NULL until a hook fills it skips the first
+read rather than failing it.
+
 This reveals that a row with that key exists, as an upsert's error does,
 and as the unique violation of a plain insert does. velox does not hide it:
 no write can, since the database refuses the second row.

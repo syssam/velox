@@ -43,16 +43,20 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	for _, a := range s.Set {
 		SetElem(fieldAddr(in, p, a.Column), a.Value)
 	}
-	ps, err := keyConds(infoTable(in), in, p, cf)
-	if err != nil {
-		return false, err
-	}
-	if found, err := lookup(ctx, tx, in, p, ps, false); err != nil || found {
+	// The first read takes p's values before the hooks. A key column one of
+	// them fills, as a scope fills org_id, may hold NULL until then, and
+	// NULL matches no row: the insert and the read after it, which take the
+	// values as the hooks left them, decide.
+	if ps, err := keyConds(infoTable(in), in, p, cf); err == nil {
+		if found, err := lookup(ctx, tx, in, p, ps, false); err != nil || found {
+			return false, err
+		}
+	} else if !tx.HasHooks(in) {
 		return false, err
 	}
 	var sent bool
 	var n int64
-	err = Insert(ctx, tx, in, s, []unsafe.Pointer{p}, GetOrCreateConflict(tx, cf), false, func(ctx context.Context, db *DB, mu *MutationState) error {
+	err := Insert(ctx, tx, in, s, []unsafe.Pointer{p}, GetOrCreateConflict(tx, cf), false, func(ctx context.Context, db *DB, mu *MutationState) error {
 		sent = true
 		err := send(ctx, db, mu)
 		n = mu.Affected
@@ -79,34 +83,34 @@ func GetOrCreate(ctx context.Context, db *DB, in *EntityInfo, p unsafe.Pointer, 
 	// the latest version.
 	lock := tx.D == MySQL && tx.InTx
 	// The key conditions take p's values as the hooks left them.
-	if ps, err = keyConds(infoTable(in), in, p, cf); err != nil {
+	ps, err := keyConds(infoTable(in), in, p, cf)
+	if err != nil {
 		return false, err
 	}
 	found, err := lookup(ctx, tx, in, p, ps, lock)
 	if err != nil || found {
 		return false, err
 	}
-	if dup != nil {
-		// MySQL's duplicate may be another unique key's: the row of cf's
-		// columns, hidden or not, tells them apart.
-		if ok, err := exists(ctx, tx, in, ps, lock); err != nil || !ok {
-			return false, cmpErr(err, dup)
-		}
+	// The row the insert met, read past the policies: hidden, it is a
+	// denial. Absent, the insert met a row this read cannot see at all --
+	// deleted since, or, under PostgreSQL's REPEATABLE READ or
+	// SERIALIZABLE, committed after this transaction's snapshot -- or, on
+	// MySQL, its duplicate was another unique key's.
+	ok, err := exists(ctx, tx, in, ps, lock)
+	switch {
+	case err != nil:
+		return false, err
+	case ok:
+		return false, &PolicyError{Entity: in.Name, Op: OpInsert, Err: errHiddenGetOrCreate}
+	case dup != nil:
+		return false, dup
 	}
-	return false, &PolicyError{Entity: in.Name, Op: OpInsert, Err: errHiddenGetOrCreate}
+	return false, fmt.Errorf("velox: %s: GetOrCreate: the insert met a row this transaction cannot read, deleted since or committed after its snapshot; run it again: %w", in.Name, ErrNotFound)
 }
 
 // errHiddenGetOrCreate is why a GetOrCreate whose insert met a row its
 // reads cannot see fails.
 var errHiddenGetOrCreate = errors.New("the existing row is hidden from this GetOrCreate")
-
-// cmpErr is err, or dup when err is nil.
-func cmpErr(err, dup error) error {
-	if err != nil {
-		return err
-	}
-	return dup
-}
 
 // checkGetOrCreate refuses a GetOrCreate that cannot be told apart from
 // another insert, before anything runs: one of no single row, without

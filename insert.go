@@ -434,14 +434,20 @@ func (q InsertQuery[E]) Exec[_ Lazy[E]](ctx context.Context) error {
 // insert hooks have then run. It inserts once at most, and opens no
 // transaction: each step is one statement.
 //
-// The second read failing to see the row fails with a *PolicyError, as an
-// upsert whose conditions hide the conflicting row does: the row exists,
-// and the Read policy, an interceptor or a filter hides it. A soft-deleted
-// row whose unique key is not partial is such a row. A unique violation on
-// another key is returned as it is.
+// The second read failing to see a row that exists fails with a
+// *PolicyError, as an upsert whose conditions hide the conflicting row
+// does: the Read policy, an interceptor or a filter hides it. A
+// soft-deleted row whose unique key is not partial is such a row. A row
+// that does not exist for this transaction at all, deleted since the
+// insert met it or, under PostgreSQL's REPEATABLE READ or SERIALIZABLE,
+// committed after its snapshot, fails with an error that matches
+// ErrNotFound; running GetOrCreate again, in a new transaction, finds or
+// inserts it. A unique violation on another key is returned as it is.
 //
 // OnConflict's columns must be the primary key or a unique index of the
-// entity, in any order, and none may hold NULL. GetOrCreate fails before
+// entity, in any order, and none may hold NULL once the hooks have run;
+// a column that holds NULL until a hook fills it skips the first read.
+// GetOrCreate fails before
 // anything is sent without them, after Update, UpdateAll, UpdateSet,
 // UpdateWhere, DoNothing or OnConstraint, on an InsertAll or an
 // InsertBulk, and with an edge setter, which a row it finds would not get.
