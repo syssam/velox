@@ -6,6 +6,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"maps"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
@@ -295,30 +296,44 @@ func constInt(info *types.Info, x ast.Expr) (int, bool) {
 }
 
 // descriptors reads the package's velox.Descriptor literals, by entity.
-// An entity with two literals, or one the check cannot read, has none.
+// An entity with two literals, or one the check cannot read, has none. A
+// literal in a test file counts only for an entity that the package's
+// other files do not describe: a test's own Descriptor does not hide the
+// package's from the test variant.
 func descriptors(pass *analysis.Pass) map[*types.TypeName]*entityDesc {
 	out := map[*types.TypeName]*entityDesc{}
 	seen := map[*types.TypeName]bool{}
-	for _, f := range pass.Files {
-		ast.Inspect(f, func(n ast.Node) bool {
-			lit, ok := n.(*ast.CompositeLit)
-			if !ok {
-				return true
+	var own map[*types.TypeName]bool
+	for _, test := range []bool{false, true} {
+		if test {
+			own = maps.Clone(seen)
+		}
+		for _, f := range pass.Files {
+			if strings.HasSuffix(pass.Fset.File(f.Pos()).Name(), "_test.go") != test {
+				continue
 			}
-			e := descriptorEntity(pass.TypesInfo.TypeOf(lit))
-			if e == nil || e.Obj().Pkg() != pass.Pkg {
-				return true
-			}
-			if seen[e.Obj()] {
-				delete(out, e.Obj())
+			ast.Inspect(f, func(n ast.Node) bool {
+				lit, ok := n.(*ast.CompositeLit)
+				if !ok {
+					return true
+				}
+				e := descriptorEntity(pass.TypesInfo.TypeOf(lit))
+				if e == nil || e.Obj().Pkg() != pass.Pkg {
+					return true
+				}
+				switch {
+				case own[e.Obj()]:
+				case seen[e.Obj()]:
+					delete(out, e.Obj())
+				default:
+					seen[e.Obj()] = true
+					if d := readDescriptor(pass.TypesInfo, e, lit); d != nil {
+						out[e.Obj()] = d
+					}
+				}
 				return false
-			}
-			seen[e.Obj()] = true
-			if d := readDescriptor(pass.TypesInfo, e, lit); d != nil {
-				out[e.Obj()] = d
-			}
-			return false
-		})
+			})
+		}
 	}
 	return out
 }
