@@ -17,116 +17,30 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ## Unreleased
 
-- Changed: a GraphQL connection reads a cursor an entgql server wrote (a
-  msgpack cursor) only on a DB with `veloxgql.WithEntgqlCursors()`. Without
-  it such a cursor fails with `ErrBadCursor`. An application moving from
-  entgql gives its DB the option while its clients may hold one (ADR 0202).
-- Changed: on SQLite, velox writes names in backquotes, as on MySQL, not in
-  double quotes. SQLite read a double-quoted name that named no column as a
-  string, so a statement against a table without the column, as on a
-  database not yet migrated, read wrong rows instead of failing: a Count
-  filtered by a dropped column returned 0. It now fails with `no such
-  column`. SQLite SQL text and fingerprints change (ADR 0201).
-- Fixed: on SQLite, a migration changing a `real` or `numeric` column to
-  `integer` was planned as keeping its values. SQLite kept `1.5` as a REAL,
-  which the field's Go integer then failed to read on every row; it is now
-  refused as `alter-type`, as on PostgreSQL and MySQL (ADR 0026).
-- Fixed: a batched edge connection in veloxgql read under the context
-  Paginate was given, not the reading one: a resolver's deferred cancel
-  failed the edge, and the reader's deadline did not bound it. It reads as
-  a plain connection does, under the reader's cancellation with
-  Paginate's values (ADR 0172).
+1.0.0 will be the first release from this repository.
 
-- Changed: `velox.Reject()` with no op panics when the hook is built, as
-  `On` does; it rejected nothing. The docs of `AllowUnbounded` (WithMaxLimit
-  bounds only a Limit the query sets) and `Save` (a column named twice is
-  written once) say what the code does; `coming-from-ent.md` notes that a
-  mixin policy's `Allow` does not skip the entity's rules, as it does in ent.
+### Added
+
 - `velox.ParseJSONTextTime(s)` reports whether `Text(...).Time()` reads a
   string, by the same rule, and returns the instant it spells, so that an
   application can refuse a value every condition would read as NULL, such
   as a fraction of ten digits (ADR 0165, amended).
-- Fixed: a capped read (`MaxRows`, `WithMaxRows`), or one under an
-  `Around` hook, lost the driver's column types for its order values. On
-  PostgreSQL through `database/sql` a numeric value was kept as text, and
-  on MySQL a DECIMAL or a text value as bytes, so the next page refused the
-  cursor of an ordering by a typed expression: `Text(...).Number()`, a JSON
-  `Number()`, a `Decimal()` expression or text. An ordering by a column
-  reads no order values and was not affected.
-- Fixed: on PostgreSQL, a `Text(...).Time()` condition binds its time as
-  text cast to `timestamptz`, as the held text is cast. A stored time with
-  seven to nine fraction digits now matches the `time.Time` it spells:
-  PostgreSQL rounds the stored side to the microsecond, and pgx cut the
-  bound one. A bound time outside the years such a path holds is moved
-  within them (ADR 0165, amended): a year past 9999 no longer fails on
-  MySQL, nor the zero `time.Time` under `interpolateParams`, and on SQLite
-  a year past 9999 no longer sorts before the held times.
-- `graphql.OrderUnguarded` is removed: an `OrderField` (or `OrderVia`) on a
-  field or edge with an application directive opts it in, as in entgql, and
-  is no longer refused (ADR 0185, amended).
 - `graphql.DefaultOrder(graphql.Desc)` sets the direction of an entity's
   default order, by its key, as entgql's `DefaultXOrder`: a connection with
   no `orderBy` lists the newest first, and one ordered by another field
   breaks its ties newest first. Generated code of an entity without it is
   unchanged.
-- A GraphQL connection whose `orderBy` ends on the key, as
-  `[{STATUS, ASC}, {ID, DESC}]`, adds no key term after it, as entgql: its
-  SQL and cursors drop the redundant `id ASC`. A cursor taken under such an
-  order before this change is refused once as taken under another order.
-- contrib/graphql requires the latest `github.com/syssam/graphql-go`. A
-  subscription source function's error now passes through
-  `graphqlgo.ErrorPresenter` like any other: a driver's text is logged, and
-  the client gets "internal error".
-- velox-graphql's `orderfields=all` leaves a field with an application
-  directive out of the order enum unless its own `graphql.OrderField` lists
-  it: the cursors carry the value and the order reveals it (ADR 0185,
-  amended).
 - veloxvet's `handles` check reports an edge setter velox refuses for the
   edge's kind, with velox's error: any setter of a Via, `Set` of a
   many-to-many edge, `Add` of an edge whose key is on the owner's row,
   and the like. It also reports an assignment to a generated handle
   variable or its fields from another package. `//velox:handle-ok`
   waives a report (ADR 0200).
-- A program that uses one entity of a package with behaviour no longer
-  links every entity of the package. An entity's descriptor names a table
-  of the entities its own and its mixins' behaviour name by a constant in
-  `HasEdge`, `HasEdgeWith`, `FieldInSelect` and `FieldInSelectRaw`, or no
-  table. velox-gen gives every descriptor the table of every entity, as
-  before, when it cannot tell what some behaviour names: a name it cannot
-  read, or code it does not see in a package that imports velox. A
-  condition by name in application code finds only the entities that
-  table holds, unless the program calls the new
-  `velox.LinkEntities[E]()`, which links every entity of E's package for
-  such names; the typed `Rel.Has` and `Rel.HasWith` need neither. Each
-  entity's new `VeloxEntities` method returns the table of every entity,
-  for `velox.Entities` and `veloxtest.Create` (ADR 0199).
-  `velox.GeneratedCodeIsVersion36` replaces Version35.
-- A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
-  `AfterRollback` functions of savepoints that rolled back (ADR 0111).
-- A generated connection skips a nil term of `orderBy`, which Go code can
-  pass, where it panicked. A generated `Setters` sizes its slice for its
-  input's fields. `PaginateQuery`'s doc says q may be ordered by
-  expressions and the node's own columns (ADR 0166).
-  `veloxgql.GeneratedCodeIsVersion35` replaces Version34.
-- velox-gen checks the column names of `Mutation.Cleared`,
-  `velox.HasColumns` and `velox.HasCleared`, and checks each variable of
-  `var a, b = x, y` by its own value. `velox.HasColumns` of a name the
-  entity has no column of fails the write, as `HasCleared` does.
-- velox-gen refuses a JSON or bytes field whose `Default` marshals to JSON
-  that does not decode into the field's type ("Default does not decode"),
-  where the generated default was the zero value.
-- veloxotel's `RecordMetricFingerprint` leaves the fingerprint off raw
-  SQL's metric points. veloxvet's zerodefault reports a zero set after the
-  insert in a loop that reaches it on the next pass.
 - `veloxgql.WithoutNarrowing()` makes generated connections and edges read
   every column, as an application needs whose own resolvers, directives or
   hooks read columns a client may not select; edges still batch.
   `veloxgql.Narrows(db)` reports it. An explicit `gqlgraph.Narrow` still
   narrows (ADR 0197).
-- `gqlgraph.EdgeIDField(f, field, col, o)` no longer takes the edge and its
-  target, which it never read. velox-graphql no longer writes `Edge` and
-  `Target` in a `WhereEdgeID` entry of `WhereFields`.
-  `veloxgql.GeneratedCodeIsVersion34` replaces Version33.
 - `veloxtest.Create[E](t, ctx, db, setters...)` inserts a row for a test
   with every NOT NULL column no setter names filled with a value that passes
   its validators, and a new row for each required to-one relation. A hook's
@@ -161,13 +75,6 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   whether it inserted. A concurrent insert of the key is kept and read, so
   racing callers get one row. A row the Read conditions hide fails with a
   `*PolicyError`. `untyped.TableInsert.GetOrCreate` is the same (ADR 0195).
-- velox-graphql no longer writes `func (*E) NarrowIn`: `Narrow` reads a field
-  that returns an interface or a union, such as a federation subgraph's
-  `_entities`, when graphql-go says the type is one of its possible types.
-  `gqlgraph.NarrowIn` and `gqlcore.SelectedIn` go (ADR 0190). Replace
-  `NarrowIn` with `Narrow`. `veloxgql.GeneratedCodeIsVersion33` replaces
-  Version32. Needs a graphql-go with `Selection.Includes`. Under gqlgen,
-  `Narrow` reads such a field when a fragment names the type.
 - velox-graphql writes `func (*E) Narrow` and `NarrowIn` for each type: a query
   the application writes itself reads only the columns the field being
   resolved selects, as a connection's does. `NarrowIn` is for a field that
@@ -176,52 +83,11 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   query outside a field, reads every column (ADR 0189). New:
   `gqlgraph.Narrow` and `NarrowIn`, `untyped.QueryColumns`.
   `veloxgql.GeneratedCodeIsVersion32` replaces Version31.
-- velox-gen writes a one-case `switch` in a Descriptor, in `FieldPtr`,
-  `EdgeFieldPtr` and `Check`, as an `if`, which gocritic's `singleCaseSwitch`
-  asks for. `velox.GeneratedCodeIsVersion33` replaces Version32. Regenerate
-  with the new `velox-gen`: code that names the old constant does not compile
-  against the new runtime.
-- A batch's reader unparks the goroutines that wait for its read before it
-  wakes them, as graphql-go's wave coordinator asks, so a loader's wave no
-  longer flushes early while a woken waiter has yet to run.
-- A relation's `Set`, `Add` and `Remove` take keys of the target's key
-  type, inferred from its `VeloxKey` as `IDs` infers it (ADR 0188):
-  `Posts.Tags.Add(ids...)` with `ids []int64` compiles, and `Add(ids)`
-  without `...`, an entity or a key of another type does not. Untyped
-  constants, `Add(1, 2)`, still compile. A `[]any` of keys becomes the
-  typed slice. A hand-written entity used as an edge target needs
-  `VeloxKey`. `gqlgraph.IDs` returns `[]K`. Generated code does not change.
 - `velox.Options(opts...)` is one Option that applies opts in order; a zero
   Option in opts panics at the call. `veloxotel.Options(cfg) []velox.Option`
   is now `veloxotel.Option(cfg) velox.Option`: pass `veloxotel.Option(cfg)`,
   not `veloxotel.Options(cfg)...`, and `append(veloxotel.Options(cfg), x)...`
   becomes `veloxotel.Option(cfg), x`.
-- velox-graphql: the option `gqlgenx=blank` is now `gqlgenx=linked`, as it
-  says the server links `gqlgenx` itself, by a blank import or a call such
-  as `gqlgenx.Harden`, and not only by a blank import. `gqlgenx=blank` is
-  refused with a message that names `linked`.
-- velox-graphql: under gqlgen each edge it generates carries
-  `@goField(batched: true)` in the SDL, and `@goField` declares `batched`.
-  `gqlgenx.Cost` counts such an edge's statement once for its level, as a
-  batch reads it, and a field of an object type without it, an application's
-  resolver, once for each row of its parent, with every statement below it.
-  Before, `Post.preview` resolved by the application under two pages of 100
-  cost 100 statements where it sends 10000. Regenerate the SDL: an edge of an
-  older SDL is counted as the application's. The Go is unchanged, so
-  `veloxgql.GeneratedCodeIsVersion31` stays.
-- velox-graphql, for gqlgen, refuses to generate when it finds no gqlgen
-  configuration for the generated package, or no module that holds the
-  package, as it refuses one that binds nothing from `gqlgenx`: a server
-  that does not link `gqlgenx` reads every edge a row at a time. It finds the
-  package's module among the go.work's modules too. `gqlgenx=linked` says the
-  server links `gqlgenx` itself and skips the check.
-- veloxgql: `node(id:)` and `nodes(ids:)` find their cached lookup plan by
-  the list's types, so a list built for each request hits the cache.
-
-- `Rel.HasWith` (and `Has`) and a column's `InSelect` resolve a condition by
-  name among their conditions (`velox.FieldEQ`, `FieldInSelectRaw`…) against
-  the target. Before, the statement failed with "a condition of unknown kind".
-  `Rel.Is` resolves one against the joined target, not the query's entity.
 - velox-graphql: a connection takes `after` with `before`, `first` with
   `before` and `last` with `after`, as entgql and veloxe do and the Relay
   spec's algorithm says: the page is the first or the last rows of the
@@ -238,16 +104,6 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   `OrderField` asks. A schema with such an order field gets the new order
   values in its SDL and `*_gql.go` on regeneration; velox's entity code and
   every other schema's output are unchanged (decision 0186).
-- velox-graphql: a field with an application directive that has where
-  predicates or an order value is no longer warned of. Filtering and ordering
-  by it is the application's access control, as under entgql. The refusal of
-  `graphql.OrderField` on such a field without `graphql.OrderUnguarded` stays;
-  under `orderfields=all` `OrderUnguarded` now changes nothing. No output
-  changes (decision 0185).
-- velox-graphql: `graphql.Resolvers` on a schema whose type `graphql.Skip`
-  leaves out is no longer warned of. A mixin's resolvers reach every schema
-  that uses the mixin, and a skipped one did not ask for them. No output
-  changes.
 - `ErrNoTx` and `ErrAdoptedTx` tell why `AfterCommit`, `BeforeCommit` and
   `AfterRollback` refused (`ErrNoTx`: not a running transaction's DB, which
   does not mean committed), and `ErrNoTx` is the locking read's refusal outside
@@ -255,17 +111,6 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
   whether a DB is a transaction's. `velox.AsConstraintError` returns the
   `*ConstraintError` that `IsConstraintError` recognizes, including a driver's
   raw one (decision 0184).
-- `AfterCommit`, `BeforeCommit` and `AfterRollback` take the context first:
-  `velox.AfterCommit(ctx, db, fn)`. The DB that began a transaction queues on
-  it under the context its `fn` got, on the savepoint under a savepoint's, as
-  its statements join it; any other DB or context is as before (decision
-  0184, which also lifts 0100's choice of the `*DB` alone).
-- `velox.On` and `velox.Before` are kept out of line, so a package that lists
-  hooks no longer carries a copy of their closures at each call: the
-  schema package of the compile-cost test shrinks by about 40 KB, and the
-  recorded bounds in `internal/repocheck` are tightened to hold it.
-- `velox.On` and `velox.Before` panic when given no op, as they ran on no
-  write before (decision 0184).
 - veloxvet's `LockTx` analyzer (`locktx`), off unless `-locktx.enable` is
   given, reports a locking read (`ForUpdate`, `ForShare`) whose handle is
   not provably a transaction's: a struct field, a package variable, a
@@ -280,26 +125,9 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 - `TxCancelOnEnd` cancels fn's context, and a nested Tx's, when its
   transaction ends, with the cause `ErrTxEnded`, so a statement a goroutine
   sends after the end fails; the default is unchanged (decision 0182).
-
-- `TxRetrySerializable` is `TxRetryRolledBack`, and it also runs the
-  transaction again after a lost or refused connection at BEGIN or in one of
-  its statements, as the server rolls that transaction back (decision 0180).
 - `velox.Deferred`: a filter and write hooks that a DB installs at open and
   is given later, once, with `Set`; until then every statement fails with
   `ErrNotReady` (decision 0181).
-- `Query.All` and `RawQuery.All` return a `[]*E`, `Many.Get` a `[]*T`,
-  `LoadedMany` takes a `[]*T` and `LoadEach` returns a `[][]*T`, as ent's reads
-  do; they used `[]E` and `[]T` (decision 0179).
-
-- `Query.Count`, `UpdateQuery.Exec` and `DeleteQuery.Exec` return an `int`, as
-  ent's do, and so do the untyped package's `Count` and `Exec`,
-  `Mutation.Affected` and `Mutation.SetAffected`; they used an `int64`
-  (decision 0178).
-
-1.0.0 will be the first release from this repository.
-
-### Added
-
 - `velox.WithHeldWaitLimit(d)` makes such a wait fail with `ErrConnHeld`,
   which names the holder, after d. `veloxtest.Open` sets 5 seconds, so a
   test that reads around its own Tx fails where it hung.
@@ -1233,6 +1061,125 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ### Changed
 
+- A GraphQL connection reads a cursor an entgql server wrote (a
+  msgpack cursor) only on a DB with `veloxgql.WithEntgqlCursors()`. Without
+  it such a cursor fails with `ErrBadCursor`. An application moving from
+  entgql gives its DB the option while its clients may hold one (ADR 0202).
+- On SQLite, velox writes names in backquotes, as on MySQL, not in
+  double quotes. SQLite read a double-quoted name that named no column as a
+  string, so a statement against a table without the column, as on a
+  database not yet migrated, read wrong rows instead of failing: a Count
+  filtered by a dropped column returned 0. It now fails with `no such
+  column`. SQLite SQL text and fingerprints change (ADR 0201).
+- `velox.Reject()` with no op panics when the hook is built, as
+  `On` does; it rejected nothing. The docs of `AllowUnbounded` (WithMaxLimit
+  bounds only a Limit the query sets) and `Save` (a column named twice is
+  written once) say what the code does; `coming-from-ent.md` notes that a
+  mixin policy's `Allow` does not skip the entity's rules, as it does in ent.
+- A GraphQL connection whose `orderBy` ends on the key, as
+  `[{STATUS, ASC}, {ID, DESC}]`, adds no key term after it, as entgql: its
+  SQL and cursors drop the redundant `id ASC`. A cursor taken under such an
+  order before this change is refused once as taken under another order.
+- contrib/graphql requires the latest `github.com/syssam/graphql-go`. A
+  subscription source function's error now passes through
+  `graphqlgo.ErrorPresenter` like any other: a driver's text is logged, and
+  the client gets "internal error".
+- velox-graphql's `orderfields=all` leaves a field with an application
+  directive out of the order enum unless its own `graphql.OrderField` lists
+  it: the cursors carry the value and the order reveals it (ADR 0185,
+  amended).
+- A program that uses one entity of a package with behaviour no longer
+  links every entity of the package. An entity's descriptor names a table
+  of the entities its own and its mixins' behaviour name by a constant in
+  `HasEdge`, `HasEdgeWith`, `FieldInSelect` and `FieldInSelectRaw`, or no
+  table. velox-gen gives every descriptor the table of every entity, as
+  before, when it cannot tell what some behaviour names: a name it cannot
+  read, or code it does not see in a package that imports velox. A
+  condition by name in application code finds only the entities that
+  table holds, unless the program calls the new
+  `velox.LinkEntities[E]()`, which links every entity of E's package for
+  such names; the typed `Rel.Has` and `Rel.HasWith` need neither. Each
+  entity's new `VeloxEntities` method returns the table of every entity,
+  for `velox.Entities` and `veloxtest.Create` (ADR 0199).
+  `velox.GeneratedCodeIsVersion36` replaces Version35.
+- velox-gen checks the column names of `Mutation.Cleared`,
+  `velox.HasColumns` and `velox.HasCleared`, and checks each variable of
+  `var a, b = x, y` by its own value. `velox.HasColumns` of a name the
+  entity has no column of fails the write, as `HasCleared` does.
+- velox-gen refuses a JSON or bytes field whose `Default` marshals to JSON
+  that does not decode into the field's type ("Default does not decode"),
+  where the generated default was the zero value.
+- veloxotel's `RecordMetricFingerprint` leaves the fingerprint off raw
+  SQL's metric points. veloxvet's zerodefault reports a zero set after the
+  insert in a loop that reaches it on the next pass.
+- `gqlgraph.EdgeIDField(f, field, col, o)` no longer takes the edge and its
+  target, which it never read. velox-graphql no longer writes `Edge` and
+  `Target` in a `WhereEdgeID` entry of `WhereFields`.
+  `veloxgql.GeneratedCodeIsVersion34` replaces Version33.
+- velox-gen writes a one-case `switch` in a Descriptor, in `FieldPtr`,
+  `EdgeFieldPtr` and `Check`, as an `if`, which gocritic's `singleCaseSwitch`
+  asks for. `velox.GeneratedCodeIsVersion33` replaces Version32. Regenerate
+  with the new `velox-gen`: code that names the old constant does not compile
+  against the new runtime.
+- A relation's `Set`, `Add` and `Remove` take keys of the target's key
+  type, inferred from its `VeloxKey` as `IDs` infers it (ADR 0188):
+  `Posts.Tags.Add(ids...)` with `ids []int64` compiles, and `Add(ids)`
+  without `...`, an entity or a key of another type does not. Untyped
+  constants, `Add(1, 2)`, still compile. A `[]any` of keys becomes the
+  typed slice. A hand-written entity used as an edge target needs
+  `VeloxKey`. `gqlgraph.IDs` returns `[]K`. Generated code does not change.
+- velox-graphql: the option `gqlgenx=blank` is now `gqlgenx=linked`, as it
+  says the server links `gqlgenx` itself, by a blank import or a call such
+  as `gqlgenx.Harden`, and not only by a blank import. `gqlgenx=blank` is
+  refused with a message that names `linked`.
+- velox-graphql: under gqlgen each edge it generates carries
+  `@goField(batched: true)` in the SDL, and `@goField` declares `batched`.
+  `gqlgenx.Cost` counts such an edge's statement once for its level, as a
+  batch reads it, and a field of an object type without it, an application's
+  resolver, once for each row of its parent, with every statement below it.
+  Before, `Post.preview` resolved by the application under two pages of 100
+  cost 100 statements where it sends 10000. Regenerate the SDL: an edge of an
+  older SDL is counted as the application's. The Go is unchanged, so
+  `veloxgql.GeneratedCodeIsVersion31` stays.
+- velox-graphql, for gqlgen, refuses to generate when it finds no gqlgen
+  configuration for the generated package, or no module that holds the
+  package, as it refuses one that binds nothing from `gqlgenx`: a server
+  that does not link `gqlgenx` reads every edge a row at a time. It finds the
+  package's module among the go.work's modules too. `gqlgenx=linked` says the
+  server links `gqlgenx` itself and skips the check.
+- veloxgql: `node(id:)` and `nodes(ids:)` find their cached lookup plan by
+  the list's types, so a list built for each request hits the cache.
+- velox-graphql: a field with an application directive that has where
+  predicates or an order value is no longer warned of. Filtering and ordering
+  by it is the application's access control, as under entgql. The refusal of
+  `graphql.OrderField` on such a field without `graphql.OrderUnguarded` stays;
+  under `orderfields=all` `OrderUnguarded` now changes nothing. No output
+  changes (decision 0185).
+- velox-graphql: `graphql.Resolvers` on a schema whose type `graphql.Skip`
+  leaves out is no longer warned of. A mixin's resolvers reach every schema
+  that uses the mixin, and a skipped one did not ask for them. No output
+  changes.
+- `AfterCommit`, `BeforeCommit` and `AfterRollback` take the context first:
+  `velox.AfterCommit(ctx, db, fn)`. The DB that began a transaction queues on
+  it under the context its `fn` got, on the savepoint under a savepoint's, as
+  its statements join it; any other DB or context is as before (decision
+  0184, which also lifts 0100's choice of the `*DB` alone).
+- `velox.On` and `velox.Before` are kept out of line, so a package that lists
+  hooks no longer carries a copy of their closures at each call: the
+  schema package of the compile-cost test shrinks by about 40 KB, and the
+  recorded bounds in `internal/repocheck` are tightened to hold it.
+- `velox.On` and `velox.Before` panic when given no op, as they ran on no
+  write before (decision 0184).
+- `TxRetrySerializable` is `TxRetryRolledBack`, and it also runs the
+  transaction again after a lost or refused connection at BEGIN or in one of
+  its statements, as the server rolls that transaction back (decision 0180).
+- `Query.All` and `RawQuery.All` return a `[]*E`, `Many.Get` a `[]*T`,
+  `LoadedMany` takes a `[]*T` and `LoadEach` returns a `[][]*T`, as ent's reads
+  do; they used `[]E` and `[]T` (decision 0179).
+- `Query.Count`, `UpdateQuery.Exec` and `DeleteQuery.Exec` return an `int`, as
+  ent's do, and so do the untyped package's `Count` and `Exec`,
+  `Mutation.Affected` and `Mutation.SetAffected`; they used an `int64`
+  (decision 0178).
 - `Query.Columns`, `Query.Omit` and untyped `TableQuery.Columns` always
   read the primary key, as ent's `Select` reads the ID. An entity read with
   them carried the key 0, so its edge reads, `Save` and `UpdateOne` acted
@@ -2113,6 +2060,16 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ### Removed
 
+- `graphql.OrderUnguarded` is removed: an `OrderField` (or `OrderVia`) on a
+  field or edge with an application directive opts it in, as in entgql, and
+  is no longer refused (ADR 0185, amended).
+- velox-graphql no longer writes `func (*E) NarrowIn`: `Narrow` reads a field
+  that returns an interface or a union, such as a federation subgraph's
+  `_entities`, when graphql-go says the type is one of its possible types.
+  `gqlgraph.NarrowIn` and `gqlcore.SelectedIn` go (ADR 0190). Replace
+  `NarrowIn` with `Narrow`. `veloxgql.GeneratedCodeIsVersion33` replaces
+  Version32. Needs a graphql-go with `Selection.Includes`. Under gqlgen,
+  `Narrow` reads such a field when a fragment names the type.
 - GraphQL's setup calls (ADR 0175): `gqlgenx.Setup`, `gqlgenx.Server`,
   `gqlgenx.NewExtension`, `gqlgenx.Extension` (and its `NewContext`),
   `gqlgenx.Option` with `WithLimits`, `WithTxOptions`, `WithTxFilter` and
@@ -2205,6 +2162,44 @@ next major version. Before 1.0, nothing is deprecated: it changes or goes.
 
 ### Fixed
 
+- On SQLite, a migration changing a `real` or `numeric` column to
+  `integer` was planned as keeping its values. SQLite kept `1.5` as a REAL,
+  which the field's Go integer then failed to read on every row; it is now
+  refused as `alter-type`, as on PostgreSQL and MySQL (ADR 0026).
+- A batched edge connection in veloxgql read under the context
+  Paginate was given, not the reading one: a resolver's deferred cancel
+  failed the edge, and the reader's deadline did not bound it. It reads as
+  a plain connection does, under the reader's cancellation with
+  Paginate's values (ADR 0172).
+- A capped read (`MaxRows`, `WithMaxRows`), or one under an
+  `Around` hook, lost the driver's column types for its order values. On
+  PostgreSQL through `database/sql` a numeric value was kept as text, and
+  on MySQL a DECIMAL or a text value as bytes, so the next page refused the
+  cursor of an ordering by a typed expression: `Text(...).Number()`, a JSON
+  `Number()`, a `Decimal()` expression or text. An ordering by a column
+  reads no order values and was not affected.
+- On PostgreSQL, a `Text(...).Time()` condition binds its time as
+  text cast to `timestamptz`, as the held text is cast. A stored time with
+  seven to nine fraction digits now matches the `time.Time` it spells:
+  PostgreSQL rounds the stored side to the microsecond, and pgx cut the
+  bound one. A bound time outside the years such a path holds is moved
+  within them (ADR 0165, amended): a year past 9999 no longer fails on
+  MySQL, nor the zero `time.Time` under `interpolateParams`, and on SQLite
+  a year past 9999 no longer sorts before the held times.
+- A COMMIT whose outcome is unknown (`ErrCommitUnknown`) runs only the
+  `AfterRollback` functions of savepoints that rolled back (ADR 0111).
+- A generated connection skips a nil term of `orderBy`, which Go code can
+  pass, where it panicked. A generated `Setters` sizes its slice for its
+  input's fields. `PaginateQuery`'s doc says q may be ordered by
+  expressions and the node's own columns (ADR 0166).
+  `veloxgql.GeneratedCodeIsVersion35` replaces Version34.
+- A batch's reader unparks the goroutines that wait for its read before it
+  wakes them, as graphql-go's wave coordinator asks, so a loader's wave no
+  longer flushes early while a woken waiter has yet to run.
+- `Rel.HasWith` (and `Has`) and a column's `InSelect` resolve a condition by
+  name among their conditions (`velox.FieldEQ`, `FieldInSelectRaw`…) against
+  the target. Before, the statement failed with "a condition of unknown kind".
+  `Rel.Is` resolves one against the joined target, not the query's entity.
 - A Rewrite hook that emptied a read's columns sent `SELECT  FROM`; it
   is refused, before anything is sent, as selecting no columns.
 - Keyset paging over an expression that gives bytes read them as text: on
